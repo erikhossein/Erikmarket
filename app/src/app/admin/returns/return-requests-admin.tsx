@@ -8,6 +8,8 @@ type ReturnRequest = {
   description: string | null;
   status: string;
   adminNote: string | null;
+  refundDraftAmount: string | null;
+  refundFinancialNote: string | null;
   createdAt: string;
   user: { name: string; phone: string | null; email: string | null };
   order: { orderNumber: string; status: string; totalAmount: string | number };
@@ -35,6 +37,9 @@ export default function ReturnRequestsAdmin() {
   const [error, setError] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [search, setSearch] = useState("");
+  const [canManageRefundDraft, setCanManageRefundDraft] = useState(false);
+  const [refundAmounts, setRefundAmounts] = useState<Record<string, string>>({});
+  const [refundNotes, setRefundNotes] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -44,6 +49,7 @@ export default function ReturnRequestsAdmin() {
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || "دریافت درخواست‌ها ناموفق بود");
       setItems(data.returnRequests);
+      setCanManageRefundDraft(Boolean(data.canManageRefundDraft));
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطای دریافت اطلاعات");
     } finally {
@@ -67,6 +73,30 @@ export default function ReturnRequestsAdmin() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطای ثبت تغییرات");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function saveRefundDraft(id: string) {
+    setBusy(id);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/return-requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id,
+          action: "SAVE_REFUND_DRAFT",
+          refundDraftAmount: refundAmounts[id] ?? items.find((item) => item.id === id)?.refundDraftAmount ?? "",
+          refundFinancialNote: refundNotes[id] ?? items.find((item) => item.id === id)?.refundFinancialNote ?? "",
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || "ذخیره پیش‌نویس مالی ناموفق بود");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "خطای ذخیره پیش‌نویس مالی");
     } finally {
       setBusy("");
     }
@@ -112,6 +142,47 @@ export default function ReturnRequestsAdmin() {
                     </>}
                     {item.status === "APPROVED" && <button disabled={busy === item.id} onClick={() => void changeStatus(item.id, "RECEIVED")} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">ثبت دریافت کالا</button>}
                   </div>
+                </div>
+              )}
+              {item.status === "RECEIVED" && (
+                <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+                  <h3 className="font-bold text-sm">پیش‌نویس مالی بازپرداخت</h3>
+                  <p className="mt-1 text-xs text-amber-800">این مبلغ صرفاً برای بررسی داخلی ثبت می‌شود و به معنی تأیید نهایی یا انتقال وجه نیست.</p>
+                  {canManageRefundDraft ? (
+                    <>
+                      <label className="mt-3 block text-sm font-medium" htmlFor={`refund-amount-${item.id}`}>مبلغ پیشنهادی (تومان)</label>
+                      <input
+                        id={`refund-amount-${item.id}`}
+                        type="number"
+                        min="0.01"
+                        max={Number(item.order.totalAmount)}
+                        step="0.01"
+                        value={refundAmounts[item.id] ?? item.refundDraftAmount ?? ""}
+                        onChange={(event) => setRefundAmounts((current) => ({ ...current, [item.id]: event.target.value }))}
+                        className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"
+                        placeholder="مبلغ پیشنهادی"
+                      />
+                      <label className="mt-3 block text-sm font-medium" htmlFor={`refund-note-${item.id}`}>یادداشت مالی</label>
+                      <textarea
+                        id={`refund-note-${item.id}`}
+                        maxLength={1000}
+                        rows={2}
+                        value={refundNotes[item.id] ?? item.refundFinancialNote ?? ""}
+                        onChange={(event) => setRefundNotes((current) => ({ ...current, [item.id]: event.target.value }))}
+                        className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"
+                        placeholder="توضیحات بررسی مالی"
+                      />
+                      <button
+                        disabled={busy === item.id || !(refundAmounts[item.id] ?? item.refundDraftAmount)}
+                        onClick={() => void saveRefundDraft(item.id)}
+                        className="mt-3 rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+                      >ذخیره پیش‌نویس مالی</button>
+                    </>
+                  ) : (
+                    <p className="mt-2 text-xs text-slate-600">برای مشاهده یا ویرایش جزئیات مالی، دسترسی مالی لازم است.</p>
+                  )}
+                  {item.refundDraftAmount && <p className="mt-2 text-sm font-bold">مبلغ ثبت‌شده: {Number(item.refundDraftAmount).toLocaleString("fa-IR")} تومان</p>}
+                  {item.refundFinancialNote && <p className="mt-1 text-sm">یادداشت مالی: {item.refundFinancialNote}</p>}
                 </div>
               )}
             </article>
