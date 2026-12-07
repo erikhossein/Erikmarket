@@ -9,6 +9,7 @@ export const adminSections = [
   { title: "مدیریت محصولات", href: "/admin/products", icon: "📦", group: "فروشگاه" },
   { title: "مدیریت انبار", href: "/admin/inventory", icon: "📦", group: "فروشگاه" },
   { title: "دسته‌بندی و ویژگی‌ها", href: "/admin/categories", icon: "🗂️", group: "فروشگاه" },
+  { title: "مدیریت برندها", href: "/admin/brands", icon: "🏷️", group: "فروشگاه" },
   { title: "مدیریت فروشندگان", href: "/admin/sellers", icon: "🏪", group: "فروشگاه" },
   { title: "مدیریت مشتریان", href: "/admin/customers", icon: "👥", group: "فروشگاه" },
   { title: "مدیریت سفارش‌ها", href: "/admin/orders", icon: "🛍️", group: "فروشگاه" },
