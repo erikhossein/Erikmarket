@@ -49,7 +49,6 @@ export async function GET() {
           select: { status: true, paidAt: true },
         },
         items: {
-          where: { sellerId: seller.id },
           select: {
             id: true,
             sellerId: true,
@@ -77,7 +76,7 @@ export async function GET() {
     const safeOrders = orders.map((order) => ({
       ...order,
       sellerCanManage: order.items.length > 0 && order.items.every((item) => item.sellerId === seller.id) && ["CONFIRMED", "PROCESSING"].includes(order.status),
-      items: order.items.map(({ sellerId: _sellerId, ...item }) => item),
+      items: order.items.filter((item) => item.sellerId === seller.id).map(({ sellerId: _sellerId, ...item }) => item),
     }));
 
     return NextResponse.json({
