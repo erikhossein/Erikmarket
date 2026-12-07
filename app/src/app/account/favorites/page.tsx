@@ -183,7 +183,7 @@ export default function FavoritesPage() {
           {favorites.map((favorite) => {
             const product = favorite.product;
             const name =
-              product.name || product.title || "محصول Erikmarket";
+              product.name || product.title || "محصول Eriksport";
             const image =
               product.image ||
               (Array.isArray(product.images) ? product.images[0] : "");
