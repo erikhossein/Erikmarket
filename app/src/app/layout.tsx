@@ -29,9 +29,6 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description,
     applicationName: siteName,
-    alternates: {
-      canonical: "/",
-    },
     openGraph: {
       type: "website",
       locale: "fa_IR",
