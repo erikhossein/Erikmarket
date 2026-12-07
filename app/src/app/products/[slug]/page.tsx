@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import AddToCart from "./add-to-cart";
+import SiteNavigation from "@/components/site/site-navigation";
+import SiteFooter from "@/components/site/site-footer";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -89,7 +91,7 @@ export default async function ProductPage({ params }: Props) {
           <section>
             <p className="text-sm text-gray-500">{product.category.name}</p>
             <h1 className="mt-3 text-3xl font-black">{product.name}</h1>
-            <p className="mt-4 text-2xl font-black text-[#263c32]">
+            <p className="mt-4 text-2xl font-black text-[var(--site-primary)]">
               {Number(product.price).toLocaleString("fa-IR")} تومان
             </p>
             <p className="mt-3 text-sm text-gray-600">موجودی: {product.stock} عدد</p>
