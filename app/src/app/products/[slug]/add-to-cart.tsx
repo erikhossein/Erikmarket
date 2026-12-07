@@ -5,11 +5,19 @@ export default function AddToCart({ product }: {
 }) {
   function add() {
     try {
-      const cart = JSON.parse(localStorage.getItem("erikmarket_cart") || "[]");
-      const existing = cart.find((item: { id: string }) => item.id === product.id);
+      const saved = JSON.parse(localStorage.getItem("erikmarket_cart") || "[]");
+      const cart = Array.isArray(saved) ? saved : [];
+      const existing = cart.find((item: { id?: string }) => item?.id === product.id);
 
-      if (existing) existing.quantity += 1;
-      else cart.push({ ...product, quantity: 1 });
+      if (existing) {
+        if (!Number.isSafeInteger(existing.quantity) || existing.quantity < 1 || existing.quantity >= 99) {
+          alert("حداکثر تعداد قابل افزودن برای هر محصول ۹۹ عدد است.");
+          return;
+        }
+        existing.quantity += 1;
+      } else {
+        cart.push({ ...product, quantity: 1 });
+      }
 
       localStorage.setItem("erikmarket_cart", JSON.stringify(cart));
       alert("محصول به سبد خرید اضافه شد.");
