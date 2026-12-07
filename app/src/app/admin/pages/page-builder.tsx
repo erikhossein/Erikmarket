@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-type BlockType = "heading" | "text" | "image" | "button" | "products" | "columns";
+type BlockType = "heading" | "text" | "image" | "banner" | "button" | "products" | "columns";
 type Block = { id: string; type: BlockType; title?: string; content?: string; imageUrl?: string; linkUrl?: string };
 type Page = { id: string; title: string; slug: string; seoTitle?: string | null; seoDescription?: string | null; status: string; content?: { blocks?: Block[]; body?: string } | null };
 
 const blockLabels: Record<BlockType, string> = {
-  heading: "عنوان بخش", text: "متن", image: "تصویر", button: "دکمه پیونددار", products: "معرفی محصولات", columns: "دو ستون"
+  heading: "عنوان بخش", text: "متن", image: "تصویر", banner: "بنر تصویری", button: "دکمه پیونددار", products: "معرفی محصولات", columns: "دو ستون"
 };
 
 export default function PageBuilder() {
