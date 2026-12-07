@@ -65,6 +65,8 @@ export async function PATCH(request: Request) {
       select: {
         id: true,
         storeName: true,
+        slug: true,
+        description: true,
         status: true,
         userId: true,
         commissionRate: true
@@ -76,6 +78,40 @@ export async function PATCH(request: Request) {
         { success: false, message: "فروشنده پیدا نشد" },
         { status: 404 }
       );
+    }
+
+    if (action === "UPDATE_PROFILE") {
+      const storeName = typeof body.storeName === "string" ? body.storeName.trim() : "";
+      const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
+      const description = typeof body.description === "string" ? body.description.trim() : "";
+      if (storeName.length < 2 || storeName.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 80 || description.length > 1000) {
+        return NextResponse.json({ success: false, message: "نام فروشگاه، نشانی انگلیسی یا توضیحات نامعتبر است" }, { status: 400 });
+      }
+      const duplicate = await prisma.sellerProfile.findFirst({
+        where: { slug, NOT: { id: sellerId } },
+        select: { id: true }
+      });
+      if (duplicate) return NextResponse.json({ success: false, message: "این نشانی فروشگاه قبلاً استفاده شده است" }, { status: 409 });
+      const updated = await prisma.$transaction(async tx => {
+        const result = await tx.sellerProfile.update({
+          where: { id: sellerId },
+          data: { storeName, slug, description: description || null }
+        });
+        await tx.adminLog.create({
+          data: {
+            actorId: admin.id,
+            action: "SELLER_PROFILE_UPDATED",
+            targetType: "SellerProfile",
+            targetId: sellerId,
+            details: {
+              previous: { storeName: seller.storeName, slug: seller.slug, description: seller.description },
+              updated: { storeName, slug, description: description || null }
+            }
+          }
+        });
+        return result;
+      });
+      return NextResponse.json({ success: true, message: "اطلاعات فروشگاه ذخیره شد", seller: updated });
     }
 
     if (action === "UPDATE_COMMISSION") {
