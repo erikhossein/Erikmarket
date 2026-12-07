@@ -138,6 +138,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </div>
           )}
           {returnEligible && <ReturnRequestForm orderId={order.id} />}
+          {paymentRetryState.eligible && (
             <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
               آخرین تلاش پرداخت ناموفق بوده است. امکان تلاش مجدد پس از تکمیل و فعال‌سازی اتصال درگاه پرداخت فراهم می‌شود؛ در حال حاضر هیچ درخواست پرداخت واقعی ارسال نمی‌شود.
             </div>
