@@ -57,8 +57,39 @@ export async function PATCH(request: Request) {
       if (!FONT_FAMILIES.has(body.fontFamily)) return NextResponse.json({ success: false, message: "فونت انتخاب‌شده پشتیبانی نمی‌شود" }, { status: 400 });
       data.fontFamily = body.fontFamily;
     }
-    for (const key of ["headerConfig", "footerConfig", "homeConfig"] as const) {
-      if (body[key] && typeof body[key] === "object" && !Array.isArray(body[key])) data[key] = body[key];
+    const configRules = {
+      headerConfig: { textFields: ["announcementText"], booleanFields: ["showAnnouncement"] },
+      footerConfig: { textFields: ["tagline", "copyright"], booleanFields: ["showFooter"] },
+      homeConfig: { textFields: ["heroEyebrow", "heroTitle", "heroDescription"], booleanFields: ["showHero"] },
+    } as const;
+    for (const key of Object.keys(configRules) as Array<keyof typeof configRules>) {
+      if (body[key] === undefined) continue;
+      const config = body[key];
+      if (!config || typeof config !== "object" || Array.isArray(config)) {
+        return NextResponse.json({ success: false, message: "ساختار تنظیمات صفحه نامعتبر است" }, { status: 400 });
+      }
+      const rules = configRules[key];
+      const normalized: Record<string, string | boolean> = {};
+      for (const field of rules.textFields) {
+        const value = (config as Record<string, unknown>)[field];
+        if (value !== undefined) {
+          if (typeof value !== "string" || value.length > (field === "heroDescription" ? 1000 : 240)) {
+            return NextResponse.json({ success: false, message: "متن تنظیمات بیش از حد مجاز یا نامعتبر است" }, { status: 400 });
+          }
+          normalized[field] = value.trim();
+        }
+      }
+      for (const field of rules.booleanFields) {
+        const value = (config as Record<string, unknown>)[field];
+        if (value !== undefined) {
+          if (typeof value !== "boolean") return NextResponse.json({ success: false, message: "مقدار وضعیت باید درست یا نادرست باشد" }, { status: 400 });
+          normalized[field] = value;
+        }
+      }
+      if (Object.keys(config as object).some(field => ![...rules.textFields, ...rules.booleanFields].includes(field as never))) {
+        return NextResponse.json({ success: false, message: "فیلد تنظیمات ناشناخته است" }, { status: 400 });
+      }
+      data[key] = normalized;
     }
 
     if (Object.keys(data).length === 0) {
