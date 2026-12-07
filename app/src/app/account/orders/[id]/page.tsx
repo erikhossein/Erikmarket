@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import CancelUnpaidOrderButton from "./cancel-unpaid-order-button";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -94,6 +95,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               <p className="mt-2 text-sm">اطلاعات پرداخت ثبت نشده است</p>
             )}
           </div>
+          {order.status === "PENDING" && !order.payments.some((payment) => payment.status === "SUCCESS") && (
+            <CancelUnpaidOrderButton orderId={order.id} />
+          )}
         </section>
       </div>
     </main>
