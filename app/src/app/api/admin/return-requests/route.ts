@@ -61,7 +61,7 @@ export async function PATCH(request: Request) {
       const changed = await tx.returnRequest.updateMany({
         where: { id, status: current.status },
         data: {
-          status: status as Prisma.ReturnRequestStatus,
+          status: status as "APPROVED" | "REJECTED" | "RECEIVED",
           ...(adminNote !== undefined ? { adminNote: adminNote || null } : {}),
         },
       });
