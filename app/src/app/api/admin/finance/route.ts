@@ -7,7 +7,7 @@ export async function GET() {
   try {
     await requirePermission("finance.view");
 
-    const [sellers, payouts, payments, items] = await Promise.all([
+    const [sellers, payouts, payments, items, payoutsPending, payoutsApproved, payoutsPaid] = await Promise.all([
       prisma.sellerProfile.findMany({
         include: {
           user: {
@@ -48,12 +48,33 @@ export async function GET() {
       }),
 
       prisma.orderItem.findMany({
-        where: { order: { status: "DELIVERED" } },
+        where: {
+          order: {
+            status: "DELIVERED",
+            payments: { some: { status: "SUCCESS" } }
+          }
+        },
         select: {
+          sellerId: true,
           quantity: true,
           unitPrice: true,
           sellerAmount: true
         }
+      }),
+      prisma.sellerPayout.groupBy({
+        by: ["sellerId"],
+        where: { status: "PENDING" },
+        _sum: { amount: true }
+      }),
+      prisma.sellerPayout.groupBy({
+        by: ["sellerId"],
+        where: { status: "APPROVED" },
+        _sum: { amount: true }
+      }),
+      prisma.sellerPayout.groupBy({
+        by: ["sellerId"],
+        where: { status: "PAID" },
+        _sum: { amount: true }
       })
     ]);
 
@@ -65,6 +86,34 @@ export async function GET() {
       (sum, item) => sum + Number(item.sellerAmount), 0
     );
 
+    const sumBySeller = (rows: Array<{ sellerId: string; _sum: { amount: Prisma.Decimal | null } }>) =>
+      new Map(rows.map(row => [row.sellerId, Number(row._sum.amount || 0)]));
+    const pendingBySeller = sumBySeller(payoutsPending);
+    const approvedBySeller = sumBySeller(payoutsApproved);
+    const paidBySeller = sumBySeller(payoutsPaid);
+    const earnedBySeller = new Map<string, number>();
+    for (const item of items) {
+      earnedBySeller.set(
+        item.sellerId,
+        (earnedBySeller.get(item.sellerId) || 0) + Number(item.sellerAmount)
+      );
+    }
+    const sellerBalances = sellers.map(seller => {
+      const earned = earnedBySeller.get(seller.id) || 0;
+      const pending = pendingBySeller.get(seller.id) || 0;
+      const approved = approvedBySeller.get(seller.id) || 0;
+      const paid = paidBySeller.get(seller.id) || 0;
+      return {
+        sellerId: seller.id,
+        earned,
+        pending,
+        approved,
+        paid,
+        reserved: pending + approved,
+        available: earned - pending - approved - paid
+      };
+    });
+
     const sumStatus = (status: PayoutStatus) =>
       payouts
         .filter(p => p.status === status)
@@ -75,6 +124,7 @@ export async function GET() {
       sellers,
       payouts,
       payments,
+      sellerBalances,
       summary: {
         grossSales,
         sellerShare,
