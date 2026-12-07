@@ -266,7 +266,25 @@ export default function OrderManager() {
         </div>
       ) : (
         <div className="space-y-4">
-          {filtered.map((order) => (
+          {filtered.map((order) => {
+            const sellerGroups = Array.from(
+              order.items.reduce((groups, item) => {
+                const sellerId = item.seller?.id || "unknown";
+                const group = groups.get(sellerId) || {
+                  name: item.seller?.storeName || "فروشنده نامشخص",
+                  count: 0,
+                  gross: 0,
+                  sellerShare: 0,
+                };
+                group.count += item.quantity;
+                group.gross += Number(item.unitPrice) * item.quantity;
+                group.sellerShare += Number(item.sellerAmount);
+                groups.set(sellerId, group);
+                return groups;
+              }, new Map<string, { name: string; count: number; gross: number; sellerShare: number }>())
+            );
+            const isMultiSeller = sellerGroups.length > 1;
+            return (
             <article key={order.id} className="overflow-hidden rounded-2xl border bg-white">
               <div className="flex flex-wrap items-start justify-between gap-3 p-5">
                 <div>
