@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "صفحه پیدا نشد", robots: { index: false, follow: false } };
   }
 
-  const description = page.seoDescription || `${page.title} در Erikmarket`;
+  const description = page.seoDescription || `${page.title} در Eriksport`;
   return {
     title: page.seoTitle || page.title,
     description,
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: `https://erikmarket.ir/p/${page.slug}`,
       title: page.seoTitle || page.title,
       description,
-      siteName: "Erikmarket",
+      siteName: "Eriksport",
       locale: "fa_IR",
     },
   };
@@ -83,7 +83,7 @@ export default async function PublicPage({ params }: Props) {
             case "products":
               element = (
                 <section className="rounded-2xl border p-6 text-center">
-                  <h2 className="text-xl font-bold">محصولات Erikmarket</h2>
+                  <h2 className="text-xl font-bold">محصولات Eriksport</h2>
                   <Link href="/products" className="mt-3 inline-block underline">
                     مشاهده محصولات
                   </Link>
@@ -104,7 +104,7 @@ export default async function PublicPage({ params }: Props) {
         })}
       </article>
       <footer className="mt-12 bg-gray-900 p-8 text-center text-white">
-        Erikmarket
+        Eriksport
       </footer>
     </main>
   );
