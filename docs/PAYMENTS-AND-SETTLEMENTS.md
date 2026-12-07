@@ -3,32 +3,41 @@
 ## Decision
 
 - Zibal is the selected online payment provider for Eriksport.
-- The production payment integration is intentionally deferred to the final payment phase.
-- Until that phase is complete, the application must not claim that a customer payment has been collected or verified.
+- The application has a server-side Zibal request and verification integration, but live merchant credentials and end-to-end production acceptance testing are still outstanding.
 - The marketplace keeps its own internal accounting for seller balances and platform commission. A gateway payment and a seller payout are separate financial events.
 
 ## Secret handling
 
 - The Zibal merchant key is read only from the `ZIBAL_MERCHANT` environment variable.
 - Never commit a real merchant key, return it from an API, log it, or store it in `PaymentGateway.apiKey` / `PaymentGateway.merchantId`.
-- The admin gateway API exposes only non-secret status and configuration metadata.
-- The Zibal record uses code `ZIBAL`. Legacy credential columns are cleared when the record is selected.
 - `app/.env.example` contains an empty placeholder only.
+- The public callback base URL is read from `APP_URL`; production requires HTTPS.
 
-## Intended customer payment lifecycle
+## Current customer payment lifecycle
 
-1. Recalculate cart prices, seller commissions, shipping, discounts, and final amount on the server.
-2. Create an order and a pending payment record with a unique internal payment attempt/reference.
-3. Request a payment session from Zibal using the server-side merchant key.
-4. Redirect the customer to the payment URL returned by Zibal.
-5. On the callback, validate the internal payment/order reference and verify the payment server-to-server with Zibal.
-6. Mark a payment successful only after a successful verification response whose amount and reference match the internal record.
-7. Make callback processing idempotent: duplicate callbacks or repeated verification must not create duplicate financial entries or fulfil the order twice.
-8. Record gateway request/verification identifiers and safe diagnostic metadata; never persist secrets or trust the browser callback as proof of payment.
+1. The authenticated request endpoint checks order ownership, order state, and existing successful/pending payment attempts.
+2. Amounts are stored internally in Toman and converted to integer Rial for Zibal (multiply by 10); unsafe or non-positive amounts are rejected.
+3. A pending payment attempt is claimed transactionally before calling Zibal. Existing attempts with a saved trackId are reused rather than creating another payment.
+4. The customer is redirected to the Zibal start URL only after the returned trackId is saved.
+5. The callback treats browser query parameters as untrusted and verifies the trackId server-to-server with Zibal.
+6. A payment is settled only for verification result 100 with an exact, safe-integer Rial amount match. The payment and order transition are protected by a serializable database transaction and conditional updates.
+7. A duplicate callback for a locally successful payment redirects to the success page without creating another payment transition.
+8. Explicit verification result 202 is marked failed. Result 201 (already verified), amount mismatches, provider errors, and incomplete verification responses are routed to review; they are not automatically settled.
+9. A structured Zibal request rejection can be marked failed. A timeout, connection reset, or malformed/ambiguous request response leaves the attempt pending as `ZIBAL_REQUESTING` to prevent an accidental second charge.
+10. The customer order page warns against retrying an uncertain request and disables cancellation while a Zibal attempt is active.
+
+## Reconciliation limitations and operator procedure
+
+- There is not yet an automated inquiry/reconciliation worker or a dedicated admin reconciliation screen.
+- An attempt left as `PENDING` / `ZIBAL_REQUESTING` requires an operator to reconcile it against the Zibal merchant panel or the current official inquiry API before changing its state.
+- Never change an uncertain attempt to `FAILED` merely because the customer did not return to the site or the HTTP request timed out; the gateway may have created a trackId or collected funds.
+- For verification result 201, use an authoritative inquiry record to confirm the amount, order/trackId, and transaction reference before any manual settlement. Do not infer success from 201 alone.
+- Record the operator, evidence, decision, provider reference, and timestamp in an audit trail. The automated admin workflow for this is still pending.
+- Do not retry or create another payment while the first attempt is unresolved.
 
 ## Marketplace accounting
 
-- Keep monetary amounts internally in one documented unit. Confirm Zibal's current API amount unit from its official documentation before implementing conversion.
+- Keep monetary amounts internally in one documented unit (Toman in the current checkout/payment model); convert to Rial only at the Zibal boundary.
 - Snapshot each order item's commission rate and seller share at order creation; do not recalculate historical orders using the seller's current commission.
 - Track gross order value, platform commission, seller payable balance, refunds, and payouts as distinct ledger entries.
 - A seller payout is not the same thing as a customer payment. Do not mark a payout as paid merely because a customer paid the order.
@@ -36,23 +45,29 @@
 
 ## Current implementation boundary
 
-- The admin panel can register Zibal as the selected provider and show whether `ZIBAL_MERCHANT` is configured.
-- The admin panel explicitly reports that the technical payment connection is not yet implemented.
-- No live payment request, redirect, callback, or verification is implemented by this configuration work.
-- Before enabling real checkout, review the existing checkout stock reservation and cancellation/refund paths so pending or failed payments cannot permanently consume inventory.
-- Before writing the adapter, verify the current Zibal API contract, request/verification endpoints, callback parameters, amount unit, timeout behavior, and error codes against Zibal's official documentation.
+Implemented in code:
+- Zibal request and verify HTTP client using `ZIBAL_MERCHANT`.
+- Authenticated payment request endpoint with order ownership and pending-attempt checks.
+- Callback verification, amount matching, conditional/serializable settlement, and duplicate-callback handling.
+- Conservative handling for already-verified and ambiguous gateway responses.
+- Unit tests for verification decisions.
+
+Not yet accepted for live commerce:
+- Live merchant credentials, provider-side domain/IP allowlisting, and a real end-to-end transaction.
+- Automated inquiry/reconciliation and admin audit workflow for uncertain attempts.
+- Full production payment, cancellation, refund, and seller-ledger acceptance tests.
 
 ## Final-phase acceptance checklist
 
+- [x] Server-side request endpoint and redirect
+- [x] Callback server-side verification
+- [x] Amount conversion and exact Rial comparison
+- [x] Duplicate callback and concurrent settlement safeguards
+- [x] Conservative handling of ambiguous request/verification outcomes
 - [ ] Zibal merchant key configured as a secret environment variable
-- [ ] Official API contract and amount unit verified
-- [ ] Payment attempt model/reference and idempotency strategy implemented
-- [ ] Request endpoint and redirect implemented
-- [ ] Callback validation and server-side verification implemented
-- [ ] Amount, order, and reference matching enforced
-- [ ] Duplicate callbacks handled safely
-- [ ] Failed, expired, cancelled, and successful payment paths tested
-- [ ] Stock reservation release and order cancellation/refund behavior tested
-- [ ] Admin transaction reconciliation and audit trail implemented
-- [ ] Seller ledger and payout workflow reconciled independently of gateway payment
-- [ ] Test-mode and production-mode end-to-end tests pass
+- [ ] Confirm current request, verify, and inquiry contract against Zibal's official documentation
+- [ ] Automated inquiry/reconciliation and admin audit workflow
+- [ ] Test-mode and production-mode end-to-end transactions
+- [ ] Validate domain/IP allowlisting with Zibal
+- [ ] Test stock reservation, cancellation, expiry, and refund paths
+- [ ] Reconcile seller ledger and payout workflow independently of customer gateway payment
