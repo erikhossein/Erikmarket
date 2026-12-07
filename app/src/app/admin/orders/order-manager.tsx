@@ -70,7 +70,7 @@ function addressText(address?: Record<string, unknown> | null) {
   return [
     address.province,
     address.city,
-    address.address,
+    address.addressLine,
     address.postalCode,
   ]
     .filter(Boolean)
@@ -294,6 +294,14 @@ export default function OrderManager() {
                 </div>
               </div>
 
+              {isMultiSeller && (
+                <div className="border-t border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
+                  این سفارش شامل {new Intl.NumberFormat("fa-IR").format(sellerGroups.length)} فروشگاه است.
+                  وضعیت سفارش در حال حاضر مشترک است و تغییر آن روی کل سفارش اثر می‌گذارد؛
+                  فروشندگان نمی‌توانند وضعیت این سفارش را جداگانه تغییر دهند.
+                </div>
+              )}
+
               <div className="grid gap-3 border-t bg-slate-50 p-5 sm:grid-cols-3">
                 <div>
                   <div className="text-xs text-slate-500">مبلغ کالاها</div>
@@ -355,6 +363,29 @@ export default function OrderManager() {
                     </section>
 
                     <section>
+                      <h3 className="mb-3 font-black">تفکیک اقلام بر اساس فروشگاه</h3>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {sellerGroups.map(([sellerId, group]) => (
+                          <div key={sellerId} className="rounded-xl border bg-white p-3 text-sm">
+                            <div className="font-bold">{group.name}</div>
+                            <div className="mt-2 flex justify-between text-slate-600">
+                              <span>تعداد اقلام</span><b>{money(group.count)}</b>
+                            </div>
+                            <div className="mt-1 flex justify-between text-slate-600">
+                              <span>مبلغ فروش</span><b>{money(group.gross)} تومان</b>
+                            </div>
+                            <div className="mt-1 flex justify-between text-slate-600">
+                              <span>سهم فروشنده</span><b>{money(group.sellerShare)} تومان</b>
+                            </div>
+                            <div className="mt-1 flex justify-between text-slate-600">
+                              <span>کمیسیون پلتفرم</span><b>{money(group.gross - group.sellerShare)} تومان</b>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+
+                    <section>
                       <h3 className="mb-3 font-black">اطلاعات پرداخت</h3>
                       {order.payments.length === 0 ? (
                         <div className="text-sm text-slate-500">
@@ -391,7 +422,8 @@ export default function OrderManager() {
                 )}
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
