@@ -7,7 +7,7 @@ const siteUrl = "https://erikmarket.ir";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
 
-  const [products, pages] = await Promise.all([
+  const [products, pages, brands] = await Promise.all([
     prisma.product.findMany({
       where: {
         status: "APPROVED",
@@ -29,6 +29,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       where: { status: "PUBLISHED" },
       select: { slug: true, updatedAt: true, publishedAt: true },
     }),
+    prisma.brand.findMany({
+      where: { isActive: true, products: { some: { status: "APPROVED", stock: { gt: 0 }, seller: { status: "APPROVED" }, category: { isActive: true } } } },
+      select: { slug: true, updatedAt: true },
+    }),
   ]);
 
   return [
@@ -48,6 +52,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly" as const,
       priority: 0.8,
       ...(product.images[0]?.url ? { images: [product.images[0].url] } : {}),
+    })),
+    ...brands.map((brand) => ({
+      url: `${siteUrl}/brands/${brand.slug}`,
+      lastModified: brand.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
     })),
     ...pages.map((page) => ({
       url: `${siteUrl}/p/${page.slug}`,
