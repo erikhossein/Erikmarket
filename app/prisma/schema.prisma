@@ -424,7 +424,7 @@ model Favorite {
 
 model SiteAppearance {
   id             String   @id @default("main")
-  siteName       String   @default("Erikmarket")
+  siteName       String   @default("Eriksport")
   logoUrl        String?
   faviconUrl     String?
   primaryColor   String   @default("#111827")
