@@ -62,7 +62,7 @@ export async function POST(request: Request) {
         where: {
           id: { in: Array.from(quantities.keys()) },
           status: "APPROVED",
-          seller: { status: "APPROVED" },
+          seller: { status: "APPROVED", user: { status: "ACTIVE" } },
           category: { isActive: true },
         },
         include: { seller: true },
@@ -115,6 +115,8 @@ export async function POST(request: Request) {
             id: item.productId,
             stock: { gte: item.quantity },
             status: "APPROVED",
+            seller: { status: "APPROVED", user: { status: "ACTIVE" } },
+            category: { isActive: true },
           },
           data: { stock: { decrement: item.quantity } },
         });
