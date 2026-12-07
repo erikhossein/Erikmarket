@@ -22,6 +22,19 @@ function findValue(
   return fallback;
 }
 
+function orderStatusLabel(value: string) {
+  const labels: Record<string, string> = {
+    PENDING: "در انتظار تأیید",
+    CONFIRMED: "تأییدشده",
+    PROCESSING: "در حال آماده‌سازی",
+    SHIPPED: "ارسال‌شده",
+    DELIVERED: "تحویل‌شده",
+    CANCELLED: "لغوشده",
+    REFUNDED: "بازپرداخت‌شده",
+  };
+  return labels[value] || value;
+}
+
 function paymentStatusLabel(value: string) {
   const labels: Record<string, string> = {
     PENDING: "در انتظار پرداخت",
@@ -238,7 +251,7 @@ export default function OrdersPage() {
                       height: "fit-content",
                     }}
                   >
-                    {status}
+                    {orderStatusLabel(status)}
                   </span>
                 </div>
 
@@ -271,6 +284,22 @@ export default function OrdersPage() {
                     <p>{items.length.toLocaleString("fa-IR")} محصول</p>
                   </div>
                 </div>
+
+                {(order.shippingProvider || order.trackingCode) && (
+                  <div
+                    style={{
+                      borderTop: "1px solid #edf0ee",
+                      paddingTop: 12,
+                      marginTop: 8,
+                      fontSize: 13,
+                      color: "#53665d",
+                    }}
+                  >
+                    <strong>اطلاعات پیگیری ارسال</strong>
+                    {order.shippingProvider && <p>شرکت حمل: {order.shippingProvider}</p>}
+                    {order.trackingCode && <p>کد رهگیری: {order.trackingCode}</p>}
+                  </div>
+                )}
 
                 {items.length > 0 && (
                   <div
