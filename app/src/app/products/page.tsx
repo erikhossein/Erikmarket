@@ -1,7 +1,29 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 
-export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ search?: string; categoryId?: string }> }) {
+type ProductsPageProps = { searchParams: Promise<{ search?: string; categoryId?: string }> };
+
+export async function generateMetadata({ searchParams }: ProductsPageProps): Promise<Metadata> {
+  const params = await searchParams;
+  const hasFilters = Boolean(params.search?.trim() || params.categoryId);
+  return {
+    title: hasFilters ? "نتایج جستجو و محصولات" : "فروشگاه محصولات",
+    description: "مشاهده و خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک در فروشگاه Erikmarket.",
+    alternates: { canonical: "/products" },
+    ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
+    openGraph: {
+      type: "website",
+      url: "https://erikmarket.ir/products",
+      title: "فروشگاه Erikmarket | خرید آرایشی، کفش و پوشاک",
+      description: "محصولات متنوع آرایشی و بهداشتی، کفش و پوشاک را در Erikmarket ببینید.",
+      siteName: "Erikmarket",
+      locale: "fa_IR",
+    },
+  };
+}
+
+export default async function ProductsPage({ searchParams }: ProductsPageProps) {
   const params = await searchParams;
   const search = params.search?.trim() || "";
   const categoryId = params.categoryId || "";
