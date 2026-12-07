@@ -10,20 +10,37 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید." }, { status: 401 });
     }
 
-    const body = await request.json();
-    const addressId = body.addressId;
-    const shippingId = body.shippingId;
+    const body: unknown = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "اطلاعات سفارش نامعتبر است." }, { status: 400 });
+    }
 
-    if (!addressId || !shippingId || !Array.isArray(body.items) || !body.items.length) {
+    const input = body as Record<string, unknown>;
+    const addressId = typeof input.addressId === "string" ? input.addressId : "";
+    const shippingId = typeof input.shippingId === "string" ? input.shippingId : "";
+
+    if (!addressId || !shippingId || !Array.isArray(input.items) || !input.items.length) {
       return NextResponse.json({ error: "اطلاعات سفارش ناقص است." }, { status: 400 });
     }
 
     const quantities = new Map<string, number>();
-    for (const item of body.items) {
-      if (!item.productId || !Number.isInteger(item.quantity) || item.quantity < 1) {
+    for (const item of input.items) {
+      if (
+        !item ||
+        typeof item !== "object" ||
+        typeof item.productId !== "string" ||
+        !item.productId.trim() ||
+        !Number.isSafeInteger(item.quantity) ||
+        item.quantity < 1
+      ) {
         return NextResponse.json({ error: "تعداد یا شناسه محصول نامعتبر است." }, { status: 400 });
       }
-      quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+
+      const nextQuantity = (quantities.get(item.productId) || 0) + item.quantity;
+      if (!Number.isSafeInteger(nextQuantity)) {
+        return NextResponse.json({ error: "تعداد محصول بیش از حد مجاز است." }, { status: 400 });
+      }
+      quantities.set(item.productId, nextQuantity);
     }
 
     const address = await prisma.address.findFirst({
@@ -67,6 +84,13 @@ export async function POST(request: Request) {
 
         const price = new Prisma.Decimal(product.price.toString());
         const commission = new Prisma.Decimal(product.seller.commissionRate.toString());
+
+        if (!price.isFinite() || price.lte(0)) {
+          throw new Error(`قیمت محصول ${product.name} معتبر نیست.`);
+        }
+        if (!commission.isFinite() || commission.lt(0) || commission.gt(100)) {
+          throw new Error(`درصد کمیسیون فروشنده محصول ${product.name} معتبر نیست.`);
+        }
         const itemTotal = price.mul(quantity);
         const sellerAmount = itemTotal.mul(
           new Prisma.Decimal(100).sub(commission)
@@ -101,6 +125,9 @@ export async function POST(request: Request) {
       }
 
       const shippingAmount = new Prisma.Decimal(shipping.price.toString());
+      if (!shippingAmount.isFinite() || shippingAmount.lt(0)) {
+        throw new Error("هزینه ارسال معتبر نیست.");
+      }
       const totalAmount = subtotal.add(shippingAmount);
       const orderNumber = `EM-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 
