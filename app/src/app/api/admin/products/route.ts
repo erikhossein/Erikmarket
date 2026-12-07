@@ -185,7 +185,8 @@ export async function PATCH(request: Request) {
         compareAtPrice: true,
         stock: true,
         status: true,
-        categoryId: true
+        categoryId: true,
+        brandId: true
       }
     });
 
@@ -207,6 +208,22 @@ export async function PATCH(request: Request) {
           : Number(body.compareAtPrice);
 
       const categoryId = String(body.categoryId || product.categoryId);
+      const brandId = body.brandId === undefined
+        ? product.brandId
+        : (typeof body.brandId === "string" && body.brandId.trim() ? body.brandId.trim() : null);
+
+      if (brandId) {
+        const brand = await prisma.brand.findFirst({
+          where: { id: brandId, isActive: true },
+          select: { id: true }
+        });
+        if (!brand) {
+          return NextResponse.json(
+            { success: false, message: "برند فعال و معتبر نیست" },
+            { status: 400 }
+          );
+        }
+      }
 
       if (body.categoryId) {
         const category = await prisma.category.findFirst({
@@ -336,6 +353,7 @@ export async function PATCH(request: Request) {
             data: {
               name,
               categoryId,
+              brandId,
               description: description || null,
               price,
               compareAtPrice,
@@ -354,6 +372,10 @@ export async function PATCH(request: Request) {
         }
         }
 
+        if (product.status === "APPROVED" && body.brandId !== undefined) {
+          await tx.product.update({ where: { id: productId }, data: { brandId } });
+        }
+
         await tx.adminLog.create({
           data: {
             actorId: admin.id,
@@ -362,6 +384,7 @@ export async function PATCH(request: Request) {
             targetId: productId,
             details: {
               productName: name,
+              brandId,
               revisionCreated: product.status === "APPROVED"
             }
           }
