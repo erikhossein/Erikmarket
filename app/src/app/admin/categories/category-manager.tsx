@@ -66,6 +66,7 @@ export default function CategoryManager() {
       slug: editAttr.slug,
       type: editAttr.type,
       isRequired: editAttr.isRequired,
+      sortOrder: (categories.find((category: any) => category.attributes?.some((attribute: any) => attribute.id === editingAttribute))?.attributes || []).find((attribute: any) => attribute.id === editingAttribute)?.sortOrder ?? 0,
       options: editAttr.type === "SELECT"
         ? editAttr.options.split(",").map((x: string) => x.trim()).filter(Boolean)
         : null
