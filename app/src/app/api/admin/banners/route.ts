@@ -3,9 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
 
+const BANNER_POSITIONS = new Set(["HOME", "HOME_TOP", "HOME_MIDDLE", "HOME_BOTTOM", "CATEGORY"]);
+function isSafeBannerUrl(value: string) {
+  try { const url = new URL(value); return url.protocol === "https:" || url.protocol === "http:"; }
+  catch { return false; }
+}
+
 export async function GET() {
   try {
-    await requirePermission("content.view");
+    await requirePermission("appearance.manage");
     const banners = await prisma.siteBanner.findMany({
       orderBy: [{ position: "asc" }, { sortOrder: "asc" }, { createdAt: "desc" }]
     });
@@ -31,7 +37,7 @@ export async function POST(request: Request) {
       const position = String(body.position || "HOME");
       const sortOrder = Number(body.sortOrder || 0);
 
-      if (!title || !imageUrl || title.length > 150 || !Number.isSafeInteger(sortOrder)) {
+      if (!title || title.length > 150 || !imageUrl || imageUrl.length > 2048 || !isSafeBannerUrl(imageUrl) || !BANNER_POSITIONS.has(position) || !Number.isSafeInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000) {
         return NextResponse.json({ success: false, message: "عنوان، تصویر یا ترتیب نامعتبر است" }, { status: 400 });
       }
 
