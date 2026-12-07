@@ -1,0 +1,29 @@
+export function getPaymentRetryState(orderStatus, payments) {
+  if (orderStatus !== "PENDING") {
+    return { eligible: false, reason: "ORDER_NOT_PAYABLE" };
+  }
+
+  if (!Array.isArray(payments) || payments.length === 0) {
+    return { eligible: false, reason: "NO_PAYMENT_ATTEMPT" };
+  }
+
+  if (payments.some((payment) => payment.status === "SUCCESS")) {
+    return { eligible: false, reason: "ALREADY_PAID" };
+  }
+
+  if (payments.some((payment) => payment.status === "PENDING")) {
+    return { eligible: false, reason: "ATTEMPT_PENDING" };
+  }
+
+  const latestPayment = [...payments].sort((a, b) => {
+    const aTime = new Date(a.createdAt ?? 0).getTime();
+    const bTime = new Date(b.createdAt ?? 0).getTime();
+    return bTime - aTime;
+  })[0];
+
+  if (latestPayment?.status !== "FAILED") {
+    return { eligible: false, reason: "LATEST_ATTEMPT_NOT_FAILED" };
+  }
+
+  return { eligible: true, reason: "RETRY_ALLOWED" };
+}
