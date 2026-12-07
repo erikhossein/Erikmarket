@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { verifyZibalPayment } from "@/lib/zibal";
+import { getZibalVerificationDecision } from "@/lib/zibal-verification.mjs";
 
 function orderRedirect(orderId: string, result: "success" | "failed" | "review") {
   const appUrl = process.env.APP_URL;
@@ -14,7 +15,6 @@ function orderRedirect(orderId: string, result: "success" | "failed" | "review")
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const trackIdValue = url.searchParams.get("trackId");
-  const success = url.searchParams.get("success");
   const callbackOrderNumber = url.searchParams.get("orderId");
   const trackId = trackIdValue && /^\d+$/.test(trackIdValue) ? Number(trackIdValue) : NaN;
 
@@ -44,29 +44,24 @@ export async function GET(request: Request) {
       return orderRedirect(payment.orderId, "failed");
     }
 
-    if (success !== "1") {
-      await prisma.payment.updateMany({
-        where: { id: payment.id, status: "PENDING" },
-        data: { status: "FAILED" },
-      });
-      return orderRedirect(payment.orderId, "failed");
-    }
-
+    // The browser callback query is untrusted. Verify with Zibal regardless
+    // of its success parameter before changing any local payment state.
     const verified = await verifyZibalPayment(trackId);
-
-    if (verified.result === 201) {
-      // Zibal reports that this trackId was verified earlier. Do not settle
-      // an unrecorded local payment from this response because it omits amount.
-      return orderRedirect(payment.orderId, "review");
-    }
-
     const expectedRial = Number(payment.amount) * 10;
-    if (verified.result !== 100 || verified.amount !== expectedRial) {
+    const decision = getZibalVerificationDecision(verified, expectedRial);
+
+    if (decision === "FAILED") {
       await prisma.payment.updateMany({
         where: { id: payment.id, status: "PENDING" },
         data: { status: "FAILED" },
       });
       return orderRedirect(payment.orderId, "failed");
+    }
+
+    if (decision === "REVIEW") {
+      // Includes already-verified trackIds and amount/provider mismatches.
+      // Keep the attempt pending for reconciliation; never offer a blind retry.
+      return orderRedirect(payment.orderId, "review");
     }
 
     const settled = await prisma.$transaction(async (tx) => {
