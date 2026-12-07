@@ -53,7 +53,7 @@ enum OrderStatus {
   REFUNDED
 }
 
-enum PaymentStatus {
+enum ReturnRequestStatus {\n  PENDING\n  APPROVED\n  REJECTED\n  RECEIVED\n  REFUNDED\n}\n\nenum PaymentStatus {
   PENDING
   SUCCESS
   FAILED
@@ -297,7 +297,7 @@ model Payment {
   @@index([orderId, status])
 }
 
-model SellerPayout {
+model ReturnRequest {\n  id          String              @id @default(cuid())\n  orderId     String\n  userId      String\n  reason      String\n  description String?\n  status      ReturnRequestStatus @default(PENDING)\n  adminNote   String?\n  createdAt   DateTime            @default(now())\n  updatedAt   DateTime            @updatedAt\n\n  order Order @relation(fields: [orderId], references: [id])\n  user  User  @relation(fields: [userId], references: [id])\n\n  @@index([orderId, status])\n  @@index([userId, createdAt])\n}\n\nmodel SellerPayout {
   id          String       @id @default(cuid())
   sellerId    String
   amount      Decimal      @db.Decimal(12, 2)
