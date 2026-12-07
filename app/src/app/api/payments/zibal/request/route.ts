@@ -1,0 +1,132 @@
+import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
+import { requestZibalPayment, tomanToRial } from "@/lib/zibal";
+
+export async function POST(request: Request) {
+  try {
+    const session = await getSession();
+    if (!session?.userId) {
+      return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید." }, { status: 401 });
+    }
+
+    const body: unknown = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+      typeof (body as Record<string, unknown>).orderId !== "string") {
+      return NextResponse.json({ error: "شناسه سفارش معتبر نیست." }, { status: 400 });
+    }
+
+    const orderId = (body as { orderId: string }).orderId;
+    const appUrl = process.env.APP_URL?.trim();
+    if (!appUrl) {
+      return NextResponse.json({ error: "نشانی اصلی سایت برای درگاه تنظیم نشده است." }, { status: 503 });
+    }
+
+    let callbackBase: URL;
+    try {
+      callbackBase = new URL(appUrl);
+    } catch {
+      return NextResponse.json({ error: "تنظیم APP_URL معتبر نیست." }, { status: 503 });
+    }
+    if (callbackBase.protocol !== "https:" && process.env.NODE_ENV === "production") {
+      return NextResponse.json({ error: "نشانی بازگشت درگاه باید HTTPS باشد." }, { status: 503 });
+    }
+
+    const prepared = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findFirst({
+        where: { id: orderId, userId: session.userId },
+        include: { payments: { orderBy: { createdAt: "desc" } } },
+      });
+
+      if (!order) return { error: "سفارش پیدا نشد.", status: 404 as const };
+      if (order.status !== "PENDING") return { error: "این سفارش در وضعیت قابل پرداخت نیست.", status: 409 as const };
+      if (order.payments.some((payment) => payment.status === "SUCCESS")) {
+        return { error: "این سفارش قبلاً پرداخت شده است.", status: 409 as const };
+      }
+
+      const pending = order.payments.find((payment) => payment.status === "PENDING");
+      if (pending?.gateway === "ZIBAL" && pending.referenceId) {
+        return {
+          paymentId: pending.id,
+          orderNumber: order.orderNumber,
+          amountRial: tomanToRial(Number(pending.amount)),
+          trackId: Number(pending.referenceId),
+        };
+      }
+      if (pending?.gateway === "ZIBAL_REQUESTING") {
+        return { error: "درخواست پرداخت قبلی هنوز در حال پردازش است.", status: 409 as const };
+      }
+
+      let paymentId: string;
+      let amountRial: number;
+      if (pending) {
+        if (pending.gateway) return { error: "وضعیت تلاش پرداخت قابل استفاده نیست.", status: 409 as const };
+        amountRial = tomanToRial(Number(pending.amount));
+        const claimed = await tx.payment.updateMany({
+          where: { id: pending.id, status: "PENDING", gateway: null },
+          data: { gateway: "ZIBAL_REQUESTING" },
+        });
+        if (claimed.count !== 1) return { error: "درخواست پرداخت هم‌زمان دیگری ثبت شده است.", status: 409 as const };
+        paymentId = pending.id;
+      } else {
+        amountRial = tomanToRial(Number(order.totalAmount));
+        const created = await tx.payment.create({
+          data: {
+            orderId: order.id,
+            amount: order.totalAmount,
+            status: "PENDING",
+            gateway: "ZIBAL_REQUESTING",
+          },
+        });
+        paymentId = created.id;
+      }
+
+      return { paymentId, orderNumber: order.orderNumber, amountRial };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    if ("error" in prepared) {
+      return NextResponse.json({ error: prepared.error }, { status: prepared.status });
+    }
+
+    if ("trackId" in prepared) {
+      return NextResponse.json({
+        success: true,
+        paymentUrl: `https://gateway.zibal.ir/start/${prepared.trackId}`,
+      });
+    }
+
+    try {
+      const callbackUrl = new URL("/api/payments/zibal/callback", callbackBase).toString();
+      const payment = await requestZibalPayment({
+        amountRial: prepared.amountRial,
+        callbackUrl,
+        description: `پرداخت سفارش ${prepared.orderNumber}`,
+        orderId: prepared.orderNumber,
+      });
+
+      const updated = await prisma.payment.updateMany({
+        where: { id: prepared.paymentId, status: "PENDING", gateway: "ZIBAL_REQUESTING" },
+        data: { gateway: "ZIBAL", referenceId: String(payment.trackId) },
+      });
+      if (updated.count !== 1) {
+        return NextResponse.json({ error: "ثبت شناسه پرداخت ناموفق بود؛ با پشتیبانی تماس بگیرید." }, { status: 500 });
+      }
+
+      return NextResponse.json({ success: true, paymentUrl: payment.paymentUrl });
+    } catch (gatewayError) {
+      await prisma.payment.updateMany({
+        where: { id: prepared.paymentId, status: "PENDING", gateway: "ZIBAL_REQUESTING" },
+        data: { status: "FAILED", gateway: "ZIBAL" },
+      });
+      throw gatewayError;
+    }
+  } catch (error) {
+    const conflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
+    console.error("ZIBAL_PAYMENT_REQUEST_ERROR:", error);
+    return NextResponse.json(
+      { error: conflict ? "درخواست پرداخت هم‌زمان ثبت شده است؛ دوباره تلاش کنید." : error instanceof Error ? error.message : "ایجاد پرداخت ناموفق بود." },
+      { status: conflict ? 409 : 502 }
+    );
+  }
+}
