@@ -26,6 +26,7 @@ type Product = {
     user?: { name: string; email: string };
   };
   categoryId?: string;
+  brandId?: string | null;
   attributeValues?: Array<{ attributeId: string; value: string; attribute?: { name: string; type: string } }>;
   category?: { name?: string };
   createdAt: string;
@@ -56,13 +57,18 @@ export default function ProductManager() {
   const [galleryImages, setGalleryImages] = useState<Record<string, any[]>>({});
   const [galleryBusy, setGalleryBusy] = useState("");
   const [editingProduct, setEditingProduct] = useState("");
-  const [editForm, setEditForm] = useState({ name: "", description: "", price: "", compareAtPrice: "", stock: "", categoryId: "" });
+  const [editForm, setEditForm] = useState({ name: "", description: "", price: "", compareAtPrice: "", stock: "", categoryId: "", brandId: "" });
   const [editAttributeValues, setEditAttributeValues] = useState<Record<string, string>>({});
 
   async function startEdit(product: Product) {
-    const response = await fetch("/api/admin/categories", { credentials: "include" });
-    const result = await response.json();
-    setCategories(result.categories || []);
+    const [categoryResponse, brandResponse] = await Promise.all([
+      fetch("/api/admin/categories", { credentials: "include" }),
+      fetch("/api/admin/brands", { credentials: "include" })
+    ]);
+    const [categoryResult, brandResult] = await Promise.all([categoryResponse.json(), brandResponse.json()]);
+    if (!categoryResponse.ok || !brandResponse.ok) throw new Error("دریافت دسته‌بندی‌ها یا برندها ناموفق بود");
+    setCategories(categoryResult.categories || []);
+    setBrands(brandResult.brands || []);
     setEditAttributeValues(Object.fromEntries((product.attributeValues || []).map(item => [item.attributeId, item.value])));
     setEditForm({
       name: product.name,
@@ -70,7 +76,8 @@ export default function ProductManager() {
       price: String(product.price ?? ""),
       compareAtPrice: product.compareAtPrice == null ? "" : String(product.compareAtPrice),
       stock: String(product.stock ?? 0),
-      categoryId: product.categoryId || ""
+      categoryId: product.categoryId || "",
+      brandId: product.brandId || ""
     });
     setEditingProduct(product.id);
   }
@@ -113,7 +120,7 @@ export default function ProductManager() {
 
   async function openCreateForm() {
     setShowCreateForm(true);
-    const [c, s] = await Promise.all([
+    const [c, s, b] = await Promise.all([
       fetch("/api/admin/categories", { credentials: "include" }).then(r => r.json()),
       fetch("/api/admin/sellers", { credentials: "include" }).then(r => r.json()),
       fetch("/api/admin/brands", { credentials: "include" }).then(r => r.json())
@@ -648,6 +655,10 @@ async function load() {
     <select value={editForm.categoryId} onChange={e => setEditForm({ ...editForm, categoryId: e.target.value })} className="w-full rounded-xl border bg-white p-3">
       <option value="">انتخاب دسته‌بندی</option>
       {categories.map((category: any) => <option key={category.id} value={category.id}>{category.name}</option>)}
+    </select>
+    <select value={editForm.brandId} onChange={e => setEditForm({ ...editForm, brandId: e.target.value })} className="w-full rounded-xl border bg-white p-3">
+      <option value="">بدون برند</option>
+      {brands.map((brand: any) => <option key={brand.id} value={brand.id}>{brand.name}{brand.isActive ? "" : " (غیرفعال)"}</option>)}
     </select>
               {categories.find((c: any) => c.id === editForm.categoryId)?.attributes?.filter((a: any) => a.isActive !== false).map((attr: any) => (
                 <div key={attr.id} className="space-y-1">
