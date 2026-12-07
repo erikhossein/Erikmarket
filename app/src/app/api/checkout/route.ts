@@ -31,13 +31,14 @@ export async function POST(request: Request) {
         typeof item.productId !== "string" ||
         !item.productId.trim() ||
         !Number.isSafeInteger(item.quantity) ||
-        item.quantity < 1
+        item.quantity < 1 ||
+        item.quantity > 99
       ) {
         return NextResponse.json({ error: "تعداد یا شناسه محصول نامعتبر است." }, { status: 400 });
       }
 
       const nextQuantity = (quantities.get(item.productId) || 0) + item.quantity;
-      if (!Number.isSafeInteger(nextQuantity)) {
+      if (!Number.isSafeInteger(nextQuantity) || nextQuantity > 99) {
         return NextResponse.json({ error: "تعداد محصول بیش از حد مجاز است." }, { status: 400 });
       }
       quantities.set(item.productId, nextQuantity);
