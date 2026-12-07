@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const description =
     product.description?.replace(/\s+/g, " ").trim().slice(0, 160) ||
-    `خرید ${product.name} از فروشگاه Erikmarket. مشاهده قیمت و مشخصات محصول.`;
+    `خرید ${product.name} از فروشگاه Eriksport. مشاهده قیمت و مشخصات محصول.`;
   const image = product.images[0]?.url;
 
   return {
@@ -54,7 +54,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: product.name,
       description,
       url: `https://erikmarket.ir/products/${product.slug}`,
-      siteName: "Erikmarket",
+      siteName: "Eriksport",
       locale: "fa_IR",
       ...(image ? { images: [{ url: image, alt: product.name }] } : {}),
     },
