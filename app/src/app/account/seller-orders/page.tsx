@@ -17,6 +17,7 @@ type SellerOrder = {
   id: string;
   orderNumber: string;
   status: string;
+  sellerCanManage: boolean;
   createdAt: string;
   shippingMethod?: string | null;
   shippingProvider?: string | null;
@@ -52,6 +53,7 @@ export default function SellerOrdersPage() {
   const [orders, setOrders] = useState<SellerOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [busyOrder, setBusyOrder] = useState("");
 
   const load = useCallback(async () => {
     setError("");
@@ -75,6 +77,32 @@ export default function SellerOrdersPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function updateOrder(order: SellerOrder, nextStatus: "PROCESSING" | "SHIPPED") {
+    let shippingProvider = "";
+    let trackingCode = "";
+    if (nextStatus === "SHIPPED") {
+      shippingProvider = window.prompt("نام شرکت یا روش حمل (اختیاری):", order.shippingProvider || "") || "";
+      trackingCode = window.prompt("کد رهگیری (اختیاری):", order.trackingCode || "") || "";
+    }
+    setBusyOrder(order.id);
+    setError("");
+    try {
+      const response = await fetch("/api/seller/orders", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id, status: nextStatus, shippingProvider, trackingCode }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || "تغییر وضعیت سفارش ناموفق بود.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "خطا در تغییر وضعیت سفارش");
+    } finally {
+      setBusyOrder("");
+    }
+  }
 
   return (
     <main dir="rtl" className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900">
@@ -135,6 +163,26 @@ export default function SellerOrdersPage() {
                       </div>
                     ))}
                   </div>
+
+                  {order.sellerCanManage ? (
+                    <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 p-4">
+                      {order.status === "CONFIRMED" && (
+                        <button disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "PROCESSING")} className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                          شروع آماده‌سازی سفارش
+                        </button>
+                      )}
+                      {order.status === "PROCESSING" && (
+                        <button disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "SHIPPED")} className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                          ثبت ارسال سفارش
+                        </button>
+                      )}
+                      {busyOrder === order.id && <span className="text-xs text-slate-500">در حال ثبت تغییر...</span>}
+                    </div>
+                  ) : ["CONFIRMED", "PROCESSING"].includes(order.status) ? (
+                    <div className="border-t border-amber-100 bg-amber-50 px-5 py-3 text-xs text-amber-800">
+                      این سفارش شامل محصولات چند فروشگاه است؛ تغییر وضعیت آن برای جلوگیری از تأثیر بر فروشندگان دیگر توسط مدیر انجام می‌شود.
+                    </div>
+                  ) : null}
 
                   <div className="grid gap-3 border-t border-slate-100 bg-slate-50 p-5 sm:grid-cols-2">
                     <div className="space-y-1 text-sm">
