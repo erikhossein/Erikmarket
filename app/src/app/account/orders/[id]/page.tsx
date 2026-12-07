@@ -83,14 +83,30 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </div>
           <div className="mt-6 rounded-xl bg-amber-50 p-4">
             <p className="font-bold">وضعیت پرداخت</p>
-            {order.payments[0] ? (
-              <p className="mt-2 text-sm">
-                {order.payments[0].status === "SUCCESS"
-                  ? "پرداخت موفق"
-                  : order.payments[0].status === "FAILED"
-                    ? "پرداخت ناموفق"
-                    : "در انتظار پرداخت"}
-              </p>
+            {order.payments.length > 0 ? (
+              <div className="mt-3 space-y-3">
+                {order.payments.map((payment, index) => {
+                  const paymentStatusLabels: Record<string, string> = {
+                    PENDING: "در انتظار پرداخت",
+                    SUCCESS: "پرداخت موفق",
+                    FAILED: "پرداخت ناموفق",
+                    REFUNDED: "بازپرداخت‌شده",
+                  };
+                  return (
+                    <div key={payment.id} className="rounded-lg border border-amber-200 bg-white/70 p-3 text-sm">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <strong>تلاش پرداخت {order.payments.length - index}</strong>
+                        <span>{paymentStatusLabels[payment.status] || payment.status}</span>
+                      </div>
+                      <p className="mt-2">مبلغ: {Number(payment.amount).toLocaleString("fa-IR")} تومان</p>
+                      {payment.gateway && <p className="mt-1">درگاه: {payment.gateway}</p>}
+                      {payment.referenceId && <p className="mt-1">شماره پیگیری درگاه: {payment.referenceId}</p>}
+                      {payment.transactionId && <p className="mt-1">شناسه تراکنش: {payment.transactionId}</p>}
+                      {payment.paidAt && <p className="mt-1">زمان پرداخت: {new Date(payment.paidAt).toLocaleString("fa-IR")}</p>}
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <p className="mt-2 text-sm">اطلاعات پرداخت ثبت نشده است</p>
             )}
