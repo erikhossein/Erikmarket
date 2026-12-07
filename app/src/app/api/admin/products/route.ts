@@ -186,7 +186,13 @@ export async function PATCH(request: Request) {
         stock: true,
         status: true,
         categoryId: true,
-        brandId: true
+        brandId: true,
+        seller: {
+          select: {
+            status: true,
+            user: { select: { status: true } }
+          }
+        }
       }
     });
 
@@ -194,6 +200,16 @@ export async function PATCH(request: Request) {
       return NextResponse.json(
         { success: false, message: "محصول پیدا نشد" },
         { status: 404 }
+      );
+    }
+
+    if (
+      ["APPROVE", "APPROVE_REVISION"].includes(action) &&
+      (product.seller.status !== "APPROVED" || product.seller.user.status !== "ACTIVE")
+    ) {
+      return NextResponse.json(
+        { success: false, message: "محصول فروشنده غیرفعال قابل تأیید نیست" },
+        { status: 409 }
       );
     }
 
