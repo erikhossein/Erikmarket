@@ -16,7 +16,9 @@ type Payment = {
 export default function PaymentReconciliationManager() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   async function load() {
     setLoading(true);
@@ -33,6 +35,27 @@ export default function PaymentReconciliationManager() {
     }
   }
 
+  async function verify(paymentId: string) {
+    setVerifyingId(paymentId);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/payment-reconciliation/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "استعلام پرداخت ناموفق بود");
+      setNotice(data.message || "استعلام انجام شد.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "خطا در استعلام پرداخت");
+    } finally {
+      setVerifyingId(null);
+    }
+  }
+
   useEffect(() => { void load(); }, []);
 
   return (
@@ -42,16 +65,17 @@ export default function PaymentReconciliationManager() {
           <h1 className="text-2xl font-black">تطبیق پرداخت‌های نامشخص</h1>
           <p className="mt-2 text-sm text-gray-500">تلاش‌های پرداختی که بیش از دو دقیقه در انتظار نتیجه مانده‌اند</p>
         </div>
-        <button onClick={() => void load()} disabled={loading} className="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-50">
+        <button onClick={() => void load()} disabled={loading || verifyingId !== null} className="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-50">
           تازه‌سازی
         </button>
       </header>
 
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
-        این صفحه فقط موارد نیازمند بررسی را نمایش می‌دهد. هیچ پرداختی از اینجا تأیید، رد یا تسویه نمی‌شود. قبل از هر تغییر وضعیت، شناسه و مبلغ باید با گزارش رسمی زیبال تطبیق داده شود.
+        برای پرداخت‌هایی که شناسه پیگیری زیبال دارند، می‌توانی استعلام امن انجام بدهی. فقط پاسخ قطعی زیبال با مبلغ دقیقاً برابر باعث ثبت پرداخت می‌شود. نتیجه‌های مبهم یا قبلاً تأییدشده برای بررسی دستی باقی می‌مانند. پرداخت‌های بدون شناسه پیگیری باید از پنل پذیرنده زیبال بررسی شوند.
       </div>
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+      {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
       {loading ? (
         <div className="rounded-xl border bg-white p-6 text-center">در حال دریافت اطلاعات...</div>
       ) : payments.length === 0 ? (
@@ -75,6 +99,17 @@ export default function PaymentReconciliationManager() {
                 <p>زمان ثبت: {new Date(payment.createdAt).toLocaleString("fa-IR")}</p>
               </div>
               <p className="break-all text-xs text-gray-400">شناسه داخلی پرداخت: {payment.id}</p>
+              {payment.gateway === "ZIBAL" && payment.referenceId ? (
+                <button
+                  onClick={() => void verify(payment.id)}
+                  disabled={verifyingId !== null}
+                  className="rounded-xl bg-gray-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  {verifyingId === payment.id ? "در حال استعلام از زیبال..." : "استعلام و تطبیق با زیبال"}
+                </button>
+              ) : (
+                <p className="text-xs font-medium text-amber-700">این مورد شناسه پیگیری ندارد؛ از پنل پذیرنده زیبال بررسی شود.</p>
+              )}
             </article>
           ))}
         </div>
