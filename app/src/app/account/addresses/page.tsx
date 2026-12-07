@@ -226,7 +226,7 @@ export default function AddressesPage() {
             دفترچه آدرس‌های من
           </h1>
           <p style={{ color: "#718078", fontSize: "14px", margin: 0 }}>
-            آدرس‌های ارسال سفارش‌های Erikmarket را مدیریت کنید.
+            آدرس‌های ارسال سفارش‌های Eriksport را مدیریت کنید.
           </p>
         </header>
 
