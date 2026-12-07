@@ -62,17 +62,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const category = await getCategory(slug);
   if (!category) return { title: "دسته‌بندی پیدا نشد", robots: { index: false, follow: false } };
-  const description = `مشاهده و خرید ${category.name} در Erikmarket. محصولات منتخب فروشندگان تأییدشده را بررسی کنید.`;
+  const description = `مشاهده و خرید ${category.name} در Eriksport. محصولات منتخب فروشندگان تأییدشده را بررسی کنید.`;
   return {
     title: category.name,
     description,
     alternates: { canonical: `/categories/${category.slug}` },
     openGraph: {
       type: "website",
-      title: `${category.name} | Erikmarket`,
+      title: `${category.name} | Eriksport`,
       description,
       url: `https://erikmarket.ir/categories/${category.slug}`,
-      siteName: "Erikmarket",
+      siteName: "Eriksport",
       locale: "fa_IR",
     },
   };
@@ -94,7 +94,7 @@ export default async function CategoryPage({ params }: Props) {
         </nav>
         <header className="my-8 rounded-2xl border bg-white p-6">
           <h1 className="text-3xl font-black">{category.name}</h1>
-          <p className="mt-3 text-gray-600">محصولات دسته‌بندی {category.name} در Erikmarket</p>
+          <p className="mt-3 text-gray-600">محصولات دسته‌بندی {category.name} در Eriksport</p>
         </header>
         {category.children.length > 0 && (
           <section className="mb-8">
