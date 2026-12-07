@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { Prisma } from "@prisma/client";
+import { parseCheckoutItems } from "@/lib/checkout-validation.mjs";
 
 export async function POST(request: Request) {
   try {
@@ -19,29 +20,16 @@ export async function POST(request: Request) {
     const addressId = typeof input.addressId === "string" ? input.addressId : "";
     const shippingId = typeof input.shippingId === "string" ? input.shippingId : "";
 
-    if (!addressId || !shippingId || !Array.isArray(input.items) || !input.items.length) {
+    if (!addressId || !shippingId) {
       return NextResponse.json({ error: "اطلاعات سفارش ناقص است." }, { status: 400 });
     }
 
-    const quantities = new Map<string, number>();
-    for (const item of input.items) {
-      if (
-        !item ||
-        typeof item !== "object" ||
-        typeof item.productId !== "string" ||
-        !item.productId.trim() ||
-        !Number.isSafeInteger(item.quantity) ||
-        item.quantity < 1 ||
-        item.quantity > 99
-      ) {
-        return NextResponse.json({ error: "تعداد یا شناسه محصول نامعتبر است." }, { status: 400 });
-      }
-
-      const nextQuantity = (quantities.get(item.productId) || 0) + item.quantity;
-      if (!Number.isSafeInteger(nextQuantity) || nextQuantity > 99) {
-        return NextResponse.json({ error: "تعداد محصول بیش از حد مجاز است." }, { status: 400 });
-      }
-      quantities.set(item.productId, nextQuantity);
+    const quantities = parseCheckoutItems(input.items);
+    if (!quantities) {
+      return NextResponse.json(
+        { error: "سبد خرید نامعتبر است؛ شناسه و تعداد محصولات را بررسی کنید." },
+        { status: 400 }
+      );
     }
 
     const address = await prisma.address.findFirst({
