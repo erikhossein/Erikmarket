@@ -2,7 +2,7 @@
 
 ## Decision
 
-- Zibal is the selected online payment provider for Erikmarket.
+- Zibal is the selected online payment provider for Eriksport.
 - The production payment integration is intentionally deferred to the final payment phase.
 - Until that phase is complete, the application must not claim that a customer payment has been collected or verified.
 - The marketplace keeps its own internal accounting for seller balances and platform commission. A gateway payment and a seller payout are separate financial events.
