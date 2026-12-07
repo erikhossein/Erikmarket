@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import SiteNavigation from "@/components/site/site-navigation";
+import SiteFooter from "@/components/site/site-footer";
 
 type ProductsPageProps = { searchParams: Promise<{ search?: string; categoryId?: string }> };
 
@@ -54,7 +56,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         <h1 className="my-6 text-3xl font-black">فروشگاه Erikmarket</h1>
         <form className="mb-6 flex gap-2">
           <input name="search" defaultValue={search} placeholder="جستجوی محصول..." className="w-full rounded-xl border bg-white px-4 py-3" />
-          <button className="rounded-xl bg-[#263c32] px-6 text-white">جستجو</button>
+          <button className="rounded-xl bg-[var(--site-primary)] px-6 text-white">جستجو</button>
         </form>
         <div className="mb-8 flex flex-wrap gap-2">
           <Link href="/products" className="rounded-full border bg-white px-4 py-2 text-sm">همه محصولات</Link>
@@ -78,7 +80,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               <div className="p-4">
                 <p className="text-xs text-gray-500">{product.category.name}</p>
                 <h2 className="mt-2 font-bold">{product.name}</h2>
-                <p className="mt-4 font-black text-[#263c32]">{Number(product.price).toLocaleString("fa-IR")} تومان</p>
+                <p className="mt-4 font-black text-[var(--site-primary)]">{Number(product.price).toLocaleString("fa-IR")} تومان</p>
               </div>
             </Link>
           ))}
