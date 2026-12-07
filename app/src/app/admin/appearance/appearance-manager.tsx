@@ -72,7 +72,6 @@ export default function AppearanceManager() {
     { key: "primaryColor", label: "رنگ اصلی", type: "color" },
     { key: "secondaryColor", label: "رنگ مکمل", type: "color" },
     { key: "accentColor", label: "رنگ تأکیدی", type: "color" },
-    { key: "fontFamily", label: "نام فونت" },
   ];
 
   if (loading) {
@@ -112,8 +111,8 @@ export default function AppearanceManager() {
             color: settings.secondaryColor,
           }}
         >
-          {settings.siteName || "Erikmarket"}
-          <div className="mt-4">
+          {settings.logoUrl ? <img src={settings.logoUrl} alt={settings.siteName || "Erikmarket"} className="mx-auto mb-3 max-h-14 max-w-48 object-contain" /> : null}\n          {settings.siteName || "Erikmarket"}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
             <span
               className="inline-block rounded-lg px-5 py-2"
               style={{
