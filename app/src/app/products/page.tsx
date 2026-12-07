@@ -59,13 +59,15 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         <Link href="/" className="text-sm text-gray-500">صفحه اصلی</Link>
         <h1 className="my-6 text-3xl font-black">فروشگاه Erikmarket</h1>
         <form className="mb-6 flex gap-2">
+          {categoryId && <input type="hidden" name="categoryId" value={categoryId} />}
+          {brandId && <input type="hidden" name="brandId" value={brandId} />}
           <input name="search" defaultValue={search} placeholder="جستجوی محصول..." className="w-full rounded-xl border bg-white px-4 py-3" />
           <button className="rounded-xl bg-[var(--site-primary)] px-6 text-white">جستجو</button>
         </form>
         <div className="mb-8 flex flex-wrap gap-2">
           <Link href="/products" className="rounded-full border bg-white px-4 py-2 text-sm">همه محصولات</Link>
           {categories.map((category) => (
-            <Link key={category.id} href={`/products?categoryId=${category.id}`} className={`rounded-full border px-4 py-2 text-sm ${categoryId === category.id ? "bg-[#263c32] text-white" : "bg-white"}`}>
+            <Link key={category.id} href={`/products?categoryId=${category.id}${brandId ? `&brandId=${brandId}` : ""}`} className={`rounded-full border px-4 py-2 text-sm ${categoryId === category.id ? "bg-[#263c32] text-white" : "bg-white"}`}>
               {category.name}
             </Link>
           ))}
@@ -73,7 +75,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         <div className="mb-6 flex flex-wrap gap-2">
           <span className="py-2 text-sm font-bold">برندها:</span>
           <Link href="/products" className={`rounded-full border px-3 py-2 text-sm ${!brandId ? "bg-[#263c32] text-white" : "bg-white"}`}>همه برندها</Link>
-          {brands.map(brand => <Link key={brand.id} href={`/products?brandId=${brand.id}`} className={`rounded-full border px-3 py-2 text-sm ${brandId === brand.id ? "bg-[#263c32] text-white" : "bg-white"}`}>{brand.name}</Link>)}
+          {brands.map(brand => <Link key={brand.id} href={`/products?${categoryId ? `categoryId=${categoryId}&` : ""}brandId=${brand.id}`} className={`rounded-full border px-3 py-2 text-sm ${brandId === brand.id ? "bg-[#263c32] text-white" : "bg-white"}`}>{brand.name}</Link>)}
         </div>
         <p className="mb-5 text-sm text-gray-500">{products.length} محصول</p>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
