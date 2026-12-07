@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { requestZibalPayment, tomanToRial } from "@/lib/zibal";
+import { requestZibalPayment, tomanToRial, ZibalRequestRejectedError } from "@/lib/zibal";
 
 export async function POST(request: Request) {
   try {
@@ -115,17 +115,32 @@ export async function POST(request: Request) {
 
       return NextResponse.json({ success: true, paymentUrl: payment.paymentUrl });
     } catch (gatewayError) {
-      await prisma.payment.updateMany({
-        where: { id: prepared.paymentId, status: "PENDING", gateway: "ZIBAL_REQUESTING" },
-        data: { status: "FAILED", gateway: "ZIBAL" },
-      });
-      throw gatewayError;
+      if (gatewayError instanceof ZibalRequestRejectedError) {
+        // Only a structured rejection is safe to mark failed. A timeout,
+        // connection reset, or malformed response may hide a created trackId.
+        await prisma.payment.updateMany({
+          where: { id: prepared.paymentId, status: "PENDING", gateway: "ZIBAL_REQUESTING" },
+          data: { status: "FAILED", gateway: "ZIBAL" },
+        });
+        return NextResponse.json(
+          { error: "زیبال درخواست پرداخت را نپذیرفت. در صورت کسر وجه با پشتیبانی تماس بگیرید." },
+          { status: 502 }
+        );
+      }
+
+      console.error("ZIBAL_PAYMENT_REQUEST_UNCERTAIN:", gatewayError);
+      // Keep ZIBAL_REQUESTING + PENDING to block duplicate payment attempts
+      // until an operator reconciles the provider using its inquiry tools.
+      return NextResponse.json(
+        { error: "نتیجه درخواست پرداخت مشخص نیست. دوباره تلاش نکنید و با پشتیبانی تماس بگیرید." },
+        { status: 503 }
+      );
     }
   } catch (error) {
     const conflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
     console.error("ZIBAL_PAYMENT_REQUEST_ERROR:", error);
     return NextResponse.json(
-      { error: conflict ? "درخواست پرداخت هم‌زمان ثبت شده است؛ دوباره تلاش کنید." : error instanceof Error ? error.message : "ایجاد پرداخت ناموفق بود." },
+      { error: conflict ? "درخواست پرداخت هم‌زمان ثبت شده است؛ دوباره تلاش کنید." : "ایجاد درخواست پرداخت ناموفق بود؛ کمی بعد دوباره بررسی کنید." },
       { status: conflict ? 409 : 502 }
     );
   }
