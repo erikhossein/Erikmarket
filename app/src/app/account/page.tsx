@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -109,8 +111,8 @@ export default function AccountPage() {
   return (
     <main className="account" dir="rtl">
       <header className="topbar">
-        <a className="brand" href="/">ERIK<span>MARKET</span></a>
-        <a href="/" className="back">بازگشت به فروشگاه ←</a>
+        <Link className="brand" href="/">ERIK<span>MARKET</span></Link>
+        <Link href="/" className="back">بازگشت به فروشگاه ←</Link>
       </header>
 
       <div className="layout">
@@ -200,7 +202,7 @@ export default function AccountPage() {
                   <div className="empty-icon">▣</div>
                   <strong>هنوز سفارشی ثبت نکرده‌اید</strong>
                   <p>بعد از خرید، وضعیت سفارش‌هایتان در این قسمت نمایش داده می‌شود.</p>
-                  <a href="/">رفتن به فروشگاه</a>
+                  <Link href="/">رفتن به فروشگاه</Link>
                 </div>
               </div>
             </>
@@ -212,7 +214,7 @@ export default function AccountPage() {
                 <div className="empty-icon">▣</div>
                 <strong>هنوز سفارشی ندارید</strong>
                 <p>سفارش‌های ثبت‌شده شما در این قسمت نمایش داده خواهند شد.</p>
-                <a href="/">مشاهده محصولات</a>
+                <Link href="/">مشاهده محصولات</Link>
               </div>
             </div>
           )}
@@ -234,7 +236,7 @@ export default function AccountPage() {
                 <div className="empty-icon">♡</div>
                 <strong>لیست علاقه‌مندی‌های شما خالی است</strong>
                 <p>محصولات مورد علاقه‌تان پس از فعال‌شدن این قابلیت اینجا نمایش داده می‌شوند.</p>
-                <a href="/">رفتن به فروشگاه</a>
+                <Link href="/">رفتن به فروشگاه</Link>
               </div>
             </div>
           )}
