@@ -378,7 +378,11 @@ async function load() {
               <option value="">انتخاب فروشنده تأییدشده</option>
               {sellers.map(x => <option key={x.id} value={x.id}>{x.storeName}</option>)}
             </select>
-            <select className="rounded-xl border p-3" value={form.brandId} onChange={e => setForm({...form, brandId:e.target.value})}>\n              <option value="">بدون برند</option>\n              {brands.map((brand: any) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}\n            </select>\n            <select required className="rounded-xl border p-3" value={form.categoryId}
+            <select className="rounded-xl border p-3" value={form.brandId} onChange={e => setForm({...form, brandId:e.target.value})}>
+              <option value="">بدون برند</option>
+              {brands.map((brand: any) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
+            </select>
+            <select required className="rounded-xl border p-3" value={form.categoryId}
               onChange={e => {setForm({...form, categoryId:e.target.value}); setAttributeValues({});}}>
               <option value="">انتخاب دسته‌بندی</option>
               {categories.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
