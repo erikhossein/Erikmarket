@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isValidCheckoutCart } from "../src/lib/checkout-validation.mjs";
+import { isValidCheckoutCart, parseCheckoutItems } from "../src/lib/checkout-validation.mjs";
 
 test("accepts a valid cart with one product", () => {
   assert.equal(isValidCheckoutCart([{ id: "product-1", quantity: 1 }]), true);
@@ -32,4 +32,43 @@ test("rejects malformed entries inside a cart", () => {
   assert.equal(isValidCheckoutCart([null]), false);
   assert.equal(isValidCheckoutCart(["product-1"]), false);
   assert.equal(isValidCheckoutCart([{ id: "product-1", quantity: 1 }, {}]), false);
+});
+
+test("normalizes product IDs and combines duplicate product quantities", () => {
+  const quantities = parseCheckoutItems([
+    { productId: " product-1 ", quantity: 2 },
+    { productId: "product-1", quantity: 3 },
+    { productId: "product-2", quantity: 1 },
+  ]);
+
+  assert.deepEqual([...quantities.entries()], [
+    ["product-1", 5],
+    ["product-2", 1],
+  ]);
+});
+
+test("rejects duplicate product quantities above the per-product limit", () => {
+  assert.equal(
+    parseCheckoutItems([
+      { productId: "product-1", quantity: 60 },
+      { productId: "product-1", quantity: 40 },
+    ]),
+    null
+  );
+});
+
+test("rejects malformed server checkout items", () => {
+  for (const items of [
+    null,
+    [],
+    [null],
+    [[]],
+    [{ productId: " ", quantity: 1 }],
+    [{ productId: "product-1", quantity: 0 }],
+    [{ productId: "product-1", quantity: 1.5 }],
+    [{ productId: "product-1", quantity: 100 }],
+    [{ productId: "product-1", quantity: "2" }],
+  ]) {
+    assert.equal(parseCheckoutItems(items), null);
+  }
 });
