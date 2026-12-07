@@ -27,6 +27,7 @@ export async function GET(request: Request) {
       where,
       include: {
         category: true,
+        brand: true,
         images: true,
         seller: { select: { id: true, storeName: true } },
         attributeValues: { include: { attribute: true } },
