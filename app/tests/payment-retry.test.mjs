@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { getPaymentRetryState } from "../src/lib/payment-retry.mjs";
+
+const failed = { status: "FAILED", createdAt: "2026-01-02T00:00:00.000Z" };
+
+test("allows retry only for a pending unpaid order whose attempts all failed", () => {
+  assert.deepEqual(getPaymentRetryState("PENDING", [failed]), {
+    eligible: true,
+    reason: "RETRY_ALLOWED",
+  });
+});
+
+test("does not allow retry for a paid or cancelled order", () => {
+  assert.equal(getPaymentRetryState("PENDING", [{ status: "SUCCESS" }]).reason, "ALREADY_PAID");
+  assert.equal(getPaymentRetryState("CANCELLED", [failed]).reason, "ORDER_NOT_PAYABLE");
+});
+
+test("prevents duplicate attempts while a payment is pending", () => {
+  assert.equal(
+    getPaymentRetryState("PENDING", [failed, { status: "PENDING" }]).reason,
+    "ATTEMPT_PENDING"
+  );
+});
+
+test("allows a new retry after the latest attempt failed", () => {
+  const olderFailed = { status: "FAILED", createdAt: "2026-01-01T00:00:00.000Z" };
+  const newerFailed = { status: "FAILED", createdAt: "2026-01-02T00:00:00.000Z" };
+  assert.equal(getPaymentRetryState("PENDING", [olderFailed, newerFailed]).eligible, true);
+});
+
+test("rejects orders without attempts or with a non-failed latest attempt", () => {
+  assert.equal(getPaymentRetryState("PENDING", []).reason, "NO_PAYMENT_ATTEMPT");
+  assert.equal(
+    getPaymentRetryState("PENDING", [{ status: "REFUNDED", createdAt: "2026-01-02" }]).reason,
+    "LATEST_ATTEMPT_NOT_FAILED"
+  );
+});
+
+test("orders attempts by creation time instead of trusting input order", () => {
+  const olderFailed = { status: "FAILED", createdAt: "2026-01-01T00:00:00.000Z" };
+  const newerPending = { status: "PENDING", createdAt: "2026-01-02T00:00:00.000Z" };
+  assert.equal(getPaymentRetryState("PENDING", [olderFailed, newerPending]).reason, "ATTEMPT_PENDING");
+});
