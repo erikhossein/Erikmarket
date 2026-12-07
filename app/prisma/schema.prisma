@@ -142,10 +142,27 @@ model Category {
   @@index([parentId])
 }
 
+model Brand {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  logoUrl     String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products Product[]
+
+  @@index([isActive, sortOrder])
+}
+
 model Product {
   id             String        @id @default(cuid())
   sellerId       String
   categoryId     String
+  brandId        String?
   name           String
   slug           String        @unique
   sku            String?       @unique
@@ -160,6 +177,7 @@ model Product {
 
   seller     SellerProfile     @relation(fields: [sellerId], references: [id])
   category   Category          @relation(fields: [categoryId], references: [id])
+  brand      Brand?            @relation(fields: [brandId], references: [id], onDelete: SetNull)
   revisions  ProductRevision[]
   orderItems OrderItem[]
   favorites  Favorite[]
@@ -170,6 +188,7 @@ model Product {
 
   @@index([sellerId, status])
   @@index([categoryId, status])
+  @@index([brandId, status])
 }
 
 model ProductRevision {
