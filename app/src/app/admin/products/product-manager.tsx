@@ -48,8 +48,9 @@ export default function ProductManager() {
   const [message, setMessage] = useState("");
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [categories, setCategories] = useState<any[]>([]);
+  const [brands, setBrands] = useState<any[]>([]);
   const [sellers, setSellers] = useState<any[]>([]);
-  const [form, setForm] = useState({ name: "", slug: "", sellerId: "", categoryId: "", price: "", compareAtPrice: "", stock: "0", sku: "", description: "" });
+  const [form, setForm] = useState({ name: "", slug: "", sellerId: "", categoryId: "", brandId: "", price: "", compareAtPrice: "", stock: "0", sku: "", description: "" });
   const [attributeValues, setAttributeValues] = useState<Record<string, string>>({});
   const [galleryProductId, setGalleryProductId] = useState("");
   const [galleryImages, setGalleryImages] = useState<Record<string, any[]>>({});
@@ -114,10 +115,12 @@ export default function ProductManager() {
     setShowCreateForm(true);
     const [c, s] = await Promise.all([
       fetch("/api/admin/categories", { credentials: "include" }).then(r => r.json()),
-      fetch("/api/admin/sellers", { credentials: "include" }).then(r => r.json())
+      fetch("/api/admin/sellers", { credentials: "include" }).then(r => r.json()),
+      fetch("/api/admin/brands", { credentials: "include" }).then(r => r.json())
     ]);
     setCategories(c.categories || []);
     setSellers((s.sellers || []).filter((x: any) => x.status === "APPROVED"));
+    setBrands((b.brands || []).filter((x: any) => x.isActive));
   }
 
   async function createProduct(e: any) {
@@ -151,7 +154,7 @@ export default function ProductManager() {
         if (!imageResponse.ok) throw new Error(imageResult.message || "آپلود تصاویر ناموفق بود");
       }
       setMessage("محصول با موفقیت ثبت شد.");
-      setForm({ name: "", slug: "", sellerId: "", categoryId: "", price: "", compareAtPrice: "", stock: "0", sku: "", description: "" });
+      setForm({ name: "", slug: "", sellerId: "", categoryId: "", brandId: "", price: "", compareAtPrice: "", stock: "0", sku: "", description: "" });
       setAttributeValues({});
       setImageFiles([]);
       setShowCreateForm(false);
@@ -375,7 +378,7 @@ async function load() {
               <option value="">انتخاب فروشنده تأییدشده</option>
               {sellers.map(x => <option key={x.id} value={x.id}>{x.storeName}</option>)}
             </select>
-            <select required className="rounded-xl border p-3" value={form.categoryId}
+            <select className="rounded-xl border p-3" value={form.brandId} onChange={e => setForm({...form, brandId:e.target.value})}>\n              <option value="">بدون برند</option>\n              {brands.map((brand: any) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}\n            </select>\n            <select required className="rounded-xl border p-3" value={form.categoryId}
               onChange={e => {setForm({...form, categoryId:e.target.value}); setAttributeValues({});}}>
               <option value="">انتخاب دسته‌بندی</option>
               {categories.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
