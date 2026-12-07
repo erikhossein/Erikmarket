@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useState } from "react";
 
 type Order = Record<string, any>;
@@ -138,7 +140,7 @@ export default function OrdersPage() {
             <div style={{ fontSize: 38 }}>🛍️</div>
             <h2 style={{ color: "#183b32" }}>هنوز سفارشی ثبت نکرده‌اید</h2>
             <p>بعد از ثبت اولین خرید، سفارش شما در این بخش نمایش داده می‌شود.</p>
-            <a
+            <Link
               href="/"
               style={{
                 display: "inline-block",
@@ -150,7 +152,7 @@ export default function OrdersPage() {
               }}
             >
               مشاهده فروشگاه
-            </a>
+            </Link>
           </section>
         )}
 
