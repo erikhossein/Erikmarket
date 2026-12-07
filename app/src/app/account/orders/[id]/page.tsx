@@ -26,6 +26,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   const returnEligible = canRequestReturn(order, order.returnRequests);
   const hasSuccessfulPayment = order.payments.some((payment) => payment.status === "SUCCESS");
+  const hasActiveZibalAttempt = order.payments.some((payment) => payment.status === "PENDING" && (payment.gateway === "ZIBAL_REQUESTING" || (payment.gateway === "ZIBAL" && Boolean(payment.referenceId))));
 
   const statusLabels: Record<string, string> = {
     PENDING: "در انتظار پرداخت",
