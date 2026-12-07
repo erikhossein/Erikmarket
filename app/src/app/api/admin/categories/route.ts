@@ -2,10 +2,24 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 
+const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const attributeTypes = ["TEXT", "NUMBER", "SELECT", "BOOLEAN"];
+
+function validName(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length >= 2 && value.trim().length <= 80;
+}
+
+function validSlug(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 100 && slugPattern.test(value);
+}
+
+function validSortOrder(value: unknown): value is number {
+  return Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 100000;
+}
+
 export async function GET() {
   try {
     await requirePermission("products.view");
-
     const categories = await prisma.category.findMany({
       include: {
         children: { orderBy: { sortOrder: "asc" } },
@@ -14,124 +28,176 @@ export async function GET() {
       },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }]
     });
-
-    return NextResponse.json({ categories });
-  } catch {
-    return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 403 });
+    return NextResponse.json({ success: true, categories });
+  } catch (error) {
+    console.error("ADMIN_CATEGORIES_GET:", error);
+    return NextResponse.json({ success: false, error: "دریافت دسته‌بندی‌ها ناموفق بود" }, { status: 403 });
   }
 }
 
 export async function POST(request: Request) {
   try {
-    await requirePermission("products.manage");
+    const admin = await requirePermission("products.manage");
     const body = await request.json();
-
-    if (body.action === "CREATE_ATTRIBUTE") {
-      const attribute = await prisma.categoryAttribute.create({
-        data: {
-          categoryId: body.categoryId,
-          name: body.name,
-          slug: body.slug,
-          type: body.type || "TEXT",
-          isRequired: !!body.isRequired,
-          options: body.options || undefined,
-          sortOrder: Number(body.sortOrder || 0)
-        }
-      });
-      return NextResponse.json({ attribute });
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: "درخواست نامعتبر است" }, { status: 400 });
     }
 
-    const category = await prisma.category.create({
-      data: {
-        name: body.name,
-        slug: body.slug,
-        parentId: body.parentId || null,
-        image: body.image || null,
-        sortOrder: Number(body.sortOrder || 0),
-        isActive: body.isActive !== false
+    if (body.action === "CREATE_ATTRIBUTE") {
+      const categoryId = typeof body.categoryId === "string" ? body.categoryId : "";
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
+      const type = typeof body.type === "string" ? body.type : "TEXT";
+      const sortOrder = body.sortOrder === undefined ? 0 : Number(body.sortOrder);
+      const options = body.options;
+      if (!categoryId || !validName(name) || !validSlug(slug) || !attributeTypes.includes(type) ||
+          !validSortOrder(sortOrder) || (options !== undefined && options !== null && !Array.isArray(options))) {
+        return NextResponse.json({ success: false, error: "اطلاعات ویژگی نامعتبر است" }, { status: 400 });
       }
-    });
+      const category = await prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } });
+      if (!category) return NextResponse.json({ success: false, error: "دسته‌بندی پیدا نشد" }, { status: 404 });
+      const attribute = await prisma.$transaction(async tx => {
+        const created = await tx.categoryAttribute.create({
+          data: {
+            categoryId, name, slug, type,
+            isRequired: body.isRequired === true,
+            options: options ?? undefined,
+            sortOrder
+          }
+        });
+        await tx.adminLog.create({
+          data: { actorId: admin.id, action: "CATEGORY_ATTRIBUTE_CREATED", targetType: "CategoryAttribute", targetId: created.id, details: { categoryId, name, slug, type } }
+        });
+        return created;
+      });
+      return NextResponse.json({ success: true, attribute }, { status: 201 });
+    }
 
-    return NextResponse.json({ category });
-  } catch (error: any) {
-    return NextResponse.json(
-      { error: error.code === "P2002" ? "این نامک قبلاً ثبت شده است" : "ثبت انجام نشد" },
-      { status: 400 }
-    );
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
+    const parentId = typeof body.parentId === "string" && body.parentId ? body.parentId : null;
+    const sortOrder = body.sortOrder === undefined ? 0 : Number(body.sortOrder);
+    if (!validName(name) || !validSlug(slug) || !validSortOrder(sortOrder)) {
+      return NextResponse.json({ success: false, error: "نام، نامک یا ترتیب دسته‌بندی نامعتبر است" }, { status: 400 });
+    }
+    if (parentId && !(await prisma.category.findUnique({ where: { id: parentId }, select: { id: true } }))) {
+      return NextResponse.json({ success: false, error: "دسته‌بندی والد پیدا نشد" }, { status: 404 });
+    }
+    const category = await prisma.$transaction(async tx => {
+      const created = await tx.category.create({
+        data: { name, slug, parentId, image: typeof body.image === "string" ? body.image.trim() || null : null, sortOrder, isActive: body.isActive !== false }
+      });
+      await tx.adminLog.create({
+        data: { actorId: admin.id, action: "CATEGORY_CREATED", targetType: "Category", targetId: created.id, details: { name, slug, parentId } }
+      });
+      return created;
+    });
+    return NextResponse.json({ success: true, category }, { status: 201 });
+  } catch (error) {
+    console.error("ADMIN_CATEGORIES_POST:", error);
+    return NextResponse.json({ success: false, error: "ثبت انجام نشد؛ ممکن است نامک تکراری باشد" }, { status: 400 });
   }
 }
 
 export async function PATCH(request: Request) {
   try {
-    await requirePermission("products.manage");
+    const admin = await requirePermission("products.manage");
     const body = await request.json();
-
-    if (body.action === "UPDATE_ATTRIBUTE") {
-      const attribute = await prisma.categoryAttribute.update({
-        where: { id: body.id },
-        data: {
-          name: body.name,
-          slug: body.slug,
-          type: body.type,
-          isRequired: body.isRequired,
-          options: body.options,
-          sortOrder: body.sortOrder
-        }
-      });
-      return NextResponse.json({ attribute });
+    if (!body || typeof body !== "object" || Array.isArray(body) || typeof body.id !== "string" || !body.id) {
+      return NextResponse.json({ success: false, error: "شناسه یا اطلاعات درخواست نامعتبر است" }, { status: 400 });
     }
 
-    if (body.action === "TOGGLE_ATTRIBUTE") {
-  const attribute = await prisma.categoryAttribute.update({
-    where: { id: body.id },
-    data: { isActive: Boolean(body.isActive) }
-  });
-  return NextResponse.json({ attribute });
-}
-
-    const category = await prisma.category.update({
-      where: { id: body.id },
-      data: {
-        name: body.name,
-        slug: body.slug,
-        parentId: body.parentId || null,
-        image: body.image || null,
-        sortOrder: Number(body.sortOrder || 0),
-        isActive: body.isActive
+    if (["UPDATE_ATTRIBUTE", "TOGGLE_ATTRIBUTE"].includes(body.action)) {
+      const existing = await prisma.categoryAttribute.findUnique({ where: { id: body.id } });
+      if (!existing) return NextResponse.json({ success: false, error: "ویژگی پیدا نشد" }, { status: 404 });
+      let data;
+      if (body.action === "TOGGLE_ATTRIBUTE") {
+        if (typeof body.isActive !== "boolean") return NextResponse.json({ success: false, error: "وضعیت ویژگی نامعتبر است" }, { status: 400 });
+        data = { isActive: body.isActive };
+      } else {
+        const name = typeof body.name === "string" ? body.name.trim() : "";
+        const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
+        const type = typeof body.type === "string" ? body.type : "";
+        const sortOrder = Number(body.sortOrder);
+        if (!validName(name) || !validSlug(slug) || !attributeTypes.includes(type) || !validSortOrder(sortOrder) ||
+            (body.options !== undefined && body.options !== null && !Array.isArray(body.options)) ||
+            typeof body.isRequired !== "boolean") {
+          return NextResponse.json({ success: false, error: "اطلاعات ویژگی نامعتبر است" }, { status: 400 });
+        }
+        data = { name, slug, type, sortOrder, isRequired: body.isRequired, options: body.options ?? null };
       }
-    });
+      const attribute = await prisma.$transaction(async tx => {
+        const updated = await tx.categoryAttribute.update({ where: { id: body.id }, data });
+        await tx.adminLog.create({
+          data: { actorId: admin.id, action: body.action === "TOGGLE_ATTRIBUTE" ? "CATEGORY_ATTRIBUTE_STATUS_CHANGED" : "CATEGORY_ATTRIBUTE_UPDATED", targetType: "CategoryAttribute", targetId: body.id, details: { previous: { name: existing.name, slug: existing.slug, isActive: existing.isActive }, updated: data } }
+        });
+        return updated;
+      });
+      return NextResponse.json({ success: true, attribute });
+    }
 
-    return NextResponse.json({ category });
-  } catch {
-    return NextResponse.json({ error: "ویرایش انجام نشد" }, { status: 400 });
+    const existing = await prisma.category.findUnique({ where: { id: body.id } });
+    if (!existing) return NextResponse.json({ success: false, error: "دسته‌بندی پیدا نشد" }, { status: 404 });
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
+    const parentId = typeof body.parentId === "string" && body.parentId ? body.parentId : null;
+    const sortOrder = Number(body.sortOrder);
+    if (!validName(name) || !validSlug(slug) || !validSortOrder(sortOrder) || typeof body.isActive !== "boolean") {
+      return NextResponse.json({ success: false, error: "اطلاعات دسته‌بندی نامعتبر است" }, { status: 400 });
+    }
+    if (parentId === body.id) return NextResponse.json({ success: false, error: "دسته‌بندی نمی‌تواند والد خودش باشد" }, { status: 400 });
+    if (parentId && !(await prisma.category.findUnique({ where: { id: parentId }, select: { id: true } }))) {
+      return NextResponse.json({ success: false, error: "دسته‌بندی والد پیدا نشد" }, { status: 404 });
+    }
+    const category = await prisma.$transaction(async tx => {
+      const updated = await tx.category.update({
+        where: { id: body.id },
+        data: { name, slug, parentId, image: typeof body.image === "string" ? body.image.trim() || null : null, sortOrder, isActive: body.isActive }
+      });
+      await tx.adminLog.create({
+        data: { actorId: admin.id, action: "CATEGORY_UPDATED", targetType: "Category", targetId: body.id, details: { previous: { name: existing.name, slug: existing.slug, parentId: existing.parentId, isActive: existing.isActive }, updated: { name, slug, parentId, isActive: body.isActive } } }
+      });
+      return updated;
+    });
+    return NextResponse.json({ success: true, category });
+  } catch (error) {
+    console.error("ADMIN_CATEGORIES_PATCH:", error);
+    return NextResponse.json({ success: false, error: "ویرایش انجام نشد؛ اطلاعات را بررسی کنید" }, { status: 400 });
   }
 }
 
 export async function DELETE(request: Request) {
   try {
-    await requirePermission("products.manage");
+    const admin = await requirePermission("products.manage");
     const body = await request.json();
+    if (!body || typeof body !== "object" || typeof body.id !== "string" || !body.id) {
+      return NextResponse.json({ success: false, error: "شناسه نامعتبر است" }, { status: 400 });
+    }
 
     if (body.type === "ATTRIBUTE") {
-      await prisma.categoryAttribute.delete({ where: { id: body.id } });
+      const existing = await prisma.categoryAttribute.findUnique({ where: { id: body.id }, select: { id: true, name: true, categoryId: true } });
+      if (!existing) return NextResponse.json({ success: false, error: "ویژگی پیدا نشد" }, { status: 404 });
+      await prisma.$transaction(async tx => {
+        await tx.categoryAttribute.delete({ where: { id: body.id } });
+        await tx.adminLog.create({ data: { actorId: admin.id, action: "CATEGORY_ATTRIBUTE_DELETED", targetType: "CategoryAttribute", targetId: body.id, details: { name: existing.name, categoryId: existing.categoryId } } });
+      });
       return NextResponse.json({ success: true });
     }
 
-    const [children, products] = await Promise.all([
+    const [children, products, existing] = await Promise.all([
       prisma.category.count({ where: { parentId: body.id } }),
-      prisma.product.count({ where: { categoryId: body.id } })
+      prisma.product.count({ where: { categoryId: body.id } }),
+      prisma.category.findUnique({ where: { id: body.id }, select: { id: true, name: true, slug: true } })
     ]);
-
-    if (children || products) {
-      return NextResponse.json(
-        { error: "ابتدا زیر‌دسته‌ها و محصولات این دسته را منتقل یا حذف کنید" },
-        { status: 409 }
-      );
-    }
-
-    await prisma.category.delete({ where: { id: body.id } });
+    if (!existing) return NextResponse.json({ success: false, error: "دسته‌بندی پیدا نشد" }, { status: 404 });
+    if (children || products) return NextResponse.json({ success: false, error: "ابتدا زیر‌دسته‌ها و محصولات این دسته را منتقل یا حذف کنید" }, { status: 409 });
+    await prisma.$transaction(async tx => {
+      await tx.category.delete({ where: { id: body.id } });
+      await tx.adminLog.create({ data: { actorId: admin.id, action: "CATEGORY_DELETED", targetType: "Category", targetId: body.id, details: { name: existing.name, slug: existing.slug } } });
+    });
     return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ error: "حذف انجام نشد" }, { status: 400 });
+  } catch (error) {
+    console.error("ADMIN_CATEGORIES_DELETE:", error);
+    return NextResponse.json({ success: false, error: "حذف انجام نشد" }, { status: 400 });
   }
 }
