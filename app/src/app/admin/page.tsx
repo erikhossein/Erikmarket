@@ -70,7 +70,7 @@ async function DashboardContent() {
       <div className="space-y-7">
         <section>
           <div className="text-sm font-bold text-emerald-700">خوش آمدید</div>
-          <h1 className="mt-2 text-3xl font-black">داشبورد مرکزی Erikmarket</h1>
+          <h1 className="mt-2 text-3xl font-black">داشبورد مرکزی Eriksport</h1>
           <p className="mt-2 text-sm text-slate-600">نمای زنده وضعیت فروشگاه و کارهای نیازمند رسیدگی</p>
         </section>
 
