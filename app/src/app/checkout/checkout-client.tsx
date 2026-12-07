@@ -85,6 +85,24 @@ export default function CheckoutClient() {
         setSubmitting(false);
         return;
       }
+      const validCart = cart.every(
+        (item: unknown) =>
+          item !== null &&
+          typeof item === "object" &&
+          "id" in item &&
+          typeof item.id === "string" &&
+          item.id.trim().length > 0 &&
+          "quantity" in item &&
+          Number.isSafeInteger(item.quantity) &&
+          item.quantity >= 1 &&
+          item.quantity <= 99
+      );
+      if (!validCart) {
+        setError("اطلاعات سبد خرید معتبر نیست. لطفاً سبد خرید را دوباره بررسی کنید.");
+        submittingRef.current = false;
+        setSubmitting(false);
+        return;
+      }
       if (!addressId || !shippingId) {
         setError("آدرس و روش ارسال را انتخاب کنید.");
         submittingRef.current = false;
