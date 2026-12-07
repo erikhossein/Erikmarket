@@ -1,0 +1,166 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
+type OrderItem = {
+  id: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: string | number;
+  sellerAmount: string | number;
+  product?: { images?: Array<{ url: string; altText?: string | null }> };
+};
+
+type SellerOrder = {
+  id: string;
+  orderNumber: string;
+  status: string;
+  createdAt: string;
+  shippingMethod?: string | null;
+  shippingProvider?: string | null;
+  trackingCode?: string | null;
+  shippedAt?: string | null;
+  deliveredAt?: string | null;
+  shippingAddress?: {
+    recipient: string;
+    phone: string;
+    province: string;
+    city: string;
+    postalCode?: string | null;
+    addressLine: string;
+  } | null;
+  payments: Array<{ status: string; paidAt?: string | null }>;
+  items: OrderItem[];
+};
+
+const orderStatus: Record<string, string> = {
+  PENDING: "در انتظار تأیید",
+  CONFIRMED: "تأیید شده",
+  PROCESSING: "در حال آماده‌سازی",
+  SHIPPED: "ارسال شده",
+  DELIVERED: "تحویل شده",
+  CANCELLED: "لغو شده",
+  REFUNDED: "مرجوع / بازپرداخت شده",
+};
+
+const money = (value: string | number) =>
+  `${Number(value).toLocaleString("fa-IR")} تومان`;
+
+export default function SellerOrdersPage() {
+  const [orders, setOrders] = useState<SellerOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const response = await fetch("/api/seller/orders", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "دریافت سفارش‌ها ناموفق بود.");
+      }
+      setOrders(data.orders || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "خطا در دریافت سفارش‌ها");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <main dir="rtl" className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900">
+      <div className="mx-auto max-w-5xl space-y-6">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <Link href="/account" className="text-sm text-emerald-700 hover:underline">← بازگشت به حساب کاربری</Link>
+            <h1 className="mt-3 text-2xl font-black">سفارش‌های فروشگاه من</h1>
+            <p className="mt-2 text-sm text-slate-500">فقط اقلام سفارش‌هایی که متعلق به فروشگاه شما هستند نمایش داده می‌شوند.</p>
+          </div>
+          <button onClick={() => void load()} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold">به‌روزرسانی</button>
+        </header>
+
+        {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}
+
+        {loading ? (
+          <div className="rounded-2xl border bg-white p-10 text-center text-slate-500">در حال دریافت سفارش‌ها...</div>
+        ) : orders.length === 0 ? (
+          <div className="rounded-2xl border bg-white p-10 text-center">
+            <div className="text-lg font-bold">هنوز سفارشی برای فروشگاه شما ثبت نشده است.</div>
+            <p className="mt-2 text-sm text-slate-500">پس از خرید محصولات شما، سفارش‌ها در این قسمت نمایش داده می‌شوند.</p>
+          </div>
+        ) : (
+          <section className="space-y-4">
+            {orders.map((order) => {
+              const paid = order.payments.some((payment) => payment.status === "SUCCESS");
+              const total = order.items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0);
+              const sellerTotal = order.items.reduce((sum, item) => sum + Number(item.sellerAmount), 0);
+              return (
+                <article key={order.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
+                    <div>
+                      <h2 className="font-black">سفارش {order.orderNumber}</h2>
+                      <p className="mt-1 text-xs text-slate-500">{new Date(order.createdAt).toLocaleString("fa-IR")}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      <span className="rounded-full bg-slate-100 px-3 py-2">{orderStatus[order.status] || order.status}</span>
+                      <span className={paid ? "rounded-full bg-emerald-50 px-3 py-2 text-emerald-800" : "rounded-full bg-amber-50 px-3 py-2 text-amber-800"}>
+                        {paid ? "پرداخت موفق" : "پرداخت تأیید نشده"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="divide-y divide-slate-100">
+                    {order.items.map((item) => (
+                      <div key={item.id} className="flex items-center gap-3 p-4">
+                        {item.product?.images?.[0]?.url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={item.product.images[0].url} alt={item.product.images[0].altText || item.productName} className="h-16 w-16 rounded-xl border object-cover" />
+                        ) : (
+                          <div className="grid h-16 w-16 place-items-center rounded-xl bg-slate-100 text-xl">📦</div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold">{item.productName}</div>
+                          <div className="mt-1 text-xs text-slate-500">تعداد: {item.quantity} × {money(item.unitPrice)}</div>
+                        </div>
+                        <div className="text-left text-sm font-bold">{money(Number(item.unitPrice) * item.quantity)}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid gap-3 border-t border-slate-100 bg-slate-50 p-5 sm:grid-cols-2">
+                    <div className="space-y-1 text-sm">
+                      <div className="text-slate-500">نشانی ارسال</div>
+                      {order.shippingAddress ? (
+                        <>
+                          <div className="font-bold">{order.shippingAddress.recipient} — {order.shippingAddress.phone}</div>
+                          <div className="leading-7">{order.shippingAddress.province}، {order.shippingAddress.city}، {order.shippingAddress.addressLine}</div>
+                          {order.shippingAddress.postalCode && <div className="text-xs text-slate-500">کد پستی: {order.shippingAddress.postalCode}</div>}
+                        </>
+                      ) : <div>نشانی ثبت نشده است.</div>}
+                    </div>
+                    <div className="space-y-2 text-sm sm:text-left">
+                      <div><span className="text-slate-500">روش ارسال: </span>{order.shippingMethod || "ثبت نشده"}</div>
+                      {order.shippingProvider && <div><span className="text-slate-500">شرکت حمل: </span>{order.shippingProvider}</div>}
+                      {order.trackingCode && <div><span className="text-slate-500">کد رهگیری: </span><b dir="ltr">{order.trackingCode}</b></div>}
+                      <div className="border-t border-slate-200 pt-2"><span className="text-slate-500">جمع اقلام فروشگاه: </span><b>{money(total)}</b></div>
+                      <div><span className="text-slate-500">سهم فروشنده پس از کمیسیون: </span><b className="text-emerald-800">{money(sellerTotal)}</b></div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}
