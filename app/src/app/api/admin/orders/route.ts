@@ -53,7 +53,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       orders,
-      availableStatuses: orderStatuses,
+      availableStatuses: orderStatuses.filter((status) => status !== "REFUNDED"),
     });
   } catch (error) {
     console.error("ADMIN_ORDERS_GET:", error);
