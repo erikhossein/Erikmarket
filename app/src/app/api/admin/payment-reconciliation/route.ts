@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/permissions";
+import { hasPermission, requirePermission } from "@/lib/permissions";
 
 export async function GET() {
   try {
@@ -36,6 +36,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
+      canVerifyPayments: await hasPermission("finance.manage"),
       payments: payments.map((payment) => ({
         ...payment,
         amount: payment.amount.toString(),
