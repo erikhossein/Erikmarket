@@ -34,6 +34,11 @@ function validSortOrder(value: unknown): value is number {
   return Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 100000;
 }
 
+function validOptions(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length <= 200 &&
+    value.every(option => typeof option === "string" && option.trim().length > 0 && option.length <= 120);
+}
+
 export async function GET() {
   try {
     await requirePermission("products.view");
@@ -68,7 +73,8 @@ export async function POST(request: Request) {
       const sortOrder = body.sortOrder === undefined ? 0 : Number(body.sortOrder);
       const options = body.options;
       if (!categoryId || !validName(name) || !validSlug(slug) || !attributeTypes.includes(type) ||
-          !validSortOrder(sortOrder) || (options !== undefined && options !== null && !Array.isArray(options))) {
+          !validSortOrder(sortOrder) || (options !== undefined && options !== null && !validOptions(options)) ||
+          (type === "SELECT" && (!validOptions(options) || options.length === 0))) {
         return NextResponse.json({ success: false, error: "اطلاعات ویژگی نامعتبر است" }, { status: 400 });
       }
       const category = await prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } });
@@ -140,7 +146,8 @@ export async function PATCH(request: Request) {
         const type = typeof body.type === "string" ? body.type : "";
         const sortOrder = body.sortOrder === undefined ? existing.sortOrder : Number(body.sortOrder);
         if (!validName(name) || !validSlug(slug) || !attributeTypes.includes(type) || !validSortOrder(sortOrder) ||
-            (body.options !== undefined && body.options !== null && !Array.isArray(body.options)) ||
+            (body.options !== undefined && body.options !== null && !validOptions(body.options)) ||
+            (type === "SELECT" && (!validOptions(body.options) || body.options.length === 0)) ||
             typeof body.isRequired !== "boolean") {
           return NextResponse.json({ success: false, error: "اطلاعات ویژگی نامعتبر است" }, { status: 400 });
         }
@@ -161,7 +168,7 @@ export async function PATCH(request: Request) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
     const parentId = typeof body.parentId === "string" && body.parentId ? body.parentId : null;
-    const sortOrder = Number(body.sortOrder);
+    const sortOrder = body.sortOrder === undefined ? existing.sortOrder : Number(body.sortOrder);
     if (!validName(name) || !validSlug(slug) || !validSortOrder(sortOrder) || typeof body.isActive !== "boolean") {
       return NextResponse.json({ success: false, error: "اطلاعات دسته‌بندی نامعتبر است" }, { status: 400 });
     }
@@ -175,7 +182,7 @@ export async function PATCH(request: Request) {
     const category = await prisma.$transaction(async tx => {
       const updated = await tx.category.update({
         where: { id: body.id },
-        data: { name, slug, parentId, image: typeof body.image === "string" ? body.image.trim() || null : null, sortOrder, isActive: body.isActive }
+        data: { name, slug, parentId, image: body.image === undefined ? existing.image : (typeof body.image === "string" ? body.image.trim() || null : null), sortOrder, isActive: body.isActive }
       });
       await tx.adminLog.create({
         data: { actorId: admin.id, action: "CATEGORY_UPDATED", targetType: "Category", targetId: body.id, details: { previous: { name: existing.name, slug: existing.slug, parentId: existing.parentId, isActive: existing.isActive }, updated: { name, slug, parentId, isActive: body.isActive } } }
