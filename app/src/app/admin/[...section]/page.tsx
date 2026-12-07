@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireSuperAdmin } from "@/lib/super-admin";
 import { AdminShell, ModulePlaceholder, adminSections } from "../_components/admin-ui";
 
@@ -32,6 +32,7 @@ async function SectionContent({ params }: { params: Promise<{ section: string[] 
   if (section.length !== 1) notFound();
 
   const slug = section[0];
+  if (slug === "payments") redirect("/admin/payment-gateways");
   const sectionModule = modules[slug];
   if (!sectionModule) notFound();
 
