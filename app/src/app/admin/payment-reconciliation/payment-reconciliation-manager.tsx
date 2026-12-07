@@ -65,7 +65,7 @@ export default function PaymentReconciliationManager() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black">تطبیق پرداخت‌های نامشخص</h1>
-          <p className="mt-2 text-sm text-gray-500">تلاش‌های پرداختی که بیش از دو دقیقه در انتظار نتیجه مانده‌اند</p>
+          <p className="mt-2 text-sm text-gray-500">تلاش‌های پرداختی که بیش از ده دقیقه در انتظار نتیجه مانده‌اند</p>
         </div>
         <button onClick={() => void load()} disabled={loading || verifyingId !== null} className="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-50">
           تازه‌سازی
