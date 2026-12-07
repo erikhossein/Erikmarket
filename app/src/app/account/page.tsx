@@ -126,12 +126,14 @@ export default function AccountPage() {
 
           <nav className="navigation">
             {user.role === "SELLER" && (
-              <Link href="/account/seller-orders" className="nav-item">
-                <span className="nav-icon">📦</span> سفارش‌های فروشگاه
-              </Link>
-              <Link href="/account/seller-finance" className="nav-item">
-                <span className="nav-icon">💳</span> مالی و تسویه‌حساب
-              </Link>
+              <>
+                <Link href="/account/seller-orders" className="nav-item">
+                  <span className="nav-icon">📦</span> سفارش‌های فروشگاه
+                </Link>
+                <Link href="/account/seller-finance" className="nav-item">
+                  <span className="nav-icon">💳</span> مالی و تسویه‌حساب
+                </Link>
+              </>
             )}
             {menu.map((item) => (
               <button
@@ -192,12 +194,14 @@ export default function AccountPage() {
                 </div>
                 <div className="quick-grid">
                   {user.role === "SELLER" && (
-                    <Link href="/account/seller-orders" className="quick-item">
-                    <span>📦</span><strong>سفارش‌های فروشگاه من</strong><small>مشاهده سفارش‌های مشتریان ←</small>
-                  </Link>
-                  <Link href="/account/seller-finance" className="quick-item">
-                      <span>💳</span><strong>مالی و تسویه‌حساب فروشنده</strong><small>مشاهده موجودی و درخواست تسویه ←</small>
-                    </Link>
+                    <>
+                      <Link href="/account/seller-orders" className="quick-item">
+                        <span>📦</span><strong>سفارش‌های فروشگاه من</strong><small>مشاهده سفارش‌های مشتریان ←</small>
+                      </Link>
+                      <Link href="/account/seller-finance" className="quick-item">
+                        <span>💳</span><strong>مالی و تسویه‌حساب فروشنده</strong><small>مشاهده موجودی و درخواست تسویه ←</small>
+                      </Link>
+                    </>
                   )}
                   {menu.slice(1).map((item) => (
                     <button key={item.id} onClick={() => setActive(item.id)} className="quick-item">
