@@ -13,7 +13,7 @@ export default async function SiteFooter() {
     ? appearance.footerConfig as { tagline?: string; copyright?: string; showFooter?: boolean }
     : {};
   if (config.showFooter === false) return null;
-  const siteName = appearance?.siteName || "Erikmarket";
+  const siteName = appearance?.siteName || "Eriksport";
   return (
     <footer dir="rtl" className="mt-auto px-5 py-10 text-white" style={{ backgroundColor: "var(--site-primary)" }}>
       <div className="mx-auto grid max-w-7xl gap-8 md:grid-cols-2">
