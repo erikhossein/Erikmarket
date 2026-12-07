@@ -86,7 +86,7 @@ export async function POST(request: Request) {
     }
 
     const [seller, category, brand, existing] = await Promise.all([
-      prisma.sellerProfile.findFirst({ where: { id: sellerId, status: "APPROVED" } }),
+      prisma.sellerProfile.findFirst({ where: { id: sellerId, status: "APPROVED", user: { status: "ACTIVE" } } }),
       prisma.category.findFirst({ where: { id: categoryId, isActive: true } }),
       brandId ? prisma.brand.findFirst({ where: { id: brandId, isActive: true }, select: { id: true } }) : Promise.resolve(null),
       prisma.product.findUnique({ where: { slug }, select: { id: true } })
