@@ -265,10 +265,7 @@ export async function PATCH(request: Request) {
           where: { id: payoutId, status: current.status },
           data: {
             status: nextStatus,
-            processedAt:
-              nextStatus === "PAID" || nextStatus === "REJECTED"
-                ? new Date()
-                : null
+            processedAt: new Date()
           }
         });
 
