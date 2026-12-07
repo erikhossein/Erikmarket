@@ -68,14 +68,32 @@ export async function PATCH(request: Request) {
     const admin = await requirePermission("orders.manage");
     const body = await request.json();
 
-    const orderId = String(body.orderId || "");
-    const newStatus = String(body.status || "");
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, message: "اطلاعات درخواست نامعتبر است" },
+        { status: 400 }
+      );
+    }
+
+    const orderId = typeof body.orderId === "string" ? body.orderId.trim() : "";
+    const newStatus = typeof body.status === "string" ? body.status : "";
+    const shippingFields = ["shippingMethod", "shippingProvider", "trackingCode"] as const;
 
     if (!orderId || !orderStatuses.includes(newStatus)) {
       return NextResponse.json(
         { success: false, message: "شناسه یا وضعیت سفارش معتبر نیست" },
         { status: 400 }
       );
+    }
+
+    for (const field of shippingFields) {
+      if (body[field] !== undefined &&
+          (typeof body[field] !== "string" || body[field].trim().length > 100)) {
+        return NextResponse.json(
+          { success: false, message: "اطلاعات ارسال نامعتبر یا بیش از حد طولانی است" },
+          { status: 400 }
+        );
+      }
     }
 
     const updated = await prisma.$transaction(async (tx) => {
