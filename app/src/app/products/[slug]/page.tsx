@@ -19,6 +19,7 @@ async function getProduct(slug: string) {
     },
     include: {
       category: true,
+      brand: true,
       images: { orderBy: { sortOrder: "asc" } },
       seller: { select: { storeName: true } },
       attributeValues: { include: { attribute: true } },
@@ -90,6 +91,7 @@ export default async function ProductPage({ params }: Props) {
           </div>
           <section>
             <p className="text-sm text-gray-500">{product.category.name}</p>
+            {product.brand && <p className="mt-1 text-sm text-gray-500">برند: {product.brand.name}</p>}
             <h1 className="mt-3 text-3xl font-black">{product.name}</h1>
             <p className="mt-4 text-2xl font-black text-[var(--site-primary)]">
               {Number(product.price).toLocaleString("fa-IR")} تومان
