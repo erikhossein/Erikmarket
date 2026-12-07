@@ -1,0 +1,56 @@
+import type { MetadataRoute } from "next";
+import { prisma } from "@/lib/prisma";
+
+const siteUrl = "https://erikmarket.ir";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [products, pages] = await Promise.all([
+    prisma.product.findMany({
+      where: {
+        status: "APPROVED",
+        stock: { gt: 0 },
+        seller: { status: "APPROVED" },
+        category: { isActive: true },
+      },
+      select: {
+        slug: true,
+        updatedAt: true,
+        images: {
+          select: { url: true },
+          orderBy: { sortOrder: "asc" },
+          take: 1,
+        },
+      },
+    }),
+    prisma.sitePage.findMany({
+      where: { status: "PUBLISHED" },
+      select: { slug: true, updatedAt: true, publishedAt: true },
+    }),
+  ]);
+
+  return [
+    {
+      url: siteUrl,
+      changeFrequency: "daily",
+      priority: 1,
+    },
+    {
+      url: `${siteUrl}/products`,
+      changeFrequency: "daily",
+      priority: 0.9,
+    },
+    ...products.map((product) => ({
+      url: `${siteUrl}/products/${product.slug}`,
+      lastModified: product.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+      ...(product.images[0]?.url ? { images: [product.images[0].url] } : {}),
+    })),
+    ...pages.map((page) => ({
+      url: `${siteUrl}/p/${page.slug}`,
+      lastModified: page.publishedAt || page.updatedAt,
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    })),
+  ];
+}
