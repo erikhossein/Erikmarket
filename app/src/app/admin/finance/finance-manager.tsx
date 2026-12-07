@@ -7,6 +7,15 @@ type Data = {
   sellers: any[];
   payouts: any[];
   payments: any[];
+  sellerBalances: Array<{
+    sellerId: string;
+    earned: number;
+    pending: number;
+    approved: number;
+    paid: number;
+    reserved: number;
+    available: number;
+  }>;
   summary: {
     grossSales: number;
     sellerShare: number;
@@ -234,6 +243,18 @@ export default function FinanceManager() {
                       {statusText[seller.status] || seller.status}
                     </span>
                   </div>
+                  {(() => {
+                    const balance = data.sellerBalances.find(item => item.sellerId === seller.id);
+                    if (!balance) return null;
+                    return (
+                      <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-gray-50 p-3 text-sm sm:grid-cols-4">
+                        <div><span className="text-gray-500">سهم کسب‌شده</span><p className="mt-1 font-bold">{money(balance.earned)}</p></div>
+                        <div><span className="text-gray-500">رزرو تسویه</span><p className="mt-1 font-bold">{money(balance.reserved)}</p></div>
+                        <div><span className="text-gray-500">پرداخت‌شده</span><p className="mt-1 font-bold">{money(balance.paid)}</p></div>
+                        <div><span className="text-gray-500">مانده قابل‌تسویه</span><p className="mt-1 font-bold">{money(balance.available)}</p></div>
+                      </div>
+                    );
+                  })()}
                   <div className="mt-4 flex flex-wrap items-center gap-3">
                     <label className="text-sm">کمیسیون فعلی: {Number(seller.commissionRate)}٪</label>
                     <input
