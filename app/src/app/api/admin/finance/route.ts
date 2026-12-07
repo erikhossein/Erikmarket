@@ -25,7 +25,7 @@ export async function GET() {
             select: {
               id: true,
               storeName: true,
-              user: { select: { name: true, email: true } }
+              user: { select: { name: true, email: true, phone: true } }
             }
           }
         },
