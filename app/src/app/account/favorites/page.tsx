@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useState } from "react";
 
 type Favorite = {
@@ -154,7 +156,7 @@ export default function FavoritesPage() {
               لیست علاقه‌مندی‌های شما خالی است
             </h2>
             <p>محصولات موردعلاقه‌تان را با علامت قلب ذخیره کنید.</p>
-            <a
+            <Link
               href="/"
               style={{
                 display: "inline-block",
@@ -167,7 +169,7 @@ export default function FavoritesPage() {
               }}
             >
               مشاهده محصولات
-            </a>
+            </Link>
           </section>
         )}
 
