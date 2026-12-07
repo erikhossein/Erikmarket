@@ -119,7 +119,7 @@ export default function AccountPage() {
         <aside className="sidebar">
           <div className="user-card">
             <div className="avatar">{(user.name || "ک").charAt(0)}</div>
-            <div className="user-name">{user.name || "کاربر Erikmarket"}</div>
+            <div className="user-name">{user.name || "کاربر Eriksport"}</div>
             <div className="user-email">{user.email || user.phone || "خوش آمدید"}</div>
             <span className="status">حساب کاربری فعال</span>
           </div>
@@ -160,7 +160,7 @@ export default function AccountPage() {
               <h1>{active === "overview" ? `سلام ${user.name || "دوست عزیز"}!` : activeTitle}</h1>
               <p>
                 {active === "overview"
-                  ? "به پنل کاربری Erikmarket خوش آمدید."
+                  ? "به پنل کاربری Eriksport خوش آمدید."
                   : "مدیریت حساب و امکانات خرید شما در این بخش قرار دارد."}
               </p>
             </div>
@@ -286,7 +286,7 @@ export default function AccountPage() {
             </div>
           )}
 
-          <footer>© Erikmarket — تجربه‌ای متفاوت از خرید آنلاین</footer>
+          <footer>© Eriksport — تجربه‌ای متفاوت از خرید آنلاین</footer>
         </section>
       </div>
 
