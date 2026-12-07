@@ -51,7 +51,7 @@ export default function RegisterPage() {
   return (
     <main dir="rtl" style={styles.page}>
       <section style={styles.card}>
-        <Link href="/" style={styles.logo}>Erikmarket</Link>
+        <Link href="/" style={styles.logo}>Eriksport</Link>
         <h1 style={styles.heading}>ساخت حساب کاربری</h1>
         <p style={styles.subtitle}>به خانواده اریک‌مارکت خوش آمدی.</p>
 
