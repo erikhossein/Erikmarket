@@ -1,0 +1,6 @@
+
+# Erikmarket server backups and secrets
+/backups/
+/app/.env*
+/app/node_modules/
+/app/.next/

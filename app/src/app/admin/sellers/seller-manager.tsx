@@ -1,0 +1,319 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type Seller = {
+  id: string;
+  storeName: string;
+  slug: string;
+  description?: string | null;
+  status: string;
+  commissionRate: number | string;
+  rejectionReason?: string | null;
+  createdAt: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    phone?: string | null;
+    status: string;
+    createdAt: string;
+  };
+  _count: {
+    products: number;
+    orderItems: number;
+    payouts: number;
+  };
+};
+
+const labels: Record<string, string> = {
+  PENDING: "در انتظار بررسی",
+  APPROVED: "تأیید شده",
+  REJECTED: "رد شده",
+  SUSPENDED: "تعلیق شده"
+};
+
+export default function SellerManager() {
+  const [sellers, setSellers] = useState<Seller[]>([]);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("ALL");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function load() {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/admin/sellers", {
+        credentials: "include",
+        cache: "no-store"
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "دریافت اطلاعات ناموفق بود");
+      }
+
+      setSellers(result.sellers);
+      setMessage("");
+    } catch (error: any) {
+      setMessage(error.message || "خطا در دریافت اطلاعات");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function changeStatus(
+    seller: Seller,
+    action: string,
+    reason = ""
+  ) {
+    if (busy) return;
+
+    const messages: Record<string, string> = {
+      APPROVE: "درخواست فروشندگی تأیید شود؟",
+      REJECT: "درخواست فروشندگی رد شود؟",
+      SUSPEND: "فروشگاه این فروشنده تعلیق شود؟",
+      REACTIVATE: "فروشنده دوباره فعال شود؟"
+    };
+
+    if (!confirm(messages[action])) return;
+
+    setBusy(seller.id);
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/admin/sellers", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sellerId: seller.id,
+          action,
+          reason
+        })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "عملیات انجام نشد");
+      }
+
+      setMessage(result.message);
+      await load();
+    } catch (error: any) {
+      setMessage(error.message || "خطا در تغییر وضعیت");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const filtered = useMemo(() => {
+    return sellers.filter(seller => {
+      const text = [
+        seller.storeName,
+        seller.user?.name,
+        seller.user?.email,
+        seller.user?.phone
+      ].join(" ").toLowerCase();
+
+      return (
+        text.includes(search.toLowerCase()) &&
+        (filter === "ALL" || seller.status === filter)
+      );
+    });
+  }, [sellers, search, filter]);
+
+  const card = "rounded-2xl border border-gray-200 bg-white p-4 shadow-sm";
+  const button = "rounded-xl px-3 py-2 text-sm font-bold disabled:opacity-50";
+
+  if (loading && sellers.length === 0) {
+    return <div dir="rtl" className="p-8 text-center">در حال دریافت فروشندگان...</div>;
+  }
+
+  return (
+    <main dir="rtl" className="min-h-screen bg-gray-50 p-4 md:p-8">
+      <div className="mx-auto max-w-7xl space-y-6">
+
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-black text-gray-900">
+              مدیریت فروشندگان
+            </h1>
+            <p className="mt-1 text-sm text-gray-500">
+              بررسی درخواست‌ها و مدیریت فروشگاه‌ها
+            </p>
+          </div>
+
+          <button
+            onClick={load}
+            className={button + " bg-gray-900 text-white"}
+          >
+            بروزرسانی
+          </button>
+        </header>
+
+        {message && (
+          <div className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
+            {message}
+          </div>
+        )}
+
+        <div className="grid gap-3 sm:grid-cols-4">
+          {[
+            ["کل فروشندگان", sellers.length],
+            ["در انتظار بررسی", sellers.filter(s => s.status === "PENDING").length],
+            ["تأیید شده", sellers.filter(s => s.status === "APPROVED").length],
+            ["تعلیق شده", sellers.filter(s => s.status === "SUSPENDED").length]
+          ].map(([title, value]) => (
+            <div className={card} key={String(title)}>
+              <p className="text-sm text-gray-500">{title}</p>
+              <p className="mt-2 text-2xl font-black">{value}</p>
+            </div>
+          ))}
+        </div>
+
+        <section className={card + " space-y-3"}>
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="جست‌وجوی فروشگاه، نام، ایمیل یا موبایل..."
+            className="w-full rounded-xl border border-gray-300 p-3 text-sm outline-none focus:border-emerald-600"
+          />
+
+          <select
+            value={filter}
+            onChange={e => setFilter(e.target.value)}
+            className="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm"
+          >
+            <option value="ALL">همه وضعیت‌ها</option>
+            <option value="PENDING">در انتظار بررسی</option>
+            <option value="APPROVED">تأیید شده</option>
+            <option value="REJECTED">رد شده</option>
+            <option value="SUSPENDED">تعلیق شده</option>
+          </select>
+        </section>
+
+        <section className="space-y-3">
+          {filtered.map(seller => (
+            <article className={card} key={seller.id}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-black">
+                    {seller.storeName}
+                  </h2>
+                  <p className="mt-1 text-sm text-gray-500">
+                    {seller.user?.name || "بدون نام"}
+                  </p>
+                  <p className="mt-1 text-sm text-gray-500">
+                    {seller.user?.email}
+                  </p>
+                  <p className="mt-1 text-sm text-gray-500">
+                    {seller.user?.phone || "شماره موبایل ثبت نشده"}
+                  </p>
+                </div>
+
+                <span className="rounded-full bg-gray-100 px-3 py-2 text-sm font-bold">
+                  {labels[seller.status] || seller.status}
+                </span>
+              </div>
+
+              {seller.description && (
+                <p className="mt-3 text-sm leading-7 text-gray-600">
+                  {seller.description}
+                </p>
+              )}
+
+              <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-gray-50 p-3 sm:grid-cols-4">
+                <div>
+                  <p className="text-xs text-gray-500">محصولات</p>
+                  <p className="mt-1 font-bold">{seller._count.products}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500">اقلام سفارش</p>
+                  <p className="mt-1 font-bold">{seller._count.orderItems}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500">درخواست تسویه</p>
+                  <p className="mt-1 font-bold">{seller._count.payouts}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500">کمیسیون</p>
+                  <p className="mt-1 font-bold">{Number(seller.commissionRate)}٪</p>
+                </div>
+              </div>
+
+              {seller.rejectionReason && (
+                <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                  دلیل رد: {seller.rejectionReason}
+                </p>
+              )}
+
+              <p className="mt-3 text-xs text-gray-400">
+                تاریخ ثبت: {new Date(seller.createdAt).toLocaleDateString("fa-IR")}
+              </p>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                {seller.status === "PENDING" && (
+                  <>
+                    <button
+                      disabled={!!busy}
+                      onClick={() => changeStatus(seller, "APPROVE")}
+                      className={button + " bg-emerald-700 text-white"}
+                    >
+                      تأیید فروشنده
+                    </button>
+
+                    <button
+                      disabled={!!busy}
+                      onClick={() => {
+                        const reason = prompt("دلیل رد درخواست را بنویس:");
+                        if (reason?.trim()) {
+                          changeStatus(seller, "REJECT", reason);
+                        }
+                      }}
+                      className={button + " bg-red-600 text-white"}
+                    >
+                      رد درخواست
+                    </button>
+                  </>
+                )}
+
+                {seller.status === "APPROVED" && (
+                  <button
+                    disabled={!!busy}
+                    onClick={() => changeStatus(seller, "SUSPEND")}
+                    className={button + " bg-red-600 text-white"}
+                  >
+                    تعلیق فروشنده
+                  </button>
+                )}
+
+                {(seller.status === "SUSPENDED" || seller.status === "REJECTED") && (
+                  <button
+                    disabled={!!busy}
+                    onClick={() => changeStatus(seller, "REACTIVATE")}
+                    className={button + " bg-emerald-700 text-white"}
+                  >
+                    فعال‌سازی مجدد
+                  </button>
+                )}
+              </div>
+            </article>
+          ))}
+
+          {filtered.length === 0 && (
+            <div className={card + " text-center text-gray-500"}>
+              فروشنده‌ای با این مشخصات پیدا نشد.
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

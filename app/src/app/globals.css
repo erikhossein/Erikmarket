@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Erikmarket global appearance settings */
+:root {
+  --site-primary: #111827;
+  --site-secondary: #ffffff;
+  --site-accent: #e11d48;
+  --site-font-family: "Vazirmatn", sans-serif;
+}
+
+html {
+  font-family: var(--site-font-family), sans-serif;
+}
+
+body {
+  background-color: var(--site-secondary);
+}
+
+::selection {
+  background: var(--site-accent);
+  color: white;
+}
+
+.site-primary {
+  background-color: var(--site-primary);
+  color: white;
+}
+
+.site-accent {
+  background-color: var(--site-accent);
+  color: white;
+}

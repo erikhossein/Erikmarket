@@ -1,0 +1,154 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requirePermission } from "@/lib/permissions";
+import { getSession } from "@/lib/auth";
+
+export async function GET() {
+  try {
+    await requirePermission("content.view");
+    const banners = await prisma.siteBanner.findMany({
+      orderBy: [{ position: "asc" }, { sortOrder: "asc" }, { createdAt: "desc" }]
+    });
+    return NextResponse.json({ success: true, banners });
+  } catch {
+    return NextResponse.json({ success: false, message: "دسترسی غیرمجاز" }, { status: 403 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    await requirePermission("content.manage");
+    const session = await getSession();
+    if (!session) throw new Error("UNAUTHORIZED");
+
+    const body = await request.json();
+    const action = String(body.action || (body.id ? "UPDATE" : "CREATE"));
+
+    if (action === "CREATE" || action === "UPDATE") {
+      const id = String(body.id || "");
+      const title = String(body.title || "").trim();
+      const imageUrl = String(body.imageUrl || "").trim();
+      const position = String(body.position || "HOME");
+      const sortOrder = Number(body.sortOrder || 0);
+
+      if (!title || !imageUrl || title.length > 150 || !Number.isSafeInteger(sortOrder)) {
+        return NextResponse.json({ success: false, message: "عنوان، تصویر یا ترتیب نامعتبر است" }, { status: 400 });
+      }
+
+      const data = {
+        title,
+        imageUrl,
+        linkUrl: String(body.linkUrl || "").trim() || null,
+        altText: String(body.altText || "").trim() || null,
+        position,
+        sortOrder,
+        isActive: body.isActive !== false,
+        startsAt: body.startsAt ? new Date(body.startsAt) : null,
+        endsAt: body.endsAt ? new Date(body.endsAt) : null
+      };
+
+      if (data.startsAt && Number.isNaN(data.startsAt.getTime())) {
+        return NextResponse.json({ success: false, message: "تاریخ شروع نامعتبر است" }, { status: 400 });
+      }
+      if (data.endsAt && Number.isNaN(data.endsAt.getTime())) {
+        return NextResponse.json({ success: false, message: "تاریخ پایان نامعتبر است" }, { status: 400 });
+      }
+      if (data.startsAt && data.endsAt && data.endsAt <= data.startsAt) {
+        return NextResponse.json({ success: false, message: "پایان نمایش باید بعد از شروع باشد" }, { status: 400 });
+      }
+
+      const banner = action === "CREATE"
+        ? await prisma.siteBanner.create({ data })
+        : await prisma.siteBanner.update({ where: { id }, data });
+
+      await prisma.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: `BANNER_${action}`,
+          targetType: "SITE_BANNER",
+          targetId: banner.id,
+          details: { title: banner.title, position: banner.position }
+        }
+      });
+
+      return NextResponse.json({ success: true, banner });
+    }
+
+    if (action === "DELETE") {
+      const id = String(body.id || "");
+      if (!id) return NextResponse.json({ success: false, message: "شناسه بنر لازم است" }, { status: 400 });
+
+      await prisma.siteBanner.delete({ where: { id } });
+      await prisma.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "BANNER_DELETED",
+          targetType: "SITE_BANNER",
+          targetId: id
+        }
+      });
+      return NextResponse.json({ success: true });
+    }
+
+    return NextResponse.json({ success: false, message: "عملیات نامعتبر است" }, { status: 400 });
+  } catch (error) {
+    console.error("BANNER API ERROR:", error);
+    return NextResponse.json({ success: false, message: "عملیات انجام نشد" }, { status: 400 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = await request.json();
+    if (body.id && typeof body.isActive === "boolean" && Object.keys(body).length === 2) {
+      await requirePermission("content.manage");
+      const session = await getSession();
+      if (!session) throw new Error("UNAUTHORIZED");
+      const banner = await prisma.siteBanner.update({
+        where: { id: String(body.id) },
+        data: { isActive: body.isActive }
+      });
+      await prisma.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "BANNER_STATUS_UPDATE",
+          targetType: "SITE_BANNER",
+          targetId: banner.id
+        }
+      });
+      return NextResponse.json({ success: true, banner });
+    }
+    const forwarded = new Request(request.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, action: body.id ? "UPDATE" : "CREATE" })
+    });
+    return POST(forwarded);
+  } catch (error) {
+    console.error("BANNER_PATCH_ERROR", error);
+    return NextResponse.json({ success: false, message: "خطا در ویرایش بنر" }, { status: 400 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    await requirePermission("content.manage");
+    const session = await getSession();
+    if (!session) throw new Error("UNAUTHORIZED");
+    const id = new URL(request.url).searchParams.get("id");
+    if (!id) return NextResponse.json({ success: false, message: "شناسه بنر الزامی است" }, { status: 400 });
+    await prisma.siteBanner.delete({ where: { id } });
+    await prisma.adminLog.create({
+      data: {
+        actorId: session.userId,
+        action: "BANNER_DELETED",
+        targetType: "SITE_BANNER",
+        targetId: id
+      }
+    });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("BANNER_DELETE_ERROR", error);
+    return NextResponse.json({ success: false, message: "خطا در حذف بنر" }, { status: 400 });
+  }
+}

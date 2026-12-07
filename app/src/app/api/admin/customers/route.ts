@@ -1,0 +1,142 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requirePermission } from "@/lib/permissions";
+
+export async function GET(request: Request) {
+  try {
+    await requirePermission("customers.view");
+
+    const { searchParams } = new URL(request.url);
+    const status = searchParams.get("status");
+    const search = searchParams.get("search")?.trim() || "";
+
+    const where: any = {
+      role: "CUSTOMER"
+    };
+
+    if (["ACTIVE", "SUSPENDED", "PENDING"].includes(status || "")) {
+      where.status = status;
+    }
+
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+        { phone: { contains: search, mode: "insensitive" } }
+      ];
+    }
+
+    const customers = await prisma.user.findMany({
+      where,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        status: true,
+        createdAt: true,
+        _count: {
+          select: {
+            orders: true,
+            addresses: true,
+            favorites: true
+          }
+        }
+      },
+      orderBy: { createdAt: "desc" },
+      take: 500
+    });
+
+    return NextResponse.json({
+      success: true,
+      customers
+    });
+  } catch (error) {
+    console.error("ADMIN_CUSTOMERS_GET:", error);
+    return NextResponse.json(
+      { success: false, message: "دریافت مشتریان ناموفق بود" },
+      { status: 403 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const admin = await requirePermission("customers.manage");
+    const body = await request.json();
+
+    const customerId = String(body.customerId || "");
+    const action = String(body.action || "");
+
+    if (!customerId || !["SUSPEND", "ACTIVATE"].includes(action)) {
+      return NextResponse.json(
+        { success: false, message: "اطلاعات عملیات معتبر نیست" },
+        { status: 400 }
+      );
+    }
+
+    const customer = await prisma.user.findUnique({
+      where: { id: customerId },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        status: true
+      }
+    });
+
+    if (!customer || customer.role !== "CUSTOMER") {
+      return NextResponse.json(
+        { success: false, message: "مشتری پیدا نشد" },
+        { status: 404 }
+      );
+    }
+
+    if (customer.status === "PENDING" && action === "ACTIVATE") {
+      // فعال‌سازی حساب در انتظار تأیید مجاز است.
+    }
+
+    const newStatus = action === "SUSPEND" ? "SUSPENDED" : "ACTIVE";
+
+    const updated = await prisma.$transaction(async tx => {
+      const result = await tx.user.update({
+        where: { id: customerId },
+        data: { status: newStatus }
+      });
+
+      await tx.adminLog.create({
+        data: {
+          actorId: admin.id,
+          action: `CUSTOMER_${action}`,
+          targetType: "User",
+          targetId: customerId,
+          details: {
+            customerName: customer.name,
+            previousStatus: customer.status,
+            newStatus
+          }
+        }
+      });
+
+      return result;
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: action === "SUSPEND"
+        ? "حساب مشتری مسدود شد"
+        : "حساب مشتری فعال شد",
+      customer: {
+        id: updated.id,
+        status: updated.status
+      }
+    });
+  } catch (error) {
+    console.error("ADMIN_CUSTOMERS_PATCH:", error);
+    return NextResponse.json(
+      { success: false, message: "تغییر وضعیت مشتری ناموفق بود" },
+      { status: 400 }
+    );
+  }
+}

@@ -1,0 +1,147 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requirePermission } from "@/lib/permissions";
+import { getSession } from "@/lib/auth";
+
+export async function GET() {
+  try {
+    await requirePermission("products.view");
+
+    const [products, movements] = await Promise.all([
+      prisma.product.findMany({
+        select: {
+          id: true,
+          name: true,
+          sku: true,
+          stock: true,
+          status: true,
+          category: { select: { name: true } }
+        },
+        orderBy: { updatedAt: "desc" }
+      }),
+      prisma.stockMovement.findMany({
+        take: 100,
+        include: {
+          product: { select: { name: true, sku: true } },
+          actor: { select: { name: true, email: true } }
+        },
+        orderBy: { createdAt: "desc" }
+      })
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      products,
+      movements,
+      summary: {
+        totalProducts: products.length,
+        outOfStock: products.filter(p => p.stock <= 0).length,
+        lowStock: products.filter(p => p.stock > 0 && p.stock <= 5).length,
+        totalStock: products.reduce((sum, p) => sum + p.stock, 0)
+      }
+    });
+  } catch {
+    return NextResponse.json({ success: false }, { status: 403 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    await requirePermission("products.manage");
+    const session = await getSession();
+    if (!session) throw new Error("UNAUTHORIZED");
+
+    const body = await request.json();
+    const productId = String(body.productId || "");
+    const type = String(body.type || "");
+    const quantity = Number(body.quantity);
+    const reason = String(body.reason || "").trim();
+    const note = String(body.note || "").trim();
+
+    if (
+      !productId ||
+      !["IN", "OUT", "ADJUSTMENT"].includes(type) ||
+      !Number.isSafeInteger(quantity) ||
+      quantity < 0 ||
+      !reason
+    ) {
+      return NextResponse.json(
+        { success: false, message: "اطلاعات عملیات انبار معتبر نیست" },
+        { status: 400 }
+      );
+    }
+
+    if (type !== "ADJUSTMENT" && quantity < 1) {
+      return NextResponse.json(
+        { success: false, message: "تعداد باید حداقل یک باشد" },
+        { status: 400 }
+      );
+    }
+
+    const result = await prisma.$transaction(async tx => {
+      const product = await tx.product.findUnique({
+        where: { id: productId },
+        select: { id: true, stock: true }
+      });
+
+      if (!product) throw new Error("PRODUCT_NOT_FOUND");
+
+      const previousStock = product.stock;
+      const newStock =
+        type === "IN" ? previousStock + quantity :
+        type === "OUT" ? previousStock - quantity :
+        quantity;
+
+      if (!Number.isSafeInteger(newStock) || newStock < 0) {
+        throw new Error("INVALID_STOCK");
+      }
+
+      const updated = await tx.product.update({
+        where: { id: productId },
+        data: { stock: newStock }
+      });
+
+      const movement = await tx.stockMovement.create({
+        data: {
+          productId,
+          actorId: session.userId,
+          type: type as any,
+          quantity: type === "ADJUSTMENT"
+            ? Math.abs(newStock - previousStock)
+            : quantity,
+          previousStock,
+          newStock,
+          reason,
+          note: note || null
+        }
+      });
+
+      return { product: updated, movement };
+    });
+
+    await prisma.adminLog.create({
+      data: {
+        actorId: session.userId,
+        action: "INVENTORY_MOVEMENT",
+        targetType: "PRODUCT",
+        targetId: productId,
+        details: `${type}: ${result.movement.previousStock} -> ${result.movement.newStock}; ${reason}`
+      }
+    });
+
+    return NextResponse.json({ success: true, ...result });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const status =
+      message === "PRODUCT_NOT_FOUND" ? 404 :
+      message === "INVALID_STOCK" ? 400 :
+      403;
+
+    return NextResponse.json({
+      success: false,
+      message: status === 404 ? "محصول پیدا نشد" :
+        status === 400 ? "موجودی نمی‌تواند منفی باشد" :
+        "عملیات انبار ناموفق بود"
+    }, { status });
+  }
+}

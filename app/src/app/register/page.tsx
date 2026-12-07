@@ -1,0 +1,101 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+export default function RegisterPage() {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+
+    if (password.length < 10) {
+      setError("رمز عبور باید حداقل ۱۰ کاراکتر باشد.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name, email, phone, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.error || data.message || "ثبت‌نام انجام نشد.");
+        return;
+      }
+
+      router.push("/account");
+      router.refresh();
+    } catch {
+      setError("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main dir="rtl" style={styles.page}>
+      <section style={styles.card}>
+        <Link href="/" style={styles.logo}>Erikmarket</Link>
+        <h1 style={styles.heading}>ساخت حساب کاربری</h1>
+        <p style={styles.subtitle}>به خانواده اریک‌مارکت خوش آمدی.</p>
+
+        <form onSubmit={handleSubmit} style={styles.form}>
+          <label style={styles.label}>نام و نام خانوادگی</label>
+          <input style={styles.input} value={name} onChange={(e) => setName(e.target.value)} placeholder="نام کامل" required />
+
+          <label style={styles.label}>ایمیل</label>
+          <input style={styles.input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="example@email.com" required />
+
+          <label style={styles.label}>شماره موبایل</label>
+          <input style={styles.input} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="شماره موبایل" />
+
+          <label style={styles.label}>رمز عبور</label>
+          <input style={styles.input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="حداقل ۱۰ کاراکتر" minLength={10} required />
+
+          {error && <p style={styles.error}>{error}</p>}
+
+          <button style={styles.button} disabled={loading}>
+            {loading ? "در حال ثبت‌نام..." : "ایجاد حساب"}
+          </button>
+        </form>
+
+        <p style={styles.footer}>
+          قبلاً ثبت‌نام کرده‌ای؟ <Link href="/login" style={styles.link}>وارد شو</Link>
+        </p>
+        <Link href="/" style={styles.home}>بازگشت به فروشگاه</Link>
+      </section>
+    </main>
+  );
+}
+
+const styles: Record<string, React.CSSProperties> = {
+  page: { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "#f5f6f1", fontFamily: "Arial, sans-serif" },
+  card: { width: "100%", maxWidth: 430, background: "#fff", padding: 32, borderRadius: 20, boxShadow: "0 12px 45px #172b1712" },
+  logo: { display: "block", textAlign: "center", color: "#174d36", fontSize: 28, fontWeight: 900, textDecoration: "none" },
+  heading: { textAlign: "center", color: "#183b2c", marginTop: 28 },
+  subtitle: { textAlign: "center", color: "#777", lineHeight: 1.9, fontSize: 14 },
+  form: { display: "flex", flexDirection: "column", gap: 12, marginTop: 28 },
+  label: { fontSize: 14, fontWeight: 700, color: "#333" },
+  input: { padding: 14, border: "1px solid #ddd", borderRadius: 10, fontSize: 15, outlineColor: "#26734d" },
+  button: { border: 0, borderRadius: 10, padding: 15, background: "#174d36", color: "#fff", fontSize: 16, fontWeight: 700, cursor: "pointer", marginTop: 10 },
+  error: { color: "#c62828", fontSize: 13 },
+  footer: { textAlign: "center", color: "#666", fontSize: 14, marginTop: 24 },
+  link: { color: "#16734b", fontWeight: 700, textDecoration: "none" },
+  home: { display: "block", textAlign: "center", color: "#777", fontSize: 13, marginTop: 18, textDecoration: "none" },
+};

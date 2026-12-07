@@ -1,0 +1,125 @@
+import { NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+export async function GET() {
+  try {
+    const session = await getSession();
+
+    if (!session?.userId) {
+      return NextResponse.json(
+        { error: "لطفاً وارد حساب کاربری شوید." },
+        { status: 401 }
+      );
+    }
+
+    const favorites = await prisma.favorite.findMany({
+      where: { userId: session.userId },
+      include: { product: true },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return NextResponse.json({ favorites });
+  } catch (error) {
+    console.error("FAVORITES_GET_ERROR:", error);
+    return NextResponse.json(
+      { error: "دریافت علاقه‌مندی‌ها ناموفق بود." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const session = await getSession();
+
+    if (!session?.userId) {
+      return NextResponse.json(
+        { error: "لطفاً وارد حساب کاربری شوید." },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json();
+    const productId = String(body.productId || "").trim();
+
+    if (!productId) {
+      return NextResponse.json(
+        { error: "شناسه محصول الزامی است." },
+        { status: 400 }
+      );
+    }
+
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      select: { id: true },
+    });
+
+    if (!product) {
+      return NextResponse.json(
+        { error: "محصول موردنظر پیدا نشد." },
+        { status: 404 }
+      );
+    }
+
+    const favorite = await prisma.favorite.upsert({
+      where: {
+        userId_productId: {
+          userId: session.userId,
+          productId,
+        },
+      },
+      update: {},
+      create: {
+        userId: session.userId,
+        productId,
+      },
+    });
+
+    return NextResponse.json({ success: true, favorite });
+  } catch (error) {
+    console.error("FAVORITES_POST_ERROR:", error);
+    return NextResponse.json(
+      { error: "افزودن علاقه‌مندی ناموفق بود." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const session = await getSession();
+
+    if (!session?.userId) {
+      return NextResponse.json(
+        { error: "لطفاً وارد حساب کاربری شوید." },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json();
+    const productId = String(body.productId || "").trim();
+
+    if (!productId) {
+      return NextResponse.json(
+        { error: "شناسه محصول الزامی است." },
+        { status: 400 }
+      );
+    }
+
+    await prisma.favorite.deleteMany({
+      where: {
+        userId: session.userId,
+        productId,
+      },
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("FAVORITES_DELETE_ERROR:", error);
+    return NextResponse.json(
+      { error: "حذف علاقه‌مندی ناموفق بود." },
+      { status: 500 }
+    );
+  }
+}

@@ -1,0 +1,68 @@
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ search?: string; categoryId?: string }> }) {
+  const params = await searchParams;
+  const search = params.search?.trim() || "";
+  const categoryId = params.categoryId || "";
+
+  const products = await prisma.product.findMany({
+    where: {
+      status: "APPROVED",
+      stock: { gt: 0 },
+      seller: { status: "APPROVED" },
+      category: { isActive: true },
+      ...(categoryId ? { categoryId } : {}),
+      ...(search ? { name: { contains: search, mode: "insensitive" } } : {}),
+    },
+    include: { category: true, images: { orderBy: { sortOrder: "asc" } } },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+
+  const categories = await prisma.category.findMany({
+    where: { isActive: true },
+    orderBy: { sortOrder: "asc" },
+  });
+
+  return (
+    <main dir="rtl" className="min-h-screen bg-[#faf9f6] px-5 py-8 text-[#20251f]">
+      <div className="mx-auto max-w-7xl">
+        <Link href="/" className="text-sm text-gray-500">صفحه اصلی</Link>
+        <h1 className="my-6 text-3xl font-black">فروشگاه Erikmarket</h1>
+        <form className="mb-6 flex gap-2">
+          <input name="search" defaultValue={search} placeholder="جستجوی محصول..." className="w-full rounded-xl border bg-white px-4 py-3" />
+          <button className="rounded-xl bg-[#263c32] px-6 text-white">جستجو</button>
+        </form>
+        <div className="mb-8 flex flex-wrap gap-2">
+          <Link href="/products" className="rounded-full border bg-white px-4 py-2 text-sm">همه محصولات</Link>
+          {categories.map((category) => (
+            <Link key={category.id} href={`/products?categoryId=${category.id}`} className={`rounded-full border px-4 py-2 text-sm ${categoryId === category.id ? "bg-[#263c32] text-white" : "bg-white"}`}>
+              {category.name}
+            </Link>
+          ))}
+        </div>
+        <p className="mb-5 text-sm text-gray-500">{products.length} محصول</p>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          {products.map((product) => (
+            <Link key={product.id} href={`/products/${product.slug}`} className="overflow-hidden rounded-2xl border bg-white">
+              <div className="aspect-square bg-gray-100">
+                {product.images[0]?.url ? (
+                  <img src={product.images[0].url} alt={product.images[0].altText || product.name} className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-sm text-gray-400">بدون تصویر</div>
+                )}
+              </div>
+              <div className="p-4">
+                <p className="text-xs text-gray-500">{product.category.name}</p>
+                <h2 className="mt-2 font-bold">{product.name}</h2>
+                <p className="mt-4 font-black text-[#263c32]">{Number(product.price).toLocaleString("fa-IR")} تومان</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+        {products.length === 0 && <p className="py-16 text-center text-gray-500">محصولی با این مشخصات پیدا نشد.</p>}
+      </div>
+    </main>
+  );
+}

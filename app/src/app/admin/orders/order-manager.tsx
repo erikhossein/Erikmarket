@@ -1,0 +1,399 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+type OrderItem = {
+  id: string;
+  productName: string;
+  quantity: number;
+  unitPrice: string | number;
+  sellerAmount: string | number;
+  seller?: {
+    id: string;
+    storeName: string;
+  };
+};
+
+type Payment = {
+  id: string;
+  amount: string | number;
+  status: string;
+  gateway?: string | null;
+  transactionId?: string | null;
+  referenceId?: string | null;
+  paidAt?: string | null;
+};
+
+type Order = {
+  id: string;
+  orderNumber: string;
+  status: string;
+  subtotal: string | number;
+  discountAmount: string | number;
+  shippingAmount: string | number;
+  totalAmount: string | number;
+  createdAt: string;
+  user?: {
+    id: string;
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+  };
+  shippingAddress?: Record<string, unknown> | null;
+  items: OrderItem[];
+  payments: Payment[];
+};
+
+const statusLabels: Record<string, string> = {
+  PENDING: "در انتظار تأیید",
+  CONFIRMED: "تأییدشده",
+  PROCESSING: "در حال آماده‌سازی",
+  SHIPPED: "ارسال‌شده",
+  DELIVERED: "تحویل‌شده",
+  CANCELLED: "لغوشده",
+  REFUNDED: "مرجوع‌شده",
+};
+
+const paymentLabels: Record<string, string> = {
+  PENDING: "در انتظار پرداخت",
+  SUCCESS: "پرداخت موفق",
+  FAILED: "پرداخت ناموفق",
+  REFUNDED: "مبلغ بازپرداخت‌شده",
+};
+
+const money = (value: string | number) =>
+  new Intl.NumberFormat("fa-IR").format(Number(value));
+
+function addressText(address?: Record<string, unknown> | null) {
+  if (!address) return "آدرس ثبت نشده";
+
+  return [
+    address.province,
+    address.city,
+    address.address,
+    address.postalCode,
+  ]
+    .filter(Boolean)
+    .join("، ");
+}
+
+export default function OrderManager() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [statuses, setStatuses] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("ALL");
+  const [expanded, setExpanded] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/admin/orders", {
+        credentials: "include",
+        cache: "no-store",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        setMessage(data.message || "دریافت سفارش‌ها ناموفق بود");
+      } else {
+        setOrders(data.orders || []);
+        setStatuses(data.availableStatuses || []);
+      }
+    } catch {
+      setMessage("ارتباط با سرور برقرار نشد");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function changeStatus(order: Order, status: string) {
+    if (status === order.status) return;
+
+    if (!window.confirm(
+      `وضعیت سفارش ${order.orderNumber} به «${statusLabels[status] || status}» تغییر کند؟`
+    )) return;
+
+    setBusy(order.id);
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: order.id,
+          status,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        setMessage(data.message || "تغییر وضعیت ناموفق بود");
+      } else {
+        setMessage(data.message);
+        await load();
+      }
+    } catch {
+      setMessage("خطا در ارتباط با سرور");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+
+    return orders.filter((order) => {
+      const matchesSearch =
+        order.orderNumber.toLowerCase().includes(q) ||
+        (order.user?.name || "").toLowerCase().includes(q) ||
+        (order.user?.email || "").toLowerCase().includes(q) ||
+        (order.user?.phone || "").includes(search);
+
+      return matchesSearch &&
+        (filter === "ALL" || order.status === filter);
+    });
+  }, [orders, search, filter]);
+
+  const totalRevenue = orders
+    .filter((o) => !["CANCELLED", "REFUNDED"].includes(o.status))
+    .reduce((sum, o) => sum + Number(o.totalAmount), 0);
+
+  const pendingCount = orders.filter(
+    (o) => o.status === "PENDING"
+  ).length;
+
+  const successfulPayments = orders.filter(
+    (o) => o.payments.some((p) => p.status === "SUCCESS")
+  ).length;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <div className="text-sm font-bold text-emerald-700">مدیریت فروش</div>
+        <h1 className="mt-2 text-3xl font-black">مدیریت سفارش‌ها</h1>
+        <p className="mt-2 text-sm text-slate-500">
+          مشاهده سفارش‌ها، جزئیات کالاها، پرداخت‌ها و کنترل وضعیت ارسال
+        </p>
+      </div>
+
+      {message && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          {message}
+        </div>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border bg-white p-5">
+          <div className="text-2xl font-black">
+            {new Intl.NumberFormat("fa-IR").format(orders.length)}
+          </div>
+          <div className="mt-1 text-sm text-slate-500">کل سفارش‌ها</div>
+        </div>
+        <div className="rounded-2xl border bg-white p-5">
+          <div className="text-2xl font-black">
+            {new Intl.NumberFormat("fa-IR").format(pendingCount)}
+          </div>
+          <div className="mt-1 text-sm text-slate-500">در انتظار تأیید</div>
+        </div>
+        <div className="rounded-2xl border bg-white p-5">
+          <div className="text-xl font-black">
+            {money(totalRevenue)}
+          </div>
+          <div className="mt-1 text-sm text-slate-500">
+            مجموع مبلغ سفارش‌های غیرلغوشده (تومان)
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border bg-white p-4">
+        <div className="mb-3 text-sm text-slate-500">
+          سفارش‌های دارای حداقل یک پرداخت موفق:{" "}
+          <strong className="text-slate-900">
+            {new Intl.NumberFormat("fa-IR").format(successfulPayments)}
+          </strong>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-3">
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="شماره سفارش، نام، ایمیل یا موبایل مشتری"
+            className="rounded-xl border px-4 py-3 text-sm md:col-span-2"
+          />
+
+          <select
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            className="rounded-xl border px-4 py-3 text-sm"
+          >
+            <option value="ALL">تمام وضعیت‌ها</option>
+            {statuses.map((status) => (
+              <option key={status} value={status}>
+                {statusLabels[status] || status}
+              </option>
+            ))}
+          </select>
+
+          <button
+            onClick={load}
+            className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white md:col-span-3"
+          >
+            تازه‌سازی سفارش‌ها
+          </button>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="rounded-2xl border bg-white p-10 text-center">
+          در حال دریافت سفارش‌ها...
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-2xl border bg-white p-10 text-center">
+          <div className="text-4xl">📦</div>
+          <div className="mt-3 font-bold">سفارشی پیدا نشد</div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filtered.map((order) => (
+            <article key={order.id} className="overflow-hidden rounded-2xl border bg-white">
+              <div className="flex flex-wrap items-start justify-between gap-3 p-5">
+                <div>
+                  <h2 className="font-black">
+                    سفارش #{order.orderNumber}
+                  </h2>
+                  <div className="mt-2 text-sm text-slate-600">
+                    {order.user?.name || "مشتری"}
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    {order.user?.phone || order.user?.email || "اطلاعات تماس ثبت نشده"}
+                  </div>
+                  <div className="mt-2 text-xs text-slate-400">
+                    {new Date(order.createdAt).toLocaleString("fa-IR")}
+                  </div>
+                </div>
+
+                <div className="text-left">
+                  <div className="text-lg font-black">
+                    {money(order.totalAmount)} تومان
+                  </div>
+                  <div className="mt-2 text-xs text-slate-500">
+                    {statusLabels[order.status] || order.status}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-3 border-t bg-slate-50 p-5 sm:grid-cols-3">
+                <div>
+                  <div className="text-xs text-slate-500">مبلغ کالاها</div>
+                  <div className="mt-1 font-bold">{money(order.subtotal)}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-500">تخفیف</div>
+                  <div className="mt-1 font-bold">{money(order.discountAmount)}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-500">هزینه ارسال</div>
+                  <div className="mt-1 font-bold">{money(order.shippingAmount)}</div>
+                </div>
+              </div>
+
+              <div className="space-y-3 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="text-sm font-bold">وضعیت سفارش</label>
+                  <select
+                    disabled={busy === order.id}
+                    value={order.status}
+                    onChange={(e) => changeStatus(order, e.target.value)}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                  >
+                    {statuses.map((status) => (
+                      <option key={status} value={status}>
+                        {statusLabels[status] || status}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <button
+                  onClick={() =>
+                    setExpanded(expanded === order.id ? "" : order.id)
+                  }
+                  className="w-full rounded-xl border px-4 py-3 text-sm font-bold"
+                >
+                  {expanded === order.id
+                    ? "بستن جزئیات سفارش"
+                    : "مشاهده جزئیات، کالاها و پرداخت‌ها"}
+                </button>
+
+                {expanded === order.id && (
+                  <div className="space-y-5 border-t pt-4">
+                    <section>
+                      <h3 className="mb-3 font-black">اقلام سفارش</h3>
+                      {order.items.map((item) => (
+                        <div key={item.id} className="mb-2 rounded-xl bg-slate-50 p-3">
+                          <div className="font-bold">{item.productName}</div>
+                          <div className="mt-1 text-xs text-slate-600">
+                            تعداد: {money(item.quantity)} · قیمت واحد: {money(item.unitPrice)}
+                          </div>
+                          <div className="mt-1 text-xs text-slate-500">
+                            فروشنده: {item.seller?.storeName || "نامشخص"}
+                          </div>
+                        </div>
+                      ))}
+                    </section>
+
+                    <section>
+                      <h3 className="mb-3 font-black">اطلاعات پرداخت</h3>
+                      {order.payments.length === 0 ? (
+                        <div className="text-sm text-slate-500">
+                          پرداختی برای این سفارش ثبت نشده است
+                        </div>
+                      ) : order.payments.map((payment) => (
+                        <div key={payment.id} className="mb-2 rounded-xl bg-slate-50 p-3 text-sm">
+                          <div className="font-bold">
+                            {money(payment.amount)} تومان
+                          </div>
+                          <div className="mt-1">
+                            وضعیت: {paymentLabels[payment.status] || payment.status}
+                          </div>
+                          <div className="mt-1 text-xs text-slate-500">
+                            درگاه: {payment.gateway || "نامشخص"}
+                          </div>
+                          <div className="mt-1 break-all text-xs text-slate-500">
+                            شناسه تراکنش: {payment.transactionId || "ثبت نشده"}
+                          </div>
+                          <div className="mt-1 break-all text-xs text-slate-500">
+                            شماره مرجع: {payment.referenceId || "ثبت نشده"}
+                          </div>
+                        </div>
+                      ))}
+                    </section>
+
+                    <section>
+                      <h3 className="mb-2 font-black">آدرس ارسال</h3>
+                      <div className="rounded-xl bg-slate-50 p-3 text-sm leading-7">
+                        {addressText(order.shippingAddress)}
+                      </div>
+                    </section>
+                  </div>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,73 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requirePermission } from "@/lib/permissions";
+import { getSession } from "@/lib/auth";
+
+export async function GET() {
+  try {
+    await requirePermission("orders.view");
+    const methods = await prisma.shippingMethod.findMany({ orderBy: { sortOrder: "asc" } });
+    return NextResponse.json({ methods });
+  } catch {
+    return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 403 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    await requirePermission("orders.manage");
+    const body = await req.json();
+    const name = String(body.name || "").trim();
+    const code = String(body.code || "").trim().toUpperCase();
+    const price = Number(body.price ?? 0);
+    const estimatedDays = Number(body.estimatedDays ?? 3);
+    if (!name || !/^[A-Z0-9_-]+$/.test(code) || !Number.isFinite(price) || price < 0 || !Number.isInteger(estimatedDays) || estimatedDays < 0) {
+      return NextResponse.json({ error: "اطلاعات روش ارسال نامعتبر است" }, { status: 400 });
+    }
+    const method = await prisma.shippingMethod.create({
+      data: { name, code, price, estimatedDays, isActive: body.isActive !== false, sortOrder: Number(body.sortOrder) || 0 }
+    });
+    const session = await getSession();
+    await prisma.adminLog.create({ data: { actorId: session!.userId, action: "SHIPPING_METHOD_CREATED", targetType: "ShippingMethod", targetId: method.id } });
+    return NextResponse.json({ method });
+  } catch {
+    return NextResponse.json({ error: "خطا در ایجاد روش ارسال" }, { status: 400 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    await requirePermission("orders.manage");
+    const body = await req.json();
+    if (!body.id) return NextResponse.json({ error: "شناسه الزامی است" }, { status: 400 });
+    const data: any = {};
+    if (body.name !== undefined) data.name = String(body.name).trim();
+    if (body.code !== undefined) data.code = String(body.code).trim().toUpperCase();
+    if (body.price !== undefined) data.price = Number(body.price);
+    if (body.estimatedDays !== undefined) data.estimatedDays = Number(body.estimatedDays);
+    if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
+    if (body.sortOrder !== undefined) data.sortOrder = Number(body.sortOrder);
+    if (data.price !== undefined && (!Number.isFinite(data.price) || data.price < 0)) return NextResponse.json({ error: "هزینه نامعتبر است" }, { status: 400 });
+    if (data.estimatedDays !== undefined && (!Number.isInteger(data.estimatedDays) || data.estimatedDays < 0)) return NextResponse.json({ error: "زمان تحویل نامعتبر است" }, { status: 400 });
+    const method = await prisma.shippingMethod.update({ where: { id: String(body.id) }, data });
+    const session = await getSession();
+    await prisma.adminLog.create({ data: { actorId: session!.userId, action: "SHIPPING_METHOD_UPDATED", targetType: "ShippingMethod", targetId: method.id } });
+    return NextResponse.json({ method });
+  } catch {
+    return NextResponse.json({ error: "خطا در ویرایش روش ارسال" }, { status: 400 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    await requirePermission("orders.manage");
+    const body = await req.json();
+    if (!body.id) return NextResponse.json({ error: "شناسه الزامی است" }, { status: 400 });
+    await prisma.shippingMethod.delete({ where: { id: String(body.id) } });
+    const session = await getSession();
+    await prisma.adminLog.create({ data: { actorId: session!.userId, action: "SHIPPING_METHOD_DELETED", targetType: "ShippingMethod", targetId: String(body.id) } });
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: "خطا در حذف روش ارسال" }, { status: 400 });
+  }
+}

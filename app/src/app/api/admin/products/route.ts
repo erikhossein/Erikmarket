@@ -1,0 +1,546 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requirePermission } from "@/lib/permissions";
+
+export async function GET(request: Request) {
+  try {
+    await requirePermission("products.view");
+
+    const { searchParams } = new URL(request.url);
+    const status = searchParams.get("status");
+    const search = searchParams.get("search")?.trim() || "";
+
+    const where: any = {};
+
+    if (
+      status &&
+      ["DRAFT", "PENDING_REVIEW", "APPROVED", "REJECTED", "ARCHIVED"].includes(status)
+    ) {
+      where.status = status;
+    }
+
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: "insensitive" } },
+        { slug: { contains: search, mode: "insensitive" } }
+      ];
+    }
+
+    const products = await prisma.product.findMany({
+      where,
+      include: {
+        seller: {
+          select: {
+            id: true,
+            storeName: true,
+            status: true,
+            user: {
+              select: { name: true, email: true }
+            }
+          }
+        },
+        category: true,
+        attributeValues: {
+          include: { attribute: true }
+        },
+        revisions: {
+          where: { status: "PENDING" },
+          orderBy: { createdAt: "desc" }
+        }
+      },
+      orderBy: { createdAt: "desc" },
+      take: 500
+    });
+
+    return NextResponse.json({
+      success: true,
+      products
+    });
+  } catch (error) {
+    console.error("ADMIN_PRODUCTS_GET:", error);
+    return NextResponse.json(
+      { success: false, message: "دریافت محصولات ناموفق بود" },
+      { status: 403 }
+    );
+  }
+}
+
+
+export async function POST(request: Request) {
+  try {
+    const admin = await requirePermission("products.manage");
+    const body = await request.json();
+
+    const sellerId = String(body.sellerId || "");
+    const categoryId = String(body.categoryId || "");
+    const name = String(body.name || "").trim();
+    const slug = String(body.slug || "").trim();
+    const price = Number(body.price);
+    const stock = Number(body.stock ?? 0);
+    const attributes = Array.isArray(body.attributes) ? body.attributes : [];
+
+    if (!sellerId || !categoryId || !name || !slug || !Number.isFinite(price) || price <= 0 || !Number.isInteger(stock) || stock < 0) {
+      return NextResponse.json({ success: false, message: "اطلاعات محصول نامعتبر یا ناقص است" }, { status: 400 });
+    }
+
+    const [seller, category, existing] = await Promise.all([
+      prisma.sellerProfile.findFirst({ where: { id: sellerId, status: "APPROVED" } }),
+      prisma.category.findFirst({ where: { id: categoryId, isActive: true } }),
+      prisma.product.findUnique({ where: { slug }, select: { id: true } })
+    ]);
+
+    if (!seller) return NextResponse.json({ success: false, message: "فروشنده تأییدشده پیدا نشد" }, { status: 400 });
+    if (!category) return NextResponse.json({ success: false, message: "دسته‌بندی فعال پیدا نشد" }, { status: 400 });
+    if (existing) return NextResponse.json({ success: false, message: "این نشانی محصول قبلاً استفاده شده است" }, { status: 409 });
+
+    const categoryAttributes = await prisma.categoryAttribute.findMany({
+      where: { categoryId, isActive: true },
+      select: { id: true, name: true, isRequired: true, type: true, options: true }
+    });
+
+    const supplied = new Map(attributes.map((a: any) => [String(a.attributeId), String(a.value ?? "").trim()]));
+    for (const attr of categoryAttributes) {
+      const value = supplied.get(attr.id);
+      if (attr.isRequired && !value) {
+        return NextResponse.json({ success: false, message: `ویژگی «${attr.name}» الزامی است` }, { status: 400 });
+      }
+      if (value && attr.type === "NUMBER" && !Number.isFinite(Number(value))) {
+        return NextResponse.json({ success: false, message: `مقدار «${attr.name}» باید عددی باشد` }, { status: 400 });
+      }
+      if (value && attr.type === "SELECT" && Array.isArray(attr.options) && !attr.options.includes(value)) {
+        return NextResponse.json({ success: false, message: `گزینه انتخاب‌شده برای «${attr.name}» معتبر نیست` }, { status: 400 });
+      }
+    }
+
+    const validIds = new Set(categoryAttributes.map(a => a.id));
+    const values = attributes
+      .filter((a: any) => validIds.has(String(a.attributeId)) && String(a.value ?? "").trim())
+      .map((a: any) => ({ attributeId: String(a.attributeId), value: String(a.value).trim() }));
+
+    const product = await prisma.$transaction(async tx => {
+      const created = await tx.product.create({
+        data: {
+          sellerId,
+          categoryId,
+          name,
+          slug,
+          sku: body.sku ? String(body.sku).trim() : null,
+          description: body.description ? String(body.description) : null,
+          price: String(price),
+          compareAtPrice: body.compareAtPrice ? String(body.compareAtPrice) : null,
+          stock,
+          status: "DRAFT",
+          attributeValues: { create: values }
+        },
+        include: { category: true, seller: true, attributeValues: true }
+      });
+
+      await tx.adminLog.create({
+        data: {
+          actorId: admin.id,
+          action: "PRODUCT_CREATE",
+          targetType: "Product",
+          targetId: created.id,
+          details: { productName: name, sellerId, categoryId }
+        }
+      });
+      return created;
+    });
+
+    return NextResponse.json({ success: true, message: "محصول با موفقیت ایجاد شد", product }, { status: 201 });
+  } catch (error) {
+    console.error("ADMIN_PRODUCTS_POST:", error);
+    return NextResponse.json({ success: false, message: "ساخت محصول ناموفق بود؛ احتمالاً شناسه یا اطلاعات تکراری است" }, { status: 400 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const admin = await requirePermission("products.manage");
+    const body = await request.json();
+
+    const productId = String(body.productId || "");
+    const action = String(body.action || "");
+    const reason = String(body.reason || "").trim();
+
+    if (!productId) {
+      return NextResponse.json(
+        { success: false, message: "شناسه محصول الزامی است" },
+        { status: 400 }
+      );
+    }
+
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        price: true,
+        compareAtPrice: true,
+        stock: true,
+        status: true,
+        categoryId: true
+      }
+    });
+
+    if (!product) {
+      return NextResponse.json(
+        { success: false, message: "محصول پیدا نشد" },
+        { status: 404 }
+      );
+    }
+
+    if (action === "EDIT") {
+      const name = String(body.name || "").trim();
+      const description = String(body.description || "").trim();
+      const price = Number(body.price);
+      const stock = Number(body.stock);
+      const compareAtPrice =
+        body.compareAtPrice === "" || body.compareAtPrice == null
+          ? null
+          : Number(body.compareAtPrice);
+
+      const categoryId = String(body.categoryId || product.categoryId);
+
+      if (body.categoryId) {
+        const category = await prisma.category.findFirst({
+          where: { id: categoryId, isActive: true },
+          select: { id: true }
+        });
+        if (!category) {
+          return NextResponse.json(
+            { success: false, message: "دسته‌بندی معتبر نیست" },
+            { status: 400 }
+          );
+        }
+      }
+
+      if (
+        !name ||
+        !Number.isFinite(price) ||
+        price < 0 ||
+        !Number.isInteger(stock) ||
+        stock < 0 ||
+        (compareAtPrice !== null &&
+          (!Number.isFinite(compareAtPrice) || compareAtPrice < 0))
+      ) {
+        return NextResponse.json(
+          { success: false, message: "اطلاعات محصول معتبر نیست" },
+          { status: 400 }
+        );
+      }
+
+      const attributesProvided = Array.isArray(body.attributes);
+      const attributes = attributesProvided ? body.attributes : [];
+      let values: { attributeId: string; value: string }[] = [];
+
+      if (attributesProvided) {
+        const categoryAttributes = await prisma.categoryAttribute.findMany({
+          where: { categoryId, isActive: true },
+          select: { id: true, name: true, isRequired: true, type: true, options: true }
+        });
+
+        const supplied = new Map(
+          attributes.map((a: any) => [
+            String(a.attributeId),
+            String(a.value ?? "").trim()
+          ])
+        );
+
+        for (const attr of categoryAttributes) {
+          const value = supplied.get(attr.id);
+          if (attr.isRequired && !value) {
+            return NextResponse.json(
+              { success: false, message: `ویژگی «${attr.name}» اجباری است` },
+              { status: 400 }
+            );
+          }
+          if (value && attr.type === "NUMBER" && !Number.isFinite(Number(value))) {
+            return NextResponse.json(
+              { success: false, message: `مقدار «${attr.name}» باید عددی باشد` },
+              { status: 400 }
+            );
+          }
+          if (value && attr.type === "SELECT" &&
+              Array.isArray(attr.options) && !attr.options.includes(value)) {
+            return NextResponse.json(
+              { success: false, message: `گزینه انتخاب‌شده برای «${attr.name}» معتبر نیست` },
+              { status: 400 }
+            );
+          }
+        }
+
+        const validIds = new Set(categoryAttributes.map(a => a.id));
+        values = attributes
+          .filter((a: any) =>
+            validIds.has(String(a.attributeId)) &&
+            String(a.value ?? "").trim()
+          )
+          .map((a: any) => ({
+            attributeId: String(a.attributeId),
+            value: String(a.value).trim()
+          }));
+      }
+
+      const result = await prisma.$transaction(async tx => {
+        let updated;
+
+        if (product.status === "APPROVED") {
+          const pending = await tx.productRevision.findFirst({
+            where: { productId, status: "PENDING" },
+            orderBy: { createdAt: "desc" }
+          });
+
+          const revisionData = {
+            name,
+            description: description || null,
+            price,
+            compareAtPrice,
+            stock,
+            status: "PENDING" as const,
+            reviewNote: null,
+            reviewedById: null,
+            reviewedAt: null,
+            ...(attributesProvided ? { attributeValues: values } : {})
+          };
+
+          if (pending) {
+            updated = await tx.productRevision.update({
+              where: { id: pending.id },
+              data: {
+                ...revisionData,
+                categoryId: body.categoryId
+                  ? categoryId
+                  : (pending.categoryId || product.categoryId)
+              }
+            });
+          } else {
+            updated = await tx.productRevision.create({
+              data: {
+                productId,
+                categoryId,
+                submittedById: admin.id,
+                ...revisionData
+              }
+            });
+          }
+        } else {
+          updated = await tx.product.update({
+            where: { id: productId },
+            data: {
+              name,
+              categoryId,
+              description: description || null,
+              price,
+              compareAtPrice,
+              stock
+            }
+          });
+
+        if (attributesProvided) {
+          await tx.productAttributeValue.deleteMany({ where: { productId } });
+
+          if (values.length) {
+            await tx.productAttributeValue.createMany({
+              data: values.map(item => ({ productId, ...item }))
+            });
+          }
+        }
+        }
+
+        await tx.adminLog.create({
+          data: {
+            actorId: admin.id,
+            action: "PRODUCT_EDIT",
+            targetType: "Product",
+            targetId: productId,
+            details: {
+              productName: name,
+              revisionCreated: product.status === "APPROVED"
+            }
+          }
+        });
+
+        return updated;
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: product.status === "APPROVED"
+          ? "تغییرات برای بررسی ثبت شد"
+          : "محصول ویرایش شد",
+        product: result
+      });
+    }
+
+    if (["APPROVE_REVISION", "REJECT_REVISION"].includes(action)) {
+      const revisionId = String(body.revisionId || "");
+
+      if (!revisionId) {
+        return NextResponse.json(
+          { success: false, message: "شناسه تغییرات الزامی است" },
+          { status: 400 }
+        );
+      }
+
+      if (action === "REJECT_REVISION" && !reason) {
+        return NextResponse.json(
+          { success: false, message: "دلیل رد تغییرات الزامی است" },
+          { status: 400 }
+        );
+      }
+
+      const revision = await prisma.productRevision.findFirst({
+        where: {
+          id: revisionId,
+          productId,
+          status: "PENDING"
+        }
+      });
+
+      if (!revision) {
+        return NextResponse.json(
+          { success: false, message: "تغییرات در انتظار بررسی پیدا نشد" },
+          { status: 404 }
+        );
+      }
+
+      await prisma.$transaction(async tx => {
+        if (action === "APPROVE_REVISION") {
+          await tx.product.update({
+            where: { id: productId },
+            data: {
+              name: revision.name,
+              description: revision.description,
+              price: revision.price,
+              compareAtPrice: revision.compareAtPrice,
+              stock: revision.stock,
+              ...(revision.categoryId ? { categoryId: revision.categoryId } : {})
+            }
+          });
+            if (Array.isArray(revision.attributeValues)) {
+              const revisionAttributes = revision.attributeValues as Array<{
+                attributeId: string;
+                value: string;
+              }>;
+
+              await tx.productAttributeValue.deleteMany({
+                where: { productId }
+              });
+
+              const validAttributes = revisionAttributes.filter(
+                item => item &&
+                  typeof item.attributeId === "string" &&
+                  typeof item.value === "string"
+              );
+
+              if (validAttributes.length) {
+                await tx.productAttributeValue.createMany({
+                  data: validAttributes.map(item => ({
+                    productId,
+                    attributeId: item.attributeId,
+                    value: item.value
+                  }))
+                });
+              }
+            }
+        }
+
+        await tx.productRevision.update({
+          where: { id: revisionId },
+          data: {
+            status: action === "APPROVE_REVISION" ? "APPROVED" : "REJECTED",
+            reviewedById: admin.id,
+            reviewedAt: new Date(),
+            reviewNote: action === "REJECT_REVISION" ? reason : null
+          }
+        });
+
+        await tx.adminLog.create({
+          data: {
+            actorId: admin.id,
+            action: `PRODUCT_${action}`,
+            targetType: "Product",
+            targetId: productId,
+            details: {
+              revisionId,
+              productName: revision.name,
+              reason: reason || null
+            }
+          }
+        });
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: action === "APPROVE_REVISION"
+          ? "تغییرات تأیید و روی محصول اعمال شد"
+          : "تغییرات رد شد"
+      });
+    }
+
+    const actions: Record<string, string> = {
+      APPROVE: "APPROVED",
+      REJECT: "REJECTED",
+      REQUEST_CHANGES: "PENDING_REVIEW",
+      ARCHIVE: "ARCHIVED",
+      RESTORE: "DRAFT"
+    };
+
+    const newStatus = actions[action];
+
+    if (!newStatus) {
+      return NextResponse.json(
+        { success: false, message: "عملیات نامعتبر است" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      ["REJECT", "REQUEST_CHANGES"].includes(action) &&
+      !reason
+    ) {
+      return NextResponse.json(
+        { success: false, message: "توضیحات این عملیات الزامی است" },
+        { status: 400 }
+      );
+    }
+
+    const updated = await prisma.$transaction(async tx => {
+      const result = await tx.product.update({
+        where: { id: productId },
+        data: { status: newStatus as any }
+      });
+
+      await tx.adminLog.create({
+        data: {
+          actorId: admin.id,
+          action: `PRODUCT_${action}`,
+          targetType: "Product",
+          targetId: productId,
+          details: {
+            productName: product.name,
+            previousStatus: product.status,
+            newStatus,
+            reason: reason || null
+          }
+        }
+      });
+
+      return result;
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "وضعیت محصول تغییر کرد",
+      product: updated
+    });
+  } catch (error) {
+    console.error("ADMIN_PRODUCTS_PATCH:", error);
+    return NextResponse.json(
+      { success: false, message: "تغییر وضعیت محصول ناموفق بود" },
+      { status: 400 }
+    );
+  }
+}
