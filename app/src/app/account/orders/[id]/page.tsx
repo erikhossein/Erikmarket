@@ -118,7 +118,26 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               <p className="mt-2 text-sm">اطلاعات پرداخت ثبت نشده است</p>
             )}
           </div>
-          {order.returnRequests.length > 0 && (\n            <div className="mt-4 rounded-xl border bg-white p-4 text-sm">\n              <strong>درخواست‌های مرجوعی</strong>\n              {order.returnRequests.map((item) => (\n                <p key={item.id} className="mt-2">وضعیت: {{ PENDING: "در انتظار بررسی", APPROVED: "تأیید شده", REJECTED: "رد شده", RECEIVED: "کالا دریافت شده", REFUNDED: "بازپرداخت شده" }[item.status] || item.status} · {new Date(item.createdAt).toLocaleDateString("fa-IR")}</p>\n              ))}\n            </div>\n          )}\n          {returnEligible && <ReturnRequestForm orderId={order.id} />}\n          {paymentRetryState.eligible && (
+          {order.returnRequests.length > 0 && (
+            <div className="mt-4 rounded-xl border bg-white p-4 text-sm">
+              <strong>درخواست‌های مرجوعی</strong>
+              {order.returnRequests.map((item) => {
+                const labels: Record<string, string> = {
+                  PENDING: "در انتظار بررسی",
+                  APPROVED: "تأیید شده",
+                  REJECTED: "رد شده",
+                  RECEIVED: "کالا دریافت شده",
+                  REFUNDED: "بازپرداخت شده",
+                };
+                return (
+                  <p key={item.id} className="mt-2">
+                    وضعیت: {labels[item.status] || item.status} · {new Date(item.createdAt).toLocaleDateString("fa-IR")}
+                  </p>
+                );
+              })}
+            </div>
+          )}
+          {returnEligible && <ReturnRequestForm orderId={order.id} />}
             <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
               آخرین تلاش پرداخت ناموفق بوده است. امکان تلاش مجدد پس از تکمیل و فعال‌سازی اتصال درگاه پرداخت فراهم می‌شود؛ در حال حاضر هیچ درخواست پرداخت واقعی ارسال نمی‌شود.
             </div>
