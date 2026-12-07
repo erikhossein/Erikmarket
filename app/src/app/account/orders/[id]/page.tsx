@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import CancelUnpaidOrderButton from "./cancel-unpaid-order-button";
-import { getPaymentRetryState } from "@/lib/payment-retry.mjs";
+import ZibalPaymentButton from "./zibal-payment-button";
 import { canRequestReturn } from "@/lib/return-request.mjs";
 import ReturnRequestForm from "./return-request-form";
 
@@ -24,11 +24,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   if (!order) notFound();
 
-  const paymentRetryState = getPaymentRetryState(order.status, order.payments);
   const returnEligible = canRequestReturn(order, order.returnRequests);
+  const hasSuccessfulPayment = order.payments.some((payment) => payment.status === "SUCCESS");
 
   const statusLabels: Record<string, string> = {
-    PENDING: "در انتظار تأیید",
+    PENDING: "در انتظار پرداخت",
     CONFIRMED: "تأیید شده",
     PROCESSING: "در حال آماده‌سازی",
     SHIPPED: "ارسال شده",
@@ -69,7 +69,6 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               </div>
             ))}
           </div>
-
         </section>
 
         <section className="rounded-2xl border bg-white p-6">
@@ -118,6 +117,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               <p className="mt-2 text-sm">اطلاعات پرداخت ثبت نشده است</p>
             )}
           </div>
+          {!hasSuccessfulPayment && order.status === "PENDING" && (
+            <ZibalPaymentButton orderId={order.id} />
+          )}
           {order.returnRequests.length > 0 && (
             <div className="mt-4 rounded-xl border bg-white p-4 text-sm">
               <strong>درخواست‌های مرجوعی</strong>
@@ -138,12 +140,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </div>
           )}
           {returnEligible && <ReturnRequestForm orderId={order.id} />}
-          {paymentRetryState.eligible && (
-            <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
-              آخرین تلاش پرداخت ناموفق بوده است. امکان تلاش مجدد پس از تکمیل و فعال‌سازی اتصال درگاه پرداخت فراهم می‌شود؛ در حال حاضر هیچ درخواست پرداخت واقعی ارسال نمی‌شود.
-            </div>
-          )}
-          {order.status === "PENDING" && !order.payments.some((payment) => payment.status === "SUCCESS") && (
+          {order.status === "PENDING" && !hasSuccessfulPayment && (
             <CancelUnpaidOrderButton orderId={order.id} />
           )}
         </section>
