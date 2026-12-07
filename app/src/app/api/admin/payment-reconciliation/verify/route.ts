@@ -46,70 +46,66 @@ export async function POST(request: Request) {
     const verified = await verifyZibalPayment(trackId);
     const expectedAmountRial = tomanToRial(Number(payment.amount));
     const decision = getZibalVerificationDecision(verified, expectedAmountRial);
-    let finalStatus: "SUCCESS" | "FAILED" | "PENDING" = "PENDING";
-
-    if (decision === "SETTLE") {
-      const settled = await prisma.$transaction(async (tx) => {
-        const current = await tx.payment.findUnique({
-          where: { id: payment.id },
-          include: { order: { include: { payments: true } } },
-        });
-        if (!current) return false;
-        if (current.status === "SUCCESS") return true;
-        if (current.status !== "PENDING" || current.gateway !== "ZIBAL" ||
-          current.referenceId !== String(trackId) || current.order.status !== "PENDING") return false;
-        if (current.order.payments.some((item) => item.id !== current.id && item.status === "SUCCESS")) return false;
-
-        const changed = await tx.payment.updateMany({
-          where: { id: current.id, status: "PENDING", gateway: "ZIBAL", referenceId: String(trackId) },
-          data: {
-            status: "SUCCESS",
-            transactionId: verified.refNumber == null ? null : String(verified.refNumber),
-            paidAt: verified.paidAt ? new Date(verified.paidAt) : new Date(),
-          },
-        });
-        if (changed.count !== 1) return false;
-
-        await tx.order.updateMany({
-          where: { id: current.orderId, status: "PENDING" },
-          data: { status: "CONFIRMED" },
-        });
-        return true;
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-
-      if (!settled) {
-        finalStatus = "PENDING";
-      } else {
-        finalStatus = "SUCCESS";
-      }
-    } else if (decision === "FAILED") {
-      const changed = await prisma.payment.updateMany({
-        where: { id: payment.id, status: "PENDING", gateway: "ZIBAL", referenceId: String(trackId) },
-        data: { status: "FAILED" },
+    const finalStatus = await prisma.$transaction(async (tx) => {
+      let status: "SUCCESS" | "FAILED" | "PENDING" = "PENDING";
+      const current = await tx.payment.findUnique({
+        where: { id: payment.id },
+        include: { order: { include: { payments: true } } },
       });
-      if (changed.count === 1) finalStatus = "FAILED";
-    }
 
-    await prisma.adminLog.create({
-      data: {
-        actorId: admin.id,
-        action: "ZIBAL_PAYMENT_RECONCILED",
-        targetType: "Payment",
-        targetId: payment.id,
-        details: {
-          orderNumber: payment.order.orderNumber,
-          trackId,
-          decision,
-          finalStatus,
-          providerResult: verified.result ?? null,
-          providerMessage: verified.message ?? null,
-          providerAmountRial: verified.amount ?? null,
-          expectedAmountRial,
-          refNumber: verified.refNumber == null ? null : String(verified.refNumber),
-          performedAt: new Date().toISOString(),
+      if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
+      if (current.status === "SUCCESS") {
+        status = "SUCCESS";
+      } else if (current.status === "PENDING" && current.gateway === "ZIBAL" &&
+        current.referenceId === String(trackId)) {
+        if (decision === "SETTLE" && current.order.status === "PENDING" &&
+          !current.order.payments.some((item) => item.id !== current.id && item.status === "SUCCESS")) {
+          const changed = await tx.payment.updateMany({
+            where: { id: current.id, status: "PENDING", gateway: "ZIBAL", referenceId: String(trackId) },
+            data: {
+              status: "SUCCESS",
+              transactionId: verified.refNumber == null ? null : String(verified.refNumber),
+              paidAt: verified.paidAt ? new Date(verified.paidAt) : new Date(),
+            },
+          });
+          if (changed.count === 1) {
+            await tx.order.updateMany({
+              where: { id: current.orderId, status: "PENDING" },
+              data: { status: "CONFIRMED" },
+            });
+            status = "SUCCESS";
+          }
+        } else if (decision === "FAILED") {
+          const changed = await tx.payment.updateMany({
+            where: { id: current.id, status: "PENDING", gateway: "ZIBAL", referenceId: String(trackId) },
+            data: { status: "FAILED" },
+          });
+          if (changed.count === 1) status = "FAILED";
+        }
+      }
+
+      await tx.adminLog.create({
+        data: {
+          actorId: admin.id,
+          action: "ZIBAL_PAYMENT_RECONCILED",
+          targetType: "Payment",
+          targetId: payment.id,
+          details: {
+            orderNumber: payment.order.orderNumber,
+            trackId,
+            decision,
+            finalStatus: status,
+            providerResult: verified.result ?? null,
+            providerMessage: verified.message ?? null,
+            providerAmountRial: verified.amount ?? null,
+            expectedAmountRial,
+            refNumber: verified.refNumber == null ? null : String(verified.refNumber),
+            performedAt: new Date().toISOString(),
+          },
         },
-      },
-    });
+      });
+      return status;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     return NextResponse.json({
       success: true,
