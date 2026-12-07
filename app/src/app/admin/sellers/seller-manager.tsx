@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type Seller = {
+type SellerPerformance = {\n  orderCount: number;\n  itemCount: number;\n  quantitySold: number;\n  grossSales: number;\n  commissionTotal: number;\n  sellerEarnings: number;\n  averageOrderValue: number;\n  orderStatuses: Record<string, number>;\n  payouts: Array<{ status: string; amount: number; count: number }>;\n};\n\ntype Seller = {
   id: string;
   storeName: string;
   slug: string;
@@ -41,7 +41,7 @@ export default function SellerManager() {
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [commissionDrafts, setCommissionDrafts] = useState<Record<string, string>>({});
-  const [profileDrafts, setProfileDrafts] = useState<Record<string, { storeName: string; slug: string; description: string }>>({});
+  const [profileDrafts, setProfileDrafts] = useState<Record<string, { storeName: string; slug: string; description: string }>>({});\n  const [performance, setPerformance] = useState<Record<string, SellerPerformance>>({});\n  const [performanceBusy, setPerformanceBusy] = useState("");
 
   async function load() {
     setLoading(true);
@@ -138,6 +138,21 @@ export default function SellerManager() {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "خطا در ذخیره کمیسیون");
     } finally { setBusy(""); }
+  }
+
+  async function loadPerformance(seller: Seller) {
+    if (performanceBusy) return;
+    setPerformanceBusy(seller.id);
+    try {
+      const response = await fetch(`/api/admin/sellers/${encodeURIComponent(seller.id)}/performance`, {
+        credentials: "include", cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || "دریافت گزارش ناموفق بود");
+      setPerformance(old => ({ ...old, [seller.id]: result.metrics }));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "خطا در دریافت گزارش عملکرد");
+    } finally { setPerformanceBusy(""); }
   }
 
   async function saveProfile(seller: Seller) {
@@ -308,6 +323,43 @@ export default function SellerManager() {
               <p className="mt-3 text-xs text-gray-400">
                 تاریخ ثبت: {new Date(seller.createdAt).toLocaleDateString("fa-IR")}
               </p>
+
+              <div className="mt-4 rounded-xl border border-gray-200 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">گزارش عملکرد فروشنده</h3>
+                  <button type="button" disabled={!!performanceBusy}
+                    onClick={() => loadPerformance(seller)}
+                    className={button + " bg-indigo-700 text-white"}>
+                    {performanceBusy === seller.id ? "در حال دریافت..." : performance[seller.id] ? "به‌روزرسانی گزارش" : "مشاهده عملکرد"}
+                  </button>
+                </div>
+                {performance[seller.id] && (
+                  <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {[
+                      ["تعداد سفارش", performance[seller.id].orderCount],
+                      ["تعداد اقلام", performance[seller.id].itemCount],
+                      ["تعداد واحد فروخته‌شده", performance[seller.id].quantitySold],
+                      ["فروش ناخالص", performance[seller.id].grossSales.toLocaleString("fa-IR")],
+                      ["کمیسیون محاسبه‌شده", performance[seller.id].commissionTotal.toLocaleString("fa-IR")],
+                      ["سهم فروشنده", performance[seller.id].sellerEarnings.toLocaleString("fa-IR")],
+                      ["میانگین ارزش سفارش", Math.round(performance[seller.id].averageOrderValue).toLocaleString("fa-IR")]
+                    ].map(([label, value]) => (
+                      <div key={String(label)} className="rounded-lg bg-gray-50 p-2">
+                        <p className="text-xs text-gray-500">{label}</p>
+                        <p className="mt-1 break-words text-sm font-bold">{value}</p>
+                      </div>
+                    ))}
+                    <div className="rounded-lg bg-gray-50 p-2">
+                      <p className="text-xs text-gray-500">وضعیت سفارش‌ها</p>
+                      <p className="mt-1 text-xs leading-6">{Object.entries(performance[seller.id].orderStatuses).map(([status, count]) => `${labels[status] || status}: ${count}`).join("، ") || "بدون سفارش"}</p>
+                    </div>
+                    <div className="col-span-2 rounded-lg bg-gray-50 p-2 sm:col-span-4">
+                      <p className="text-xs text-gray-500">وضعیت تسویه‌ها</p>
+                      <p className="mt-1 text-xs leading-6">{performance[seller.id].payouts.map(p => `${p.status}: ${p.count} مورد، ${p.amount.toLocaleString("fa-IR")}`).join(" | ") || "بدون درخواست تسویه"}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <div className="mt-4 space-y-3 rounded-xl border border-dashed p-3">
                 <h3 className="text-sm font-bold">ویرایش اطلاعات فروشگاه</h3>
