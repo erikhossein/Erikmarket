@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import CancelUnpaidOrderButton from "./cancel-unpaid-order-button";
+import { getPaymentRetryState } from "@/lib/payment-retry.mjs";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -19,6 +20,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   });
 
   if (!order) notFound();
+
+  const paymentRetryState = getPaymentRetryState(order.status, order.payments);
 
   const statusLabels: Record<string, string> = {
     PENDING: "در انتظار تأیید",
@@ -111,6 +114,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               <p className="mt-2 text-sm">اطلاعات پرداخت ثبت نشده است</p>
             )}
           </div>
+          {paymentRetryState.eligible && (
+            <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+              آخرین تلاش پرداخت ناموفق بوده است. امکان تلاش مجدد پس از تکمیل و فعال‌سازی اتصال درگاه پرداخت فراهم می‌شود؛ در حال حاضر هیچ درخواست پرداخت واقعی ارسال نمی‌شود.
+            </div>
+          )}
           {order.status === "PENDING" && !order.payments.some((payment) => payment.status === "SUCCESS") && (
             <CancelUnpaidOrderButton orderId={order.id} />
           )}
