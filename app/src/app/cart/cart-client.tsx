@@ -19,7 +19,31 @@ export default function CartClient() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem("erikmarket_cart");
-      if (saved) setItems(JSON.parse(saved));
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          const validItems = parsed.filter((item): item is CartItem =>
+            !!item &&
+            typeof item === "object" &&
+            typeof item.id === "string" &&
+            typeof item.name === "string" &&
+            typeof item.slug === "string" &&
+            typeof item.price === "number" &&
+            Number.isFinite(item.price) &&
+            item.price >= 0 &&
+            typeof item.quantity === "number" &&
+            Number.isSafeInteger(item.quantity) &&
+            item.quantity >= 1 &&
+            item.quantity <= 99
+          );
+          setItems(validItems);
+          if (validItems.length !== parsed.length) {
+            localStorage.setItem("erikmarket_cart", JSON.stringify(validItems));
+          }
+        } else {
+          localStorage.removeItem("erikmarket_cart");
+        }
+      }
     } catch {
       localStorage.removeItem("erikmarket_cart");
     }
@@ -32,7 +56,7 @@ export default function CartClient() {
   }
 
   function changeQuantity(id: string, quantity: number) {
-    if (quantity < 1) return;
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99) return;
     save(items.map((item) => item.id === id ? { ...item, quantity } : item));
   }
 
