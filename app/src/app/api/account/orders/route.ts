@@ -36,8 +36,14 @@ export async function GET() {
         field.type === "OrderItem" &&
         field.isList
     );
+    const paymentsRelation = orderModel.fields.find(
+      (field) =>
+        field.kind === "object" &&
+        field.type === "Payment" &&
+        field.isList
+    );
 
-    if (!userRelation || !itemsRelation) {
+    if (!userRelation || !itemsRelation || !paymentsRelation) {
       throw new Error("Order relations are not configured correctly");
     }
 
@@ -55,12 +61,21 @@ export async function GET() {
       },
       include: {
         [itemsRelation.name]: true,
+        [paymentsRelation.name]: {
+          select: { status: true, paidAt: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+        },
       },
       ...(orderBy ? { orderBy } : {}),
     });
 
+    const ordersWithPaymentStatus = orders.map((order: any) => ({
+      ...order,
+      paymentStatus: order[paymentsRelation.name]?.[0]?.status ?? "PENDING",
+    }));
+
     return NextResponse.json({
-      orders,
+      orders: ordersWithPaymentStatus,
       itemsField: itemsRelation.name,
     });
   } catch (error) {
