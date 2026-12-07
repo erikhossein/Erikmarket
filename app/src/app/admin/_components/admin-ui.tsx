@@ -3,7 +3,7 @@ import Link from "next/link";
 export const adminSections = [
   { title: "داشبورد مرکزی", href: "/admin", icon: "▦", group: "مدیریت" },
   { title: "طراحی سایت و صفحه‌ساز", href: "/admin/appearance", icon: "🎨", group: "طراحی سایت" },
-  { title: "مدیریت بنرها و اسلایدرها", href: "/admin/appearance/banners", icon: "🖼️", group: "طراحی سایت" },
+  { title: "مدیریت بنرها و اسلایدرها", href: "/admin/banners", icon: "🖼️", group: "طراحی سایت" },
   { title: "مدیریت محصولات", href: "/admin/products", icon: "📦", group: "فروشگاه" },
   { title: "مدیریت انبار", href: "/admin/inventory", icon: "📦", group: "فروشگاه" },
   { title: "دسته‌بندی و ویژگی‌ها", href: "/admin/categories", icon: "🗂️", group: "فروشگاه" },
@@ -11,15 +11,13 @@ export const adminSections = [
   { title: "مدیریت فروشندگان", href: "/admin/sellers", icon: "🏪", group: "فروشگاه" },
   { title: "مدیریت مشتریان", href: "/admin/customers", icon: "👥", group: "فروشگاه" },
   { title: "مدیریت سفارش‌ها", href: "/admin/orders", icon: "🛍️", group: "فروشگاه" },
-  { title: "مدیریت روش‌های ارسال", href: "/admin/shipping", icon: "🚚", group: "فروشگاه" },
-  { title: "درگاه‌های پرداخت", href: "/admin/payment-gateways", icon: "💳", group: "فروشگاه" },
-  { title: "کدهای تخفیف", href: "/admin/coupons", icon: "🎟️", group: "فروشگاه" },
+  { title: "مدیریت روش‌های ارسال", href: "/admin/shipping", icon: "🚚", group: "عملیات" },
+  { title: "درگاه‌های پرداخت", href: "/admin/payment-gateways", icon: "💳", group: "عملیات" },
+  { title: "کدهای تخفیف", href: "/admin/coupons", icon: "🎟️", group: "بازاریابی" },
   { title: "مالی و تسویه‌حساب", href: "/admin/finance", icon: "💳", group: "مالی" },
   { title: "تخفیف و بازاریابی", href: "/admin/marketing", icon: "🎯", group: "بازاریابی" },
   { title: "محتوا و وبلاگ", href: "/admin/content", icon: "📝", group: "محتوا و سئو" },
   { title: "مدیریت سئو", href: "/admin/seo", icon: "🔎", group: "محتوا و سئو" },
-  { title: "ارسال و انبار", href: "/admin/shipping", icon: "🚚", group: "عملیات" },
-  { title: "درگاه‌های پرداخت", href: "/admin/payments", icon: "💰", group: "عملیات" },
   { title: "کارکنان و دسترسی‌ها", href: "/admin/staff", icon: "🛡️", group: "سیستم" },
   { title: "افزونه‌ها و ماژول‌ها", href: "/admin/plugins", icon: "🧩", group: "سیستم" },
   { title: "رسانه‌ها و فایل‌ها", href: "/admin/media", icon: "🖼️", group: "محتوا و سئو" },
@@ -124,16 +122,14 @@ export function ModulePlaceholder({
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {features.map((feature, index) => (
           <div key={feature} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 font-black text-emerald-700">
-              {index + 1}
-            </div>
+            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 font-black text-emerald-700">{index + 1}</div>
             <div className="font-bold">{feature}</div>
-            <div className="mt-2 text-xs text-slate-500">بخش قابل مدیریت از پنل سوپر ادمین</div>
+            <div className="mt-2 text-xs text-slate-500">بخش برنامه‌ریزی‌شده پنل مدیریت</div>
           </div>
         ))}
       </div>
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
-        ساختار رابط این ماژول ایجاد شده است. عملیات واقعی، اتصال دیتابیس و کنترل مجوزها در مرحله پیاده‌سازی همین ماژول اضافه می‌شود.
+        این صفحه هنوز عملیاتی نیست و صرفاً نقشه قابلیت‌های آینده را نشان می‌دهد. برای جلوگیری از اشتباه، هیچ عملیات مدیریتی در این بخش انجام نمی‌شود.
       </div>
     </section>
   );
