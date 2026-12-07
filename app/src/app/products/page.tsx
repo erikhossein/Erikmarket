@@ -35,7 +35,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     where: {
       status: "APPROVED",
       stock: { gt: 0 },
-      seller: { status: "APPROVED" },
+      seller: { status: "APPROVED", user: { status: "ACTIVE" } },
       category: { isActive: true },
       ...(categoryId ? { categoryId } : {}),
       ...(brandId ? { brandId, brand: { isActive: true } } : {}),
