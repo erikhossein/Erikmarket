@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
@@ -11,13 +12,27 @@ async function getPage(slug: string) {
   });
 }
 
-export async function generateMetadata({ params }: Props) {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const page = await getPage(slug);
 
+  if (!page) {
+    return { title: "صفحه پیدا نشد", robots: { index: false, follow: false } };
+  }
+
+  const description = page.seoDescription || `${page.title} در Erikmarket`;
   return {
-    title: page?.seoTitle || page?.title || "Erikmarket",
-    description: page?.seoDescription || "",
+    title: page.seoTitle || page.title,
+    description,
+    alternates: { canonical: `/p/${page.slug}` },
+    openGraph: {
+      type: "article",
+      url: `https://erikmarket.ir/p/${page.slug}`,
+      title: page.seoTitle || page.title,
+      description,
+      siteName: "Erikmarket",
+      locale: "fa_IR",
+    },
   };
 }
 
