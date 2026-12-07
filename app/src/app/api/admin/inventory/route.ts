@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { StockMovementType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
@@ -105,7 +106,7 @@ export async function POST(request: Request) {
         data: {
           productId,
           actorId: session.userId,
-          type: type as any,
+          type: type as StockMovementType,
           quantity: type === "ADJUSTMENT"
             ? Math.abs(newStock - previousStock)
             : quantity,
@@ -116,17 +117,17 @@ export async function POST(request: Request) {
         }
       });
 
-      return { product: updated, movement };
-    });
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "INVENTORY_MOVEMENT",
+          targetType: "PRODUCT",
+          targetId: productId,
+          details: `${type}: ${previousStock} -> ${newStock}; ${reason}`
+        }
+      });
 
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: "INVENTORY_MOVEMENT",
-        targetType: "PRODUCT",
-        targetId: productId,
-        details: `${type}: ${result.movement.previousStock} -> ${result.movement.newStock}; ${reason}`
-      }
+      return { product: updated, movement };
     });
 
     return NextResponse.json({ success: true, ...result });
