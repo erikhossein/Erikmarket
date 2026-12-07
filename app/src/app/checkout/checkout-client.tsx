@@ -114,7 +114,7 @@ export default function CheckoutClient() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "ثبت سفارش ناموفق بود.");
       localStorage.removeItem("erikmarket_cart");
-      window.location.href = `/account/orders`;
+      window.location.href = `/account/orders/${data.order.id}`;
     } catch (e) {
       setError(e instanceof Error ? e.message : "خطا در ثبت سفارش");
       submittingRef.current = false;
