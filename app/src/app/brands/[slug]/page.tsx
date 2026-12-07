@@ -29,12 +29,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const brand = await getBrand(slug);
   if (!brand) return { title: "برند پیدا نشد", robots: { index: false, follow: false } };
-  const description = brand.description?.trim().slice(0, 160) || `مشاهده و خرید محصولات برند ${brand.name} در Erikmarket.`;
+  const description = brand.description?.trim().slice(0, 160) || `مشاهده و خرید محصولات برند ${brand.name} در Eriksport.`;
   return {
     title: `محصولات ${brand.name}`,
     description,
     alternates: { canonical: `/brands/${brand.slug}` },
-    openGraph: { type: "website", title: `محصولات ${brand.name} | Erikmarket`, description, url: `https://erikmarket.ir/brands/${brand.slug}`, siteName: "Erikmarket", locale: "fa_IR", ...(brand.logoUrl ? { images: [{ url: brand.logoUrl, alt: brand.name }] } : {}) },
+    openGraph: { type: "website", title: `محصولات ${brand.name} | Eriksport`, description, url: `https://erikmarket.ir/brands/${brand.slug}`, siteName: "Eriksport", locale: "fa_IR", ...(brand.logoUrl ? { images: [{ url: brand.logoUrl, alt: brand.name }] } : {}) },
   };
 }
 
