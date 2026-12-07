@@ -9,7 +9,7 @@ export default async function SiteNavigation() {
     }),
     prisma.siteAppearance.findUnique({ where: { id: "main" } }),
   ]);
-  const siteName = appearance?.siteName || "Erikmarket";
+  const siteName = appearance?.siteName || "Eriksport";
   const logoUrl = appearance?.logoUrl;
   return (
     <nav dir="rtl" aria-label="منوی اصلی" className="w-full border-b px-4 py-3" style={{ backgroundColor: "var(--site-secondary)", borderColor: "color-mix(in srgb, var(--site-primary) 15%, transparent)" }}>
