@@ -39,7 +39,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       ...(categoryId ? { categoryId } : {}),
       ...(search ? { name: { contains: search, mode: "insensitive" } } : {}),
     },
-    include: { category: true, images: { orderBy: { sortOrder: "asc" } } },
+    include: { category: true, brand: true, images: { orderBy: { sortOrder: "asc" } } },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
@@ -79,6 +79,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               </div>
               <div className="p-4">
                 <p className="text-xs text-gray-500">{product.category.name}</p>
+                {product.brand && <p className="mt-1 text-xs text-gray-500">برند: {product.brand.name}</p>}
                 <h2 className="mt-2 font-bold">{product.name}</h2>
                 <p className="mt-4 font-black text-[var(--site-primary)]">{Number(product.price).toLocaleString("fa-IR")} تومان</p>
               </div>
