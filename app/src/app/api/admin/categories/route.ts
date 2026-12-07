@@ -5,6 +5,23 @@ import { requirePermission } from "@/lib/permissions";
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const attributeTypes = ["TEXT", "NUMBER", "SELECT", "BOOLEAN"];
 
+
+async function createsCategoryCycle(parentId: string | null, categoryId?: string): Promise<boolean> {
+  const visited = new Set<string>();
+  let cursor = parentId;
+  while (cursor) {
+    if (cursor === categoryId || visited.has(cursor)) return true;
+    visited.add(cursor);
+    const parent = await prisma.category.findUnique({
+      where: { id: cursor },
+      select: { parentId: true }
+    });
+    if (!parent) return false;
+    cursor = parent.parentId;
+  }
+  return false;
+}
+
 function validName(value: unknown): value is string {
   return typeof value === "string" && value.trim().length >= 2 && value.trim().length <= 80;
 }
@@ -83,6 +100,9 @@ export async function POST(request: Request) {
     if (parentId && !(await prisma.category.findUnique({ where: { id: parentId }, select: { id: true } }))) {
       return NextResponse.json({ success: false, error: "دسته‌بندی والد پیدا نشد" }, { status: 404 });
     }
+    if (await createsCategoryCycle(parentId)) {
+      return NextResponse.json({ success: false, error: "ساختار والد دسته‌بندی دارای چرخه است" }, { status: 409 });
+    }
     const category = await prisma.$transaction(async tx => {
       const created = await tx.category.create({
         data: { name, slug, parentId, image: typeof body.image === "string" ? body.image.trim() || null : null, sortOrder, isActive: body.isActive !== false }
@@ -148,6 +168,9 @@ export async function PATCH(request: Request) {
     if (parentId === body.id) return NextResponse.json({ success: false, error: "دسته‌بندی نمی‌تواند والد خودش باشد" }, { status: 400 });
     if (parentId && !(await prisma.category.findUnique({ where: { id: parentId }, select: { id: true } }))) {
       return NextResponse.json({ success: false, error: "دسته‌بندی والد پیدا نشد" }, { status: 404 });
+    }
+    if (await createsCategoryCycle(parentId, body.id)) {
+      return NextResponse.json({ success: false, error: "انتخاب این والد باعث ایجاد چرخه در دسته‌بندی‌ها می‌شود" }, { status: 409 });
     }
     const category = await prisma.$transaction(async tx => {
       const updated = await tx.category.update({
