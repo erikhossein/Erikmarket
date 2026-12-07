@@ -14,7 +14,7 @@ const transitions: Record<string, string[]> = {
 export async function GET() {
   try {
     await requirePermission("orders.view");
-    const canViewFinance = await hasPermission("finance.view");
+    const canViewFinance = (await hasPermission("finance.view")) || (await hasPermission("finance.manage"));
     const requests = await prisma.returnRequest.findMany({
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
