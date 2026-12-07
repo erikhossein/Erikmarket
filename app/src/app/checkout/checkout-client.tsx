@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Address = {
   id: string;
@@ -27,6 +27,7 @@ export default function CheckoutClient() {
   const [shippingId, setShippingId] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -47,7 +48,8 @@ export default function CheckoutClient() {
   if (loading) return <p className="p-10 text-center">در حال دریافت اطلاعات...</p>;
 
   async function submitOrder() {
-    if (submitting) return;
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError("");
 
@@ -56,6 +58,7 @@ export default function CheckoutClient() {
 
       if (!Array.isArray(cart) || !cart.length) {
         setError("سبد خرید شما خالی است.");
+        submittingRef.current = false;
         setSubmitting(false);
         return;
       }
@@ -83,6 +86,7 @@ export default function CheckoutClient() {
       window.location.href = `/account/orders`;
     } catch (e) {
       setError(e instanceof Error ? e.message : "خطا در ثبت سفارش");
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
