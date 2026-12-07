@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isValidCheckoutCart } from "@/lib/checkout-validation.mjs";
 
 type Address = {
   id: string;
@@ -85,19 +86,7 @@ export default function CheckoutClient() {
         setSubmitting(false);
         return;
       }
-      const validCart = cart.every(
-        (item: unknown) =>
-          item !== null &&
-          typeof item === "object" &&
-          "id" in item &&
-          typeof item.id === "string" &&
-          item.id.trim().length > 0 &&
-          "quantity" in item &&
-          Number.isSafeInteger(item.quantity) &&
-          item.quantity >= 1 &&
-          item.quantity <= 99
-      );
-      if (!validCart) {
+      if (!isValidCheckoutCart(cart)) {
         setError("اطلاعات سبد خرید معتبر نیست. لطفاً سبد خرید را دوباره بررسی کنید.");
         submittingRef.current = false;
         setSubmitting(false);
