@@ -22,6 +22,16 @@ function findValue(
   return fallback;
 }
 
+function paymentStatusLabel(value: string) {
+  const labels: Record<string, string> = {
+    PENDING: "در انتظار پرداخت",
+    SUCCESS: "پرداخت موفق",
+    FAILED: "پرداخت ناموفق",
+    REFUNDED: "بازپرداخت‌شده",
+  };
+  return labels[value] || value;
+}
+
 function formatMoney(value: unknown) {
   if (value === undefined || value === null) return "ثبت نشده";
 
@@ -252,7 +262,7 @@ export default function OrdersPage() {
                   {paymentStatus && (
                     <div>
                       <small style={{ color: "#718078" }}>وضعیت پرداخت</small>
-                      <p>{paymentStatus}</p>
+                      <p>{paymentStatusLabel(paymentStatus)}</p>
                     </div>
                   )}
 
