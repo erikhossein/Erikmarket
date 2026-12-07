@@ -7,7 +7,6 @@ export const adminSections = [
   { title: "مدیریت محصولات", href: "/admin/products", icon: "📦", group: "فروشگاه" },
   { title: "مدیریت انبار", href: "/admin/inventory", icon: "📦", group: "فروشگاه" },
   { title: "دسته‌بندی و ویژگی‌ها", href: "/admin/categories", icon: "🗂️", group: "فروشگاه" },
-  { title: "دسته‌بندی‌ها و برندها", href: "/admin/catalog", icon: "🏷️", group: "فروشگاه" },
   { title: "مدیریت فروشندگان", href: "/admin/sellers", icon: "🏪", group: "فروشگاه" },
   { title: "مدیریت مشتریان", href: "/admin/customers", icon: "👥", group: "فروشگاه" },
   { title: "مدیریت سفارش‌ها", href: "/admin/orders", icon: "🛍️", group: "فروشگاه" },
@@ -22,7 +21,7 @@ export const adminSections = [
   { title: "افزونه‌ها و ماژول‌ها", href: "/admin/plugins", icon: "🧩", group: "سیستم" },
   { title: "رسانه‌ها و فایل‌ها", href: "/admin/media", icon: "🖼️", group: "محتوا و سئو" },
   { title: "گزارش‌ها و آمار", href: "/admin/reports", icon: "📊", group: "مدیریت" },
-  { title: "امنیت و گزارش فعالیت", href: "/admin/security", icon: "🔐", group: "سیستم" },
+  { title: "گزارش فعالیت مدیران", href: "/admin/activity-logs", icon: "🔐", group: "سیستم" },
   { title: "تنظیمات فنی", href: "/admin/settings", icon: "⚙️", group: "سیستم" },
   { title: "پشتیبان‌گیری و بازیابی", href: "/admin/backups", icon: "🗄️", group: "سیستم" },
 ];
