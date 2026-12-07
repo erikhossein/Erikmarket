@@ -98,6 +98,7 @@ model User {
   reviewedRevisions  ProductRevision[] @relation("RevisionReviewer")
   favorites          Favorite[]
   stockMovements     StockMovement[]
+  returnRequests     ReturnRequest[]
 }
 
 model SellerProfile {
@@ -258,6 +259,7 @@ model Order {
   coupon          Coupon?     @relation(fields: [couponId], references: [id])
   items           OrderItem[]
   payments        Payment[]
+  returnRequests  ReturnRequest[]
 
   @@index([userId, status])
 }
