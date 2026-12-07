@@ -41,6 +41,7 @@ export default function SellerManager() {
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [commissionDrafts, setCommissionDrafts] = useState<Record<string, string>>({});
+  const [profileDrafts, setProfileDrafts] = useState<Record<string, { storeName: string; slug: string; description: string }>>({});
 
   async function load() {
     setLoading(true);
@@ -136,6 +137,30 @@ export default function SellerManager() {
       await load();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "خطا در ذخیره کمیسیون");
+    } finally { setBusy(""); }
+  }
+
+  async function saveProfile(seller: Seller) {
+    if (busy) return;
+    const draft = profileDrafts[seller.id] ?? {
+      storeName: seller.storeName,
+      slug: seller.slug,
+      description: seller.description || ""
+    };
+    setBusy(seller.id);
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/sellers", {
+        method: "PATCH", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sellerId: seller.id, action: "UPDATE_PROFILE", ...draft })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || "ذخیره پروفایل ناموفق بود");
+      setMessage(result.message);
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "خطا در ذخیره پروفایل فروشگاه");
     } finally { setBusy(""); }
   }
 
@@ -283,6 +308,35 @@ export default function SellerManager() {
               <p className="mt-3 text-xs text-gray-400">
                 تاریخ ثبت: {new Date(seller.createdAt).toLocaleDateString("fa-IR")}
               </p>
+
+              <div className="mt-4 space-y-3 rounded-xl border border-dashed p-3">
+                <h3 className="text-sm font-bold">ویرایش اطلاعات فروشگاه</h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="space-y-1 text-xs text-gray-600">نام فروشگاه
+                    <input maxLength={80}
+                      value={profileDrafts[seller.id]?.storeName ?? seller.storeName}
+                      onChange={e => setProfileDrafts(old => ({ ...old, [seller.id]: { storeName: e.target.value, slug: old[seller.id]?.slug ?? seller.slug, description: old[seller.id]?.description ?? seller.description ?? "" } }))}
+                      className="w-full rounded-lg border p-2 text-sm"/>
+                  </label>
+                  <label className="space-y-1 text-xs text-gray-600">نشانی انگلیسی فروشگاه
+                    <input maxLength={80} dir="ltr" placeholder="my-store"
+                      value={profileDrafts[seller.id]?.slug ?? seller.slug}
+                      onChange={e => setProfileDrafts(old => ({ ...old, [seller.id]: { storeName: old[seller.id]?.storeName ?? seller.storeName, slug: e.target.value, description: old[seller.id]?.description ?? seller.description ?? "" } }))}
+                      className="w-full rounded-lg border p-2 text-sm"/>
+                  </label>
+                </div>
+                <label className="block space-y-1 text-xs text-gray-600">توضیحات فروشگاه
+                  <textarea maxLength={1000} rows={3}
+                    value={profileDrafts[seller.id]?.description ?? seller.description ?? ""}
+                    onChange={e => setProfileDrafts(old => ({ ...old, [seller.id]: { storeName: old[seller.id]?.storeName ?? seller.storeName, slug: old[seller.id]?.slug ?? seller.slug, description: e.target.value } }))}
+                    className="w-full rounded-lg border p-2 text-sm"/>
+                </label>
+                <button type="button" disabled={!!busy}
+                  onClick={() => saveProfile(seller)}
+                  className={button + " bg-slate-800 text-white"}>
+                  ذخیره اطلاعات فروشگاه
+                </button>
+              </div>
 
               <div className="mt-4 flex flex-wrap items-end gap-2 rounded-xl border border-dashed p-3">
                 <label className="min-w-36 flex-1 space-y-1 text-xs text-gray-600">
