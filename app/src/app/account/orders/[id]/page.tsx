@@ -26,6 +26,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   const returnEligible = canRequestReturn(order, order.returnRequests);
   const hasSuccessfulPayment = order.payments.some((payment) => payment.status === "SUCCESS");
+  const hasUncertainZibalRequest = order.payments.some((payment) => payment.status === "PENDING" && payment.gateway === "ZIBAL_REQUESTING");
   const hasActiveZibalAttempt = order.payments.some((payment) => payment.status === "PENDING" && (payment.gateway === "ZIBAL_REQUESTING" || (payment.gateway === "ZIBAL" && Boolean(payment.referenceId))));
 
   const statusLabels: Record<string, string> = {
@@ -118,7 +119,12 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               <p className="mt-2 text-sm">اطلاعات پرداخت ثبت نشده است</p>
             )}
           </div>
-          {!hasSuccessfulPayment && order.status === "PENDING" && (
+          {hasUncertainZibalRequest && order.status === "PENDING" && (
+            <p role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+              نتیجه درخواست قبلی پرداخت هنوز مشخص نیست. برای جلوگیری از پرداخت تکراری، فعلاً درخواست جدید ثبت نکنید و با پشتیبانی تماس بگیرید.
+            </p>
+          )}
+          {!hasSuccessfulPayment && !hasUncertainZibalRequest && order.status === "PENDING" && (
             <ZibalPaymentButton orderId={order.id} />
           )}
           {order.returnRequests.length > 0 && (
@@ -141,7 +147,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </div>
           )}
           {returnEligible && <ReturnRequestForm orderId={order.id} />}
-          {order.status === "PENDING" && !hasSuccessfulPayment && (
+          {order.status === "PENDING" && !hasSuccessfulPayment && !hasActiveZibalAttempt && (
             <CancelUnpaidOrderButton orderId={order.id} />
           )}
         </section>
