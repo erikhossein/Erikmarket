@@ -1,0 +1,84 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type Payment = {
+  id: string;
+  amount: string;
+  gateway: string | null;
+  referenceId: string | null;
+  createdAt: string;
+  ageMinutes: number;
+  reconciliationType: "REQUEST_RESULT_UNKNOWN" | "CALLBACK_OR_VERIFY_PENDING";
+  order: { orderNumber: string; status: string; user: { name: string } };
+};
+
+export default function PaymentReconciliationManager() {
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  async function load() {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/payment-reconciliation", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "دریافت فهرست پرداخت‌ها ناموفق بود");
+      setPayments(data.payments || []);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "خطا در دریافت اطلاعات");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { void load(); }, []);
+
+  return (
+    <main dir="rtl" className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black">تطبیق پرداخت‌های نامشخص</h1>
+          <p className="mt-2 text-sm text-gray-500">تلاش‌های پرداختی که بیش از دو دقیقه در انتظار نتیجه مانده‌اند</p>
+        </div>
+        <button onClick={() => void load()} disabled={loading} className="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-50">
+          تازه‌سازی
+        </button>
+      </header>
+
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
+        این صفحه فقط موارد نیازمند بررسی را نمایش می‌دهد. هیچ پرداختی از اینجا تأیید، رد یا تسویه نمی‌شود. قبل از هر تغییر وضعیت، شناسه و مبلغ باید با گزارش رسمی زیبال تطبیق داده شود.
+      </div>
+
+      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+      {loading ? (
+        <div className="rounded-xl border bg-white p-6 text-center">در حال دریافت اطلاعات...</div>
+      ) : payments.length === 0 ? (
+        <div className="rounded-xl border bg-white p-8 text-center text-sm text-gray-500">موردی برای تطبیق وجود ندارد.</div>
+      ) : (
+        <div className="space-y-3">
+          {payments.map((payment) => (
+            <article key={payment.id} className="space-y-3 rounded-2xl border bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong>سفارش {payment.order.orderNumber}</strong>
+                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+                  {payment.reconciliationType === "REQUEST_RESULT_UNKNOWN" ? "نتیجه ایجاد درخواست نامشخص" : "در انتظار تأیید نهایی"}
+                </span>
+              </div>
+              <div className="grid gap-2 text-sm sm:grid-cols-2">
+                <p>مشتری: {payment.order.user.name}</p>
+                <p>مبلغ: {Number(payment.amount).toLocaleString("fa-IR")} تومان</p>
+                <p>وضعیت درگاه: {payment.gateway || "ثبت نشده"}</p>
+                <p>شناسه پیگیری: {payment.referenceId || "هنوز دریافت نشده"}</p>
+                <p>مدت انتظار: {payment.ageMinutes.toLocaleString("fa-IR")} دقیقه</p>
+                <p>زمان ثبت: {new Date(payment.createdAt).toLocaleString("fa-IR")}</p>
+              </div>
+              <p className="break-all text-xs text-gray-400">شناسه داخلی پرداخت: {payment.id}</p>
+            </article>
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}
