@@ -22,3 +22,9 @@ test("keeps provider/configuration errors in manual review", () => {
   assert.equal(getZibalVerificationDecision({ result: 104 }, 125000), "REVIEW");
   assert.equal(getZibalVerificationDecision(null, 125000), "REVIEW");
 });
+
+test("does not settle when either rial amount is unsafe or invalid", () => {
+  assert.equal(getZibalVerificationDecision({ result: 100, amount: 125000 }, Number.MAX_SAFE_INTEGER + 1), "REVIEW");
+  assert.equal(getZibalVerificationDecision({ result: 100, amount: Number.MAX_SAFE_INTEGER + 1 }, 125000), "REVIEW");
+  assert.equal(getZibalVerificationDecision({ result: 100, amount: 0 }, 0), "REVIEW");
+});
