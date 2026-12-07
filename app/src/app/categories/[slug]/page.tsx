@@ -6,23 +6,56 @@ import { prisma } from "@/lib/prisma";
 type Props = { params: Promise<{ slug: string }> };
 
 async function getCategory(slug: string) {
-  return prisma.category.findFirst({
+  const category = await prisma.category.findFirst({
     where: { slug, isActive: true },
     include: {
       children: { where: { isActive: true }, orderBy: { sortOrder: "asc" } },
-      products: {
-        where: {
-          status: "APPROVED",
-          stock: { gt: 0 },
-          seller: { status: "APPROVED" },
-        },
-        include: { brand: true, images: { orderBy: { sortOrder: "asc" } } },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-      },
-      parent: { select: { name: true, slug: true } },
+      parent: { select: { id: true, name: true, slug: true, parentId: true } },
     },
   });
+  if (!category) return null;
+
+  const categoryIds = [category.id];
+  let frontier = [category.id];
+  for (let depth = 0; frontier.length > 0 && depth < 20; depth += 1) {
+    const children = await prisma.category.findMany({
+      where: { parentId: { in: frontier }, isActive: true },
+      select: { id: true },
+    });
+    frontier = children.map(child => child.id).filter(id => !categoryIds.includes(id));
+    categoryIds.push(...frontier);
+  }
+
+  const [products, ancestors] = await Promise.all([
+    prisma.product.findMany({
+      where: {
+        categoryId: { in: categoryIds },
+        status: "APPROVED",
+        stock: { gt: 0 },
+        seller: { status: "APPROVED" },
+        category: { isActive: true },
+      },
+      include: { category: { select: { name: true } }, brand: true, images: { orderBy: { sortOrder: "asc" } } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+    (async () => {
+      const result: { name: string; slug: string }[] = [];
+      let parentId = category.parent?.id || null;
+      for (let depth = 0; parentId && depth < 20; depth += 1) {
+        const parent = await prisma.category.findFirst({
+          where: { id: parentId, isActive: true },
+          select: { id: true, name: true, slug: true, parentId: true },
+        });
+        if (!parent) break;
+        result.unshift({ name: parent.name, slug: parent.slug });
+        parentId = parent.parentId;
+      }
+      return result;
+    })(),
+  ]);
+
+  return { ...category, products, ancestors };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -57,7 +90,7 @@ export default async function CategoryPage({ params }: Props) {
           <Link href="/">صفحه اصلی</Link>
           <span className="mx-2">/</span>
           <Link href="/products">فروشگاه</Link>
-          {category.parent && <><span className="mx-2">/</span><span>{category.parent.name}</span></>}
+          {category.ancestors.map(ancestor => <span key={ancestor.slug}><span className="mx-2">/</span><Link href={`/categories/${ancestor.slug}`} className="hover:underline">{ancestor.name}</Link></span>)}
         </nav>
         <header className="my-8 rounded-2xl border bg-white p-6">
           <h1 className="text-3xl font-black">{category.name}</h1>
@@ -82,6 +115,7 @@ export default async function CategoryPage({ params }: Props) {
                 {product.images[0]?.url ? <img src={product.images[0].url} alt={product.images[0].altText || product.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-gray-400">بدون تصویر</div>}
               </div>
               <div className="p-4">
+                <p className="text-xs text-gray-500">{product.category.name}</p>
                 {product.brand && <p className="text-xs text-gray-500">{product.brand.name}</p>}
                 <h3 className="mt-2 font-bold">{product.name}</h3>
                 <p className="mt-4 font-black text-[var(--site-primary)]">{Number(product.price).toLocaleString("fa-IR")} تومان</p>
