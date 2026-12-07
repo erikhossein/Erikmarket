@@ -33,7 +33,7 @@ export async function PATCH(request: Request) {
     if (!session) throw new Error("UNAUTHORIZED");
 
     const body = await request.json();
-    const data: Record<string, unknown> = {};
+    const data: any = {};
 
     if (typeof body.siteName === "string") {
       const siteName = body.siteName.trim();
