@@ -15,9 +15,45 @@ export async function generateMetadata(): Promise<Metadata> {
     where: { id: "main" },
   }).catch(() => null);
 
+  const siteName = appearance?.siteName || "Erikmarket";
+  const description =
+    "خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک از فروشگاه Erikmarket.";
+
   return {
-    title: appearance?.siteName || "Erikmarket",
-    description: "فروشگاه آنلاین آرایشی، کفش و پوشاک",
+    metadataBase: new URL("https://erikmarket.ir"),
+    title: {
+      default: siteName,
+      template: `%s | ${siteName}`,
+    },
+    description,
+    applicationName: siteName,
+    alternates: {
+      canonical: "/",
+    },
+    openGraph: {
+      type: "website",
+      locale: "fa_IR",
+      url: "https://erikmarket.ir",
+      siteName,
+      title: siteName,
+      description,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: siteName,
+      description,
+    },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      },
+    },
     icons: appearance?.faviconUrl ? { icon: appearance.faviconUrl } : undefined,
   };
 }
