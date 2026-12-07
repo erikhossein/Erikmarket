@@ -11,15 +11,15 @@ export async function generateMetadata({ searchParams }: ProductsPageProps): Pro
   const hasFilters = Boolean(params.search?.trim() || params.categoryId || params.brandId);
   return {
     title: hasFilters ? "نتایج جستجو و محصولات" : "فروشگاه محصولات",
-    description: "مشاهده و خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک در فروشگاه Erikmarket.",
+    description: "مشاهده و خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک در فروشگاه Eriksport.",
     alternates: { canonical: "/products" },
     ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       type: "website",
       url: "https://erikmarket.ir/products",
-      title: "فروشگاه Erikmarket | خرید آرایشی، کفش و پوشاک",
-      description: "محصولات متنوع آرایشی و بهداشتی، کفش و پوشاک را در Erikmarket ببینید.",
-      siteName: "Erikmarket",
+      title: "فروشگاه Eriksport | خرید آرایشی، کفش و پوشاک",
+      description: "محصولات متنوع آرایشی و بهداشتی، کفش و پوشاک را در Eriksport ببینید.",
+      siteName: "Eriksport",
       locale: "fa_IR",
     },
   };
@@ -57,7 +57,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     <main dir="rtl" className="min-h-screen bg-[#faf9f6] px-5 py-8 text-[#20251f]">
       <div className="mx-auto max-w-7xl">
         <Link href="/" className="text-sm text-gray-500">صفحه اصلی</Link>
-        <h1 className="my-6 text-3xl font-black">فروشگاه Erikmarket</h1>
+        <h1 className="my-6 text-3xl font-black">فروشگاه Eriksport</h1>
         <form className="mb-6 flex gap-2">
           {categoryId && <input type="hidden" name="categoryId" value={categoryId} />}
           {brandId && <input type="hidden" name="brandId" value={brandId} />}
