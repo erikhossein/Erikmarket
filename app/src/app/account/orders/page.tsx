@@ -130,7 +130,7 @@ export default function OrdersPage() {
         <header style={{ margin: "25px 0" }}>
           <h1 style={{ fontSize: 27 }}>سفارش‌های من</h1>
           <p style={{ color: "#718078", fontSize: 14 }}>
-            سوابق خرید و وضعیت سفارش‌های شما در Erikmarket
+            سوابق خرید و وضعیت سفارش‌های شما در Eriksport
           </p>
         </header>
 
