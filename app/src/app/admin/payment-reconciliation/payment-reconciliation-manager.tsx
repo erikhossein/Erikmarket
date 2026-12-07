@@ -15,6 +15,7 @@ type Payment = {
 
 export default function PaymentReconciliationManager() {
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [canVerifyPayments, setCanVerifyPayments] = useState(false);
   const [loading, setLoading] = useState(true);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -28,6 +29,7 @@ export default function PaymentReconciliationManager() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "دریافت فهرست پرداخت‌ها ناموفق بود");
       setPayments(data.payments || []);
+      setCanVerifyPayments(Boolean(data.canVerifyPayments));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "خطا در دریافت اطلاعات");
     } finally {
@@ -99,7 +101,7 @@ export default function PaymentReconciliationManager() {
                 <p>زمان ثبت: {new Date(payment.createdAt).toLocaleString("fa-IR")}</p>
               </div>
               <p className="break-all text-xs text-gray-400">شناسه داخلی پرداخت: {payment.id}</p>
-              {payment.gateway === "ZIBAL" && payment.referenceId ? (
+              {canVerifyPayments && payment.gateway === "ZIBAL" && payment.referenceId ? (
                 <button
                   onClick={() => void verify(payment.id)}
                   disabled={verifyingId !== null}
@@ -107,9 +109,11 @@ export default function PaymentReconciliationManager() {
                 >
                   {verifyingId === payment.id ? "در حال استعلام از زیبال..." : "استعلام و تطبیق با زیبال"}
                 </button>
-              ) : (
+              ) : payment.gateway !== "ZIBAL" || !payment.referenceId ? (
                 <p className="text-xs font-medium text-amber-700">این مورد شناسه پیگیری ندارد؛ از پنل پذیرنده زیبال بررسی شود.</p>
-              )}
+              ) : !canVerifyPayments ? (
+                <p className="text-xs text-gray-500">برای استعلام پرداخت، دسترسی مالی لازم است.</p>
+              ) : null}
             </article>
           ))}
         </div>
