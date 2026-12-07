@@ -17,9 +17,9 @@ export async function generateMetadata(): Promise<Metadata> {
     where: { id: "main" },
   }).catch(() => null);
 
-  const siteName = appearance?.siteName || "Erikmarket";
+  const siteName = appearance?.siteName || "Eriksport";
   const description =
-    "خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک از فروشگاه Erikmarket.";
+    "خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک از فروشگاه Eriksport.";
 
   return {
     metadataBase: new URL("https://erikmarket.ir"),
