@@ -47,6 +47,7 @@ export async function PATCH(request: Request) {
   try {
     const admin = await requirePermission("sellers.manage");
     const body = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ success: false, message: "درخواست نامعتبر است" }, { status: 400 });
 
     const sellerId = String(body.sellerId || "");
     const action = String(body.action || "");
@@ -65,7 +66,8 @@ export async function PATCH(request: Request) {
         id: true,
         storeName: true,
         status: true,
-        userId: true
+        userId: true,
+        commissionRate: true
       }
     });
 
@@ -76,11 +78,37 @@ export async function PATCH(request: Request) {
       );
     }
 
+    if (action === "UPDATE_COMMISSION") {
+      const rate = Number(body.commissionRate);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 100 || Math.round(rate * 100) !== rate * 100) {
+        return NextResponse.json({ success: false, message: "نرخ کمیسیون باید عددی بین صفر تا ۱۰۰ و حداکثر با دو رقم اعشار باشد" }, { status: 400 });
+      }
+      const updated = await prisma.$transaction(async tx => {
+        const result = await tx.sellerProfile.update({
+          where: { id: sellerId },
+          data: { commissionRate: rate }
+        });
+        await tx.adminLog.create({
+          data: {
+            actorId: admin.id,
+            action: "SELLER_COMMISSION_UPDATED",
+            targetType: "SellerProfile",
+            targetId: sellerId,
+            details: { storeName: seller.storeName, previousRate: Number(seller.commissionRate), newRate: rate }
+          }
+        });
+        return result;
+      });
+      return NextResponse.json({ success: true, message: "نرخ کمیسیون فروشنده به‌روزرسانی شد", seller: updated });
+    }
+
     let newStatus: "APPROVED" | "REJECTED" | "SUSPENDED" | "PENDING";
 
     if (action === "APPROVE") {
+      if (seller.status !== "PENDING") return NextResponse.json({ success: false, message: "فقط درخواست‌های در انتظار بررسی قابل تأیید هستند" }, { status: 409 });
       newStatus = "APPROVED";
     } else if (action === "REJECT") {
+      if (seller.status !== "PENDING") return NextResponse.json({ success: false, message: "فقط درخواست‌های در انتظار بررسی قابل رد هستند" }, { status: 409 });
       if (!reason) {
         return NextResponse.json(
           { success: false, message: "دلیل رد درخواست الزامی است" },
@@ -89,8 +117,10 @@ export async function PATCH(request: Request) {
       }
       newStatus = "REJECTED";
     } else if (action === "SUSPEND") {
+      if (seller.status !== "APPROVED") return NextResponse.json({ success: false, message: "فقط فروشنده تأییدشده قابل تعلیق است" }, { status: 409 });
       newStatus = "SUSPENDED";
     } else if (action === "REACTIVATE") {
+      if (seller.status !== "SUSPENDED" && seller.status !== "REJECTED") return NextResponse.json({ success: false, message: "وضعیت فعلی فروشنده قابل فعال‌سازی مجدد نیست" }, { status: 409 });
       newStatus = "APPROVED";
     } else {
       return NextResponse.json(
