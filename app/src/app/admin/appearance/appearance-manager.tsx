@@ -16,10 +16,10 @@ type Settings = {
 };
 
 const defaults: Settings = {
-  siteName: "Erikmarket", logoUrl: "", faviconUrl: "",
+  siteName: "Eriksport", logoUrl: "", faviconUrl: "",
   primaryColor: "#111827", secondaryColor: "#ffffff", accentColor: "#e11d48",
   fontFamily: "Vazirmatn",
-  headerConfig: { announcementText: "به Erikmarket خوش آمدید", showAnnouncement: true },
+  headerConfig: { announcementText: "به Eriksport خوش آمدید", showAnnouncement: true },
   homeConfig: { heroEyebrow: "STYLE · BEAUTY · YOU", heroTitle: "استایل تو، انتخاب تو.", heroDescription: "دنیای پوشاک، کفش و محصولات آرایشی و بهداشتی در یک تجربه خرید متفاوت.", showHero: true },
   footerConfig: { tagline: "دنیای انتخاب و استایل متفاوت شما", copyright: "تمام حقوق محفوظ است", showFooter: true },
 };
