@@ -33,6 +33,8 @@ export default function ReturnRequestsAdmin() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [search, setSearch] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
