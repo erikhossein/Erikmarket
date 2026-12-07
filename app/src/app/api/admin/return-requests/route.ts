@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/permissions";
+import { hasPermission, requirePermission } from "@/lib/permissions";
 
 const transitions: Record<string, string[]> = {
   PENDING: ["APPROVED", "REJECTED"],
@@ -14,6 +14,7 @@ const transitions: Record<string, string[]> = {
 export async function GET() {
   try {
     await requirePermission("orders.view");
+    const canViewFinance = await hasPermission("finance.view");
     const requests = await prisma.returnRequest.findMany({
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
@@ -22,7 +23,15 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
       take: 300,
     });
-    return NextResponse.json({ success: true, returnRequests: requests });
+    return NextResponse.json({
+      success: true,
+      returnRequests: requests.map((item) => ({
+        ...item,
+        refundDraftAmount: canViewFinance ? item.refundDraftAmount?.toString() ?? null : null,
+        refundFinancialNote: canViewFinance ? item.refundFinancialNote : null,
+      })),
+      canManageRefundDraft: await hasPermission("finance.manage"),
+    });
   } catch (error) {
     console.error("ADMIN_RETURN_REQUESTS_GET:", error);
     return NextResponse.json({ success: false, message: "دسترسی غیرمجاز یا دریافت درخواست‌ها ناموفق بود" }, { status: 403 });
@@ -31,7 +40,6 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    const admin = await requirePermission("orders.manage");
     let body: unknown;
     try {
       body = await request.json();
@@ -44,6 +52,56 @@ export async function PATCH(request: Request) {
 
     const data = body as Record<string, unknown>;
     const id = typeof data.id === "string" ? data.id.trim() : "";
+    if (data.action === "SAVE_REFUND_DRAFT") {
+      const admin = await requirePermission("finance.manage");
+      const rawAmount = data.refundDraftAmount;
+      const amountText = typeof rawAmount === "number" ? String(rawAmount) : typeof rawAmount === "string" ? rawAmount.trim() : "";
+      const refundFinancialNote = typeof data.refundFinancialNote === "string" ? data.refundFinancialNote.trim() : "";
+      if (!/^(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,2})?$/.test(amountText) ||
+          Number(amountText) <= 0 || !Number.isFinite(Number(amountText)) ||
+          refundFinancialNote.length > 1000) {
+        return NextResponse.json({ success: false, message: "مبلغ یا یادداشت مالی معتبر نیست" }, { status: 400 });
+      }
+      const result = await prisma.$transaction(async (tx) => {
+        const current = await tx.returnRequest.findUnique({
+          where: { id },
+          include: { order: { select: { orderNumber: true, totalAmount: true } } },
+        });
+        if (!current) throw new Error("RETURN_REQUEST_NOT_FOUND");
+        if (current.status !== "RECEIVED") throw new Error("RETURN_NOT_RECEIVED");
+        const amount = new Prisma.Decimal(amountText);
+        if (amount.greaterThan(current.order.totalAmount)) throw new Error("REFUND_AMOUNT_EXCEEDS_ORDER");
+        const updated = await tx.returnRequest.update({
+          where: { id },
+          data: { refundDraftAmount: amount, refundFinancialNote: refundFinancialNote || null },
+        });
+        await tx.adminLog.create({
+          data: {
+            actorId: admin.id,
+            action: "RETURN_REFUND_DRAFT_SAVED",
+            targetType: "ReturnRequest",
+            targetId: id,
+            details: {
+              orderNumber: current.order.orderNumber,
+              previousAmount: current.refundDraftAmount?.toString() ?? null,
+              newAmount: amount.toString(),
+              financialNote: refundFinancialNote || null,
+              performedAt: new Date().toISOString(),
+              isDraftOnly: true,
+            },
+          },
+        });
+        return updated;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return NextResponse.json({
+        success: true,
+        message: "پیش‌نویس مبلغ بازپرداخت ذخیره شد؛ هیچ وجهی منتقل نشده است",
+        refundDraftAmount: result.refundDraftAmount?.toString() ?? null,
+        refundFinancialNote: result.refundFinancialNote,
+      });
+    }
+
+    const admin = await requirePermission("orders.manage");
     const status = typeof data.status === "string" ? data.status : "";
     const adminNote = typeof data.adminNote === "string" ? data.adminNote.trim() : undefined;
     if (!id || !["APPROVED", "REJECTED", "RECEIVED"].includes(status) ||
@@ -91,6 +149,12 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ success: true, message: "وضعیت درخواست مرجوعی به‌روزرسانی شد", returnRequest: updated });
   } catch (error) {
+    if (error instanceof Error && error.message === "RETURN_NOT_RECEIVED") {
+      return NextResponse.json({ success: false, message: "ثبت پیش‌نویس مالی فقط پس از دریافت کالا مجاز است" }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "REFUND_AMOUNT_EXCEEDS_ORDER") {
+      return NextResponse.json({ success: false, message: "مبلغ پیش‌نویس نمی‌تواند از مبلغ کل سفارش بیشتر باشد" }, { status: 400 });
+    }
     if (error instanceof Error && error.message === "RETURN_REQUEST_NOT_FOUND") {
       return NextResponse.json({ success: false, message: "درخواست مرجوعی پیدا نشد" }, { status: 404 });
     }
