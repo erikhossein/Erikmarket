@@ -31,18 +31,41 @@ export default function CheckoutClient() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([
-      fetch("/api/account/addresses").then((r) => r.json()),
-      fetch("/api/shipping").then((r) => r.json()),
-    ]).then(([a, s]) => {
-      const addressList = a.addresses || [];
-      const shippingList = s.shippingMethods || [];
-      setAddresses(addressList);
-      setShipping(shippingList);
-      setAddressId(addressList[0]?.id || "");
-      setShippingId(shippingList[0]?.id || "");
-    }).catch(() => setError("دریافت اطلاعات با مشکل مواجه شد."))
-      .finally(() => setLoading(false));
+    async function loadCheckoutOptions() {
+      try {
+        const [addressResponse, shippingResponse] = await Promise.all([
+          fetch("/api/account/addresses"),
+          fetch("/api/shipping"),
+        ]);
+        const [addressData, shippingData] = await Promise.all([
+          addressResponse.json(),
+          shippingResponse.json(),
+        ]);
+
+        if (!addressResponse.ok) {
+          throw new Error(addressData.error || "دریافت آدرس‌ها ناموفق بود.");
+        }
+        if (!shippingResponse.ok) {
+          throw new Error(shippingData.error || "دریافت روش‌های ارسال ناموفق بود.");
+        }
+        if (!Array.isArray(addressData.addresses) || !Array.isArray(shippingData.shippingMethods)) {
+          throw new Error("اطلاعات آدرس یا روش ارسال معتبر نیست.");
+        }
+
+        const addressList = addressData.addresses as Address[];
+        const shippingList = shippingData.shippingMethods as Shipping[];
+        setAddresses(addressList);
+        setShipping(shippingList);
+        setAddressId(addressList[0]?.id || "");
+        setShippingId(shippingList[0]?.id || "");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "دریافت اطلاعات با مشکل مواجه شد.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadCheckoutOptions();
   }, []);
 
   if (loading) return <p className="p-10 text-center">در حال دریافت اطلاعات...</p>;
