@@ -43,7 +43,7 @@ export default function LoginPage() {
   return (
     <main dir="rtl" style={styles.page}>
       <section style={styles.card}>
-        <Link href="/" style={styles.logo}>Erikmarket</Link>
+        <Link href="/" style={styles.logo}>Eriksport</Link>
         <h1 style={styles.heading}>خوش برگشتی!</h1>
         <p style={styles.subtitle}>برای ورود به حساب کاربری خود اطلاعاتت را وارد کن.</p>
 
