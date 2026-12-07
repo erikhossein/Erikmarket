@@ -40,6 +40,7 @@ export async function GET(request: Request) {
           }
         },
         category: true,
+        brand: true,
         attributeValues: {
           include: { attribute: true }
         },
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
 
     const sellerId = String(body.sellerId || "");
     const categoryId = String(body.categoryId || "");
+    const brandId = typeof body.brandId === "string" && body.brandId ? body.brandId : null;
     const name = String(body.name || "").trim();
     const slug = String(body.slug || "").trim();
     const price = Number(body.price);
@@ -83,14 +85,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: "اطلاعات محصول نامعتبر یا ناقص است" }, { status: 400 });
     }
 
-    const [seller, category, existing] = await Promise.all([
+    const [seller, category, brand, existing] = await Promise.all([
       prisma.sellerProfile.findFirst({ where: { id: sellerId, status: "APPROVED" } }),
       prisma.category.findFirst({ where: { id: categoryId, isActive: true } }),
+      brandId ? prisma.brand.findFirst({ where: { id: brandId, isActive: true }, select: { id: true } }) : Promise.resolve(null),
       prisma.product.findUnique({ where: { slug }, select: { id: true } })
     ]);
 
     if (!seller) return NextResponse.json({ success: false, message: "فروشنده تأییدشده پیدا نشد" }, { status: 400 });
     if (!category) return NextResponse.json({ success: false, message: "دسته‌بندی فعال پیدا نشد" }, { status: 400 });
+    if (brandId && !brand) return NextResponse.json({ success: false, message: "برند فعال پیدا نشد" }, { status: 400 });
     if (existing) return NextResponse.json({ success: false, message: "این نشانی محصول قبلاً استفاده شده است" }, { status: 409 });
 
     const categoryAttributes = await prisma.categoryAttribute.findMany({
@@ -122,6 +126,7 @@ export async function POST(request: Request) {
         data: {
           sellerId,
           categoryId,
+          brandId,
           name,
           slug,
           sku: body.sku ? String(body.sku).trim() : null,
@@ -132,7 +137,7 @@ export async function POST(request: Request) {
           status: "DRAFT",
           attributeValues: { create: values }
         },
-        include: { category: true, seller: true, attributeValues: true }
+        include: { category: true, brand: true, seller: true, attributeValues: true }
       });
 
       await tx.adminLog.create({
