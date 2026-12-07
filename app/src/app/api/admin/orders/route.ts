@@ -112,9 +112,36 @@ export async function PATCH(request: Request) {
 
       if (newStatus === "CANCELLED") {
         for (const item of current.items) {
-          await tx.product.update({
+          const product = await tx.product.findUnique({
             where: { id: item.productId },
+            select: { id: true, stock: true },
+          });
+
+          if (!product) throw new Error("ORDER_PRODUCT_NOT_FOUND");
+
+          const updatedStock = product.stock + item.quantity;
+          if (!Number.isSafeInteger(updatedStock)) {
+            throw new Error("INVALID_RESTOCK_QUANTITY");
+          }
+
+          const stockUpdate = await tx.product.updateMany({
+            where: { id: item.productId, stock: product.stock },
             data: { stock: { increment: item.quantity } },
+          });
+
+          if (stockUpdate.count !== 1) throw new Error("STOCK_UPDATE_CONFLICT");
+
+          await tx.stockMovement.create({
+            data: {
+              productId: item.productId,
+              actorId: admin.id,
+              type: "IN",
+              quantity: item.quantity,
+              previousStock: product.stock,
+              newStock: updatedStock,
+              reason: "لغو سفارش",
+              note: current.orderNumber,
+            },
           });
         }
       }
@@ -139,7 +166,7 @@ export async function PATCH(request: Request) {
       });
 
       return order;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     return NextResponse.json({
       success: true,
@@ -156,9 +183,26 @@ export async function PATCH(request: Request) {
       );
     }
 
-    if (error instanceof Error && error.message === "INVALID_ORDER_TRANSITION") {
+    if (
+      error instanceof Error &&
+      ["INVALID_ORDER_TRANSITION", "STOCK_UPDATE_CONFLICT"].includes(error.message)
+    ) {
       return NextResponse.json(
-        { success: false, message: "تغییر وضعیت انتخاب‌شده مجاز نیست یا سفارش هم‌زمان تغییر کرده است" },
+        { success: false, message: "تغییر وضعیت مجاز نیست یا موجودی هم‌زمان تغییر کرده است؛ دوباره تلاش کنید" },
+        { status: 409 }
+      );
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return NextResponse.json(
+        { success: false, message: "اطلاعات سفارش یا موجودی هم‌زمان تغییر کرده است؛ دوباره تلاش کنید" },
+        { status: 409 }
+      );
+    }
+
+    if (error instanceof Error && ["ORDER_PRODUCT_NOT_FOUND", "INVALID_RESTOCK_QUANTITY"].includes(error.message)) {
+      return NextResponse.json(
+        { success: false, message: "بازگردانی موجودی سفارش انجام نشد" },
         { status: 409 }
       );
     }
