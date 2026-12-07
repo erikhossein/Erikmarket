@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { StockMovementType } from "@prisma/client";
+import { Prisma, StockMovementType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
@@ -64,7 +64,9 @@ export async function POST(request: Request) {
       !["IN", "OUT", "ADJUSTMENT"].includes(type) ||
       !Number.isSafeInteger(quantity) ||
       quantity < 0 ||
-      !reason
+      !reason ||
+      reason.length > 200 ||
+      note.length > 1000
     ) {
       return NextResponse.json(
         { success: false, message: "اطلاعات عملیات انبار معتبر نیست" },
@@ -128,20 +130,23 @@ export async function POST(request: Request) {
       });
 
       return { product: updated, movement };
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
+    const isConflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
     const status =
       message === "PRODUCT_NOT_FOUND" ? 404 :
       message === "INVALID_STOCK" ? 400 :
+      isConflict ? 409 :
       403;
 
     return NextResponse.json({
       success: false,
       message: status === 404 ? "محصول پیدا نشد" :
         status === 400 ? "موجودی نمی‌تواند منفی باشد" :
+        status === 409 ? "هم‌زمان موجودی تغییر کرده است؛ اطلاعات را تازه‌سازی و دوباره تلاش کنید" :
         "عملیات انبار ناموفق بود"
     }, { status });
   }
