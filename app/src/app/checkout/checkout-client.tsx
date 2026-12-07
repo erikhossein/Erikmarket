@@ -64,6 +64,7 @@ export default function CheckoutClient() {
       }
       if (!addressId || !shippingId) {
         setError("آدرس و روش ارسال را انتخاب کنید.");
+        submittingRef.current = false;
         setSubmitting(false);
         return;
       }
