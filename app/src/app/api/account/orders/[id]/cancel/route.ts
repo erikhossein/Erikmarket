@@ -21,7 +21,7 @@ export async function POST(
       });
 
       if (!order) return { error: "سفارش پیدا نشد.", status: 404 };
-      if (order.status !== "PENDING" || order.payments.some((payment) => payment.status === "SUCCESS")) {
+      if (order.status !== "PENDING" || order.payments.some((payment) => payment.status === "SUCCESS" || (payment.status === "PENDING" && (payment.gateway === "ZIBAL_REQUESTING" || (payment.gateway === "ZIBAL" && Boolean(payment.referenceId)))))) {
         return { error: "این سفارش دیگر قابل لغو نیست.", status: 409 };
       }
 
