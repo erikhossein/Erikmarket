@@ -2,7 +2,19 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type SellerPerformance = {\n  orderCount: number;\n  itemCount: number;\n  quantitySold: number;\n  grossSales: number;\n  commissionTotal: number;\n  sellerEarnings: number;\n  averageOrderValue: number;\n  orderStatuses: Record<string, number>;\n  payouts: Array<{ status: string; amount: number; count: number }>;\n};\n\ntype Seller = {
+type SellerPerformance = {
+  orderCount: number;
+  itemCount: number;
+  quantitySold: number;
+  grossSales: number;
+  commissionTotal: number;
+  sellerEarnings: number;
+  averageOrderValue: number;
+  orderStatuses: Record<string, number>;
+  payouts: Array<{ status: string; amount: number; count: number }>;
+};
+
+type Seller = {
   id: string;
   storeName: string;
   slug: string;
@@ -41,7 +53,9 @@ export default function SellerManager() {
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [commissionDrafts, setCommissionDrafts] = useState<Record<string, string>>({});
-  const [profileDrafts, setProfileDrafts] = useState<Record<string, { storeName: string; slug: string; description: string }>>({});\n  const [performance, setPerformance] = useState<Record<string, SellerPerformance>>({});\n  const [performanceBusy, setPerformanceBusy] = useState("");
+  const [profileDrafts, setProfileDrafts] = useState<Record<string, { storeName: string; slug: string; description: string }>>({});
+  const [performance, setPerformance] = useState<Record<string, SellerPerformance>>({});
+  const [performanceBusy, setPerformanceBusy] = useState("");
 
   async function load() {
     setLoading(true);
