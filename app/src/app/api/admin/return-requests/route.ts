@@ -57,7 +57,7 @@ export async function PATCH(request: Request) {
       const rawAmount = data.refundDraftAmount;
       const amountText = typeof rawAmount === "number" ? String(rawAmount) : typeof rawAmount === "string" ? rawAmount.trim() : "";
       const refundFinancialNote = typeof data.refundFinancialNote === "string" ? data.refundFinancialNote.trim() : "";
-      if (!/^(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,2})?$/.test(amountText) ||
+      if (!/^(?:0|[1-9]\d{0,9})(?:\\.\d{1,2})?$/.test(amountText) ||
           Number(amountText) <= 0 || !Number.isFinite(Number(amountText)) ||
           refundFinancialNote.length > 1000) {
         return NextResponse.json({ success: false, message: "مبلغ یا یادداشت مالی معتبر نیست" }, { status: 400 });
