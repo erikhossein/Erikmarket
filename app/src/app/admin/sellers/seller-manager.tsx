@@ -40,6 +40,7 @@ export default function SellerManager() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [commissionDrafts, setCommissionDrafts] = useState<Record<string, string>>({});
 
   async function load() {
     setLoading(true);
@@ -56,8 +57,8 @@ export default function SellerManager() {
 
       setSellers(result.sellers);
       setMessage("");
-    } catch (error: any) {
-      setMessage(error.message || "خطا در دریافت اطلاعات");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "خطا در دریافت اطلاعات");
     } finally {
       setLoading(false);
     }
@@ -106,11 +107,36 @@ export default function SellerManager() {
 
       setMessage(result.message);
       await load();
-    } catch (error: any) {
-      setMessage(error.message || "خطا در تغییر وضعیت");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "خطا در تغییر وضعیت");
     } finally {
       setBusy("");
     }
+  }
+
+  async function saveCommission(seller: Seller) {
+    if (busy) return;
+    const value = commissionDrafts[seller.id] ?? String(seller.commissionRate);
+    const rate = Number(value);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 100 || Math.round(rate * 100) !== rate * 100) {
+      setMessage("نرخ کمیسیون باید بین صفر تا ۱۰۰ و حداکثر با دو رقم اعشار باشد.");
+      return;
+    }
+    setBusy(seller.id);
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/sellers", {
+        method: "PATCH", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sellerId: seller.id, action: "UPDATE_COMMISSION", commissionRate: rate })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || "ذخیره کمیسیون ناموفق بود");
+      setMessage(result.message);
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "خطا در ذخیره کمیسیون");
+    } finally { setBusy(""); }
   }
 
   const filtered = useMemo(() => {
@@ -243,7 +269,7 @@ export default function SellerManager() {
                   <p className="mt-1 font-bold">{seller._count.payouts}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500">کمیسیون</p>
+                  <p className="text-xs text-gray-500">کمیسیون فعلی</p>
                   <p className="mt-1 font-bold">{Number(seller.commissionRate)}٪</p>
                 </div>
               </div>
@@ -257,6 +283,21 @@ export default function SellerManager() {
               <p className="mt-3 text-xs text-gray-400">
                 تاریخ ثبت: {new Date(seller.createdAt).toLocaleDateString("fa-IR")}
               </p>
+
+              <div className="mt-4 flex flex-wrap items-end gap-2 rounded-xl border border-dashed p-3">
+                <label className="min-w-36 flex-1 space-y-1 text-xs text-gray-600">
+                  نرخ کمیسیون (درصد)
+                  <input type="number" min="0" max="100" step="0.01"
+                    value={commissionDrafts[seller.id] ?? String(seller.commissionRate)}
+                    onChange={e => setCommissionDrafts(old => ({ ...old, [seller.id]: e.target.value }))}
+                    className="w-full rounded-lg border p-2 text-sm"/>
+                </label>
+                <button type="button" disabled={!!busy}
+                  onClick={() => saveCommission(seller)}
+                  className={button + " bg-slate-800 text-white"}>
+                  ذخیره کمیسیون
+                </button>
+              </div>
 
               <div className="mt-4 flex flex-wrap gap-2">
                 {seller.status === "PENDING" && (
