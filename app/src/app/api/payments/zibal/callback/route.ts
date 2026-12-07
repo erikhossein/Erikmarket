@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { verifyZibalPayment } from "@/lib/zibal";
+import { tomanToRial, verifyZibalPayment } from "@/lib/zibal";
 import { getZibalVerificationDecision } from "@/lib/zibal-verification.mjs";
 
 function orderRedirect(orderId: string, result: "success" | "failed" | "review") {
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
     // The browser callback query is untrusted. Verify with Zibal regardless
     // of its success parameter before changing any local payment state.
     const verified = await verifyZibalPayment(trackId);
-    const expectedRial = Number(payment.amount) * 10;
+    const expectedRial = tomanToRial(Number(payment.amount));
     const decision = getZibalVerificationDecision(verified, expectedRial);
 
     if (decision === "FAILED") {
@@ -87,10 +87,13 @@ export async function GET(request: Request) {
       });
       if (updatedPayment.count !== 1) return false;
 
-      await tx.order.updateMany({
+      const updatedOrder = await tx.order.updateMany({
         where: { id: current.orderId, status: "PENDING" },
         data: { status: "CONFIRMED" },
       });
+      if (updatedOrder.count !== 1) {
+        throw new Error("ORDER_STATUS_CHANGED_DURING_PAYMENT_SETTLEMENT");
+      }
       return true;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
