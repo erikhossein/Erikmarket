@@ -166,7 +166,7 @@ export default function SellerFinancePage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-right text-sm">
                 <thead className="bg-slate-50 text-slate-500">
-                  <tr><th className="p-4">مبلغ</th><th className="p-4">وضعیت</th><th className="p-4">تاریخ ثبت</th><th className="p-4">توضیحات</th></tr>
+                  <tr><th className="p-4">مبلغ</th><th className="p-4">وضعیت</th><th className="p-4">تاریخ ثبت</th><th className="p-4">آخرین پردازش</th><th className="p-4">توضیحات</th></tr>
                 </thead>
                 <tbody>
                   {payouts.map((payout) => (
@@ -174,6 +174,7 @@ export default function SellerFinancePage() {
                       <td className="p-4 font-bold">{money(payout.amount)}</td>
                       <td className="p-4">{statusLabels[payout.status]}</td>
                       <td className="p-4">{new Date(payout.createdAt).toLocaleDateString("fa-IR")}</td>
+                      <td className="p-4 text-slate-500">{payout.processedAt ? new Date(payout.processedAt).toLocaleDateString("fa-IR") : "—"}</td>
                       <td className="p-4 text-slate-500">{payout.description || "—"}</td>
                     </tr>
                   ))}
