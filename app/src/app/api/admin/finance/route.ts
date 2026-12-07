@@ -114,10 +114,9 @@ export async function GET() {
       };
     });
 
-    const sumStatus = (status: PayoutStatus) =>
-      payouts
-        .filter(p => p.status === status)
-        .reduce((sum, p) => sum + Number(p.amount), 0);
+    const sumStatus = (
+      rows: Array<{ _sum: { amount: Prisma.Decimal | null } }>
+    ) => rows.reduce((sum, row) => sum + Number(row._sum.amount || 0), 0);
 
     return NextResponse.json({
       success: true,
@@ -135,9 +134,9 @@ export async function GET() {
           s => s.status === "APPROVED"
         ).length,
         payoutTotals: {
-          pending: sumStatus("PENDING"),
-          approved: sumStatus("APPROVED"),
-          paid: sumStatus("PAID")
+          pending: sumStatus(payoutsPending),
+          approved: sumStatus(payoutsApproved),
+          paid: sumStatus(payoutsPaid)
         }
       }
     }, {
