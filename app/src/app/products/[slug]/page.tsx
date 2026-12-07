@@ -1,12 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import AddToCart from "./add-to-cart";
 
-export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+type Props = { params: Promise<{ slug: string }> };
 
-  const product = await prisma.product.findFirst({
+async function getProduct(slug: string) {
+  return prisma.product.findFirst({
     where: {
       slug,
       status: "APPROVED",
@@ -21,6 +22,51 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       attributeValues: { include: { attribute: true } },
     },
   });
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const product = await getProduct(slug);
+
+  if (!product) {
+    return {
+      title: "محصول پیدا نشد",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const description =
+    product.description?.replace(/\\s+/g, " ").trim().slice(0, 160) ||
+    `خرید ${product.name} از فروشگاه Erikmarket. مشاهده قیمت و مشخصات محصول.`;
+  const image = product.images[0]?.url;
+
+  return {
+    title: product.name,
+    description,
+    alternates: {
+      canonical: `/products/${product.slug}`,
+    },
+    openGraph: {
+      type: "website",
+      title: product.name,
+      description,
+      url: `https://erikmarket.ir/products/${product.slug}`,
+      siteName: "Erikmarket",
+      locale: "fa_IR",
+      ...(image ? { images: [{ url: image, alt: product.name }] } : {}),
+    },
+    twitter: {
+      card: image ? "summary_large_image" : "summary",
+      title: product.name,
+      description,
+      ...(image ? { images: [image] } : {}),
+    },
+  };
+}
+
+export default async function ProductPage({ params }: Props) {
+  const { slug } = await params;
+  const product = await getProduct(slug);
 
   if (!product) notFound();
 
