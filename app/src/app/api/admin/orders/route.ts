@@ -128,6 +128,17 @@ export async function PATCH(request: Request) {
 
       if (changed.count !== 1) throw new Error("INVALID_ORDER_TRANSITION");
 
+      if (newStatus === "REFUNDED") {
+        const refundedPayments = await tx.payment.updateMany({
+          where: { orderId, status: "SUCCESS" },
+          data: { status: "REFUNDED" },
+        });
+
+        if (refundedPayments.count === 0) {
+          throw new Error("PAYMENT_NOT_REFUNDABLE");
+        }
+      }
+
       if (newStatus === "CANCELLED") {
         for (const item of current.items) {
           const product = await tx.product.findUnique({
@@ -214,6 +225,13 @@ export async function PATCH(request: Request) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
       return NextResponse.json(
         { success: false, message: "اطلاعات سفارش یا موجودی هم‌زمان تغییر کرده است؛ دوباره تلاش کنید" },
+        { status: 409 }
+      );
+    }
+
+    if (error instanceof Error && error.message === "PAYMENT_NOT_REFUNDABLE") {
+      return NextResponse.json(
+        { success: false, message: "برای این سفارش پرداخت موفقی جهت ثبت بازپرداخت وجود ندارد" },
         { status: 409 }
       );
     }
