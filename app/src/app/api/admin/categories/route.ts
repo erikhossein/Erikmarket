@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const attributeTypes = ["TEXT", "NUMBER", "SELECT", "BOOLEAN"];
+const attributeTypes = ["TEXT", "NUMBER", "SELECT", "COLOR", "BOOLEAN"];
 
 
 async function createsCategoryCycle(parentId: string | null, categoryId?: string): Promise<boolean> {
@@ -138,7 +138,7 @@ export async function PATCH(request: Request) {
         const name = typeof body.name === "string" ? body.name.trim() : "";
         const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
         const type = typeof body.type === "string" ? body.type : "";
-        const sortOrder = Number(body.sortOrder);
+        const sortOrder = body.sortOrder === undefined ? existing.sortOrder : Number(body.sortOrder);
         if (!validName(name) || !validSlug(slug) || !attributeTypes.includes(type) || !validSortOrder(sortOrder) ||
             (body.options !== undefined && body.options !== null && !Array.isArray(body.options)) ||
             typeof body.isRequired !== "boolean") {
