@@ -4,11 +4,11 @@ import { prisma } from "@/lib/prisma";
 import SiteNavigation from "@/components/site/site-navigation";
 import SiteFooter from "@/components/site/site-footer";
 
-type ProductsPageProps = { searchParams: Promise<{ search?: string; categoryId?: string }> };
+type ProductsPageProps = { searchParams: Promise<{ search?: string; categoryId?: string; brandId?: string }> };
 
 export async function generateMetadata({ searchParams }: ProductsPageProps): Promise<Metadata> {
   const params = await searchParams;
-  const hasFilters = Boolean(params.search?.trim() || params.categoryId);
+  const hasFilters = Boolean(params.search?.trim() || params.categoryId || params.brandId);
   return {
     title: hasFilters ? "نتایج جستجو و محصولات" : "فروشگاه محصولات",
     description: "مشاهده و خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک در فروشگاه Erikmarket.",
@@ -29,6 +29,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const params = await searchParams;
   const search = params.search?.trim() || "";
   const categoryId = params.categoryId || "";
+  const brandId = params.brandId || "";
 
   const products = await prisma.product.findMany({
     where: {
@@ -37,12 +38,15 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       seller: { status: "APPROVED" },
       category: { isActive: true },
       ...(categoryId ? { categoryId } : {}),
+      ...(brandId ? { brandId, brand: { isActive: true } } : {}),
       ...(search ? { name: { contains: search, mode: "insensitive" } } : {}),
     },
     include: { category: true, brand: true, images: { orderBy: { sortOrder: "asc" } } },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
+
+  const brands = await prisma.brand.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
 
   const categories = await prisma.category.findMany({
     where: { isActive: true },
@@ -65,6 +69,11 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               {category.name}
             </Link>
           ))}
+        </div>
+        <div className="mb-6 flex flex-wrap gap-2">
+          <span className="py-2 text-sm font-bold">برندها:</span>
+          <Link href="/products" className={`rounded-full border px-3 py-2 text-sm ${!brandId ? "bg-[#263c32] text-white" : "bg-white"}`}>همه برندها</Link>
+          {brands.map(brand => <Link key={brand.id} href={`/products?brandId=${brand.id}`} className={`rounded-full border px-3 py-2 text-sm ${brandId === brand.id ? "bg-[#263c32] text-white" : "bg-white"}`}>{brand.name}</Link>)}
         </div>
         <p className="mb-5 text-sm text-gray-500">{products.length} محصول</p>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
