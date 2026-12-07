@@ -21,6 +21,7 @@ export default function PageBuilder() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop");
 
   async function load() {
     setLoading(true);
@@ -116,6 +117,28 @@ export default function PageBuilder() {
             {block.type==="products" && <p className="text-xs text-slate-500">این بلوک پیوند نمایش محصولات فروشگاه را ایجاد می‌کند.</p>}
           </div>)}
           {!blocks.length && <p className="rounded-xl border border-dashed p-8 text-center text-sm text-slate-500">برای شروع، یکی از بلوک‌های بالا را اضافه کنید.</p>}
+        </div>
+        <div className="space-y-3 rounded-2xl border bg-slate-100 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="font-black">پیش‌نمایش زنده صفحه</h2><p className="text-xs text-slate-500">نمای تقریبی چیدمان قبل از انتشار</p></div>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setPreviewMode("desktop")} className={`rounded-lg px-3 py-2 text-xs ${previewMode === "desktop" ? "bg-slate-900 text-white" : "border bg-white"}`}>دسکتاپ</button>
+              <button type="button" onClick={() => setPreviewMode("mobile")} className={`rounded-lg px-3 py-2 text-xs ${previewMode === "mobile" ? "bg-slate-900 text-white" : "border bg-white"}`}>موبایل</button>
+            </div>
+          </div>
+          <div className={`mx-auto min-h-48 rounded-xl border bg-white p-5 shadow-sm transition-all ${previewMode === "mobile" ? "max-w-[360px]" : "max-w-full"}`}>
+            <h1 className="mb-5 text-2xl font-black">{title || "عنوان صفحه"}</h1>
+            {blocks.map((block, index) => {
+              if (block.type === "heading") return <h2 key={block.id || index} className="my-4 text-xl font-bold">{block.title || "عنوان بخش"}</h2>;
+              if (block.type === "text") return <p key={block.id || index} className="my-3 whitespace-pre-wrap leading-8">{block.content || "متن این بخش در پیش‌نمایش نمایش داده می‌شود."}</p>;
+              if (block.type === "image" || block.type === "banner") return block.imageUrl ? <figure key={block.id || index} className="my-4"><img src={block.imageUrl} alt={block.title || title} className="max-h-64 w-full rounded-lg object-cover"/>{block.title ? <figcaption className="mt-2 text-center text-sm">{block.title}</figcaption> : null}</figure> : <div key={block.id || index} className="my-4 rounded-lg border border-dashed p-6 text-center text-sm text-slate-400">تصویر این بخش هنوز انتخاب نشده است</div>;
+              if (block.type === "button") return <div key={block.id || index} className="my-4"><span className="inline-block rounded-lg bg-slate-900 px-5 py-3 text-sm font-bold text-white">{block.title || "مشاهده"}</span></div>;
+              if (block.type === "products") return <div key={block.id || index} className="my-4 rounded-lg border p-5 text-center font-bold">بخش نمایش محصولات فروشگاه</div>;
+              if (block.type === "columns") return <div key={block.id || index} className="my-4 grid grid-cols-2 gap-3"><div className="rounded-lg bg-slate-50 p-4 text-sm">{block.content || "ستون اول"}</div><div className="rounded-lg bg-slate-50 p-4 text-sm">{block.title || "ستون دوم"}</div></div>;
+              return null;
+            })}
+            {!blocks.length ? <p className="py-8 text-center text-sm text-slate-400">با افزودن بلوک، پیش‌نمایش صفحه اینجا نمایش داده می‌شود.</p> : null}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t pt-4"><button disabled={saving} onClick={()=>save("SAVE")} className="rounded-xl bg-slate-900 px-5 py-3 font-bold text-white disabled:opacity-50">ذخیره پیش‌نویس</button><button disabled={saving || !selectedId} onClick={()=>save("PUBLISH")} className="rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white disabled:opacity-40">انتشار صفحه</button><button disabled={saving || !selectedId} onClick={()=>save("DRAFT")} className="rounded-xl border px-5 py-3 font-bold disabled:opacity-40">بازگردانی به پیش‌نویس</button><button disabled={saving || !selectedId} onClick={removePage} className="rounded-xl border border-red-200 px-5 py-3 font-bold text-red-700 disabled:opacity-40">حذف صفحه</button>{message && <span role="status" className="text-sm text-slate-600">{message}</span>}</div>
         {selectedId && <a className="text-sm font-bold text-emerald-700" href={`/p/${slug}`} target="_blank" rel="noreferrer">مشاهده صفحه در زبانه جدید</a>}
