@@ -16,6 +16,7 @@ export const adminSections = [
   { title: "درخواست‌های مرجوعی", href: "/admin/returns", icon: "↩️", group: "فروشگاه" },
   { title: "مدیریت روش‌های ارسال", href: "/admin/shipping", icon: "🚚", group: "عملیات" },
   { title: "درگاه‌های پرداخت", href: "/admin/payment-gateways", icon: "💳", group: "عملیات" },
+  { title: "تطبیق پرداخت‌های نامشخص", href: "/admin/payment-reconciliation", icon: "🔎", group: "عملیات" },
   { title: "کدهای تخفیف", href: "/admin/coupons", icon: "🎟️", group: "بازاریابی" },
   { title: "مالی و تسویه‌حساب", href: "/admin/finance", icon: "💳", group: "مالی" },
   { title: "تخفیف و بازاریابی", href: "/admin/marketing", icon: "🎯", group: "بازاریابی" },
