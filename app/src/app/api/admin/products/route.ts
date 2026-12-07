@@ -364,6 +364,12 @@ export async function PATCH(request: Request) {
             });
           }
         } else {
+          const currentProduct = await tx.product.findUnique({
+            where: { id: productId },
+            select: { stock: true }
+          });
+          if (!currentProduct) throw new Error("PRODUCT_NOT_FOUND");
+
           updated = await tx.product.update({
             where: { id: productId },
             data: {
@@ -376,6 +382,21 @@ export async function PATCH(request: Request) {
               stock
             }
           });
+
+          if (currentProduct.stock !== stock) {
+            await tx.stockMovement.create({
+              data: {
+                productId,
+                actorId: admin.id,
+                type: stock > currentProduct.stock ? "IN" : "OUT",
+                quantity: Math.abs(stock - currentProduct.stock),
+                previousStock: currentProduct.stock,
+                newStock: stock,
+                reason: "اصلاح موجودی توسط مدیر",
+                note: "ویرایش محصول از پنل مدیریت"
+              }
+            });
+          }
 
         if (attributesProvided) {
           await tx.productAttributeValue.deleteMany({ where: { productId } });
@@ -452,6 +473,12 @@ export async function PATCH(request: Request) {
 
       await prisma.$transaction(async tx => {
         if (action === "APPROVE_REVISION") {
+          const currentProduct = await tx.product.findUnique({
+            where: { id: productId },
+            select: { stock: true }
+          });
+          if (!currentProduct) throw new Error("PRODUCT_NOT_FOUND");
+
           await tx.product.update({
             where: { id: productId },
             data: {
@@ -463,6 +490,22 @@ export async function PATCH(request: Request) {
               ...(revision.categoryId ? { categoryId: revision.categoryId } : {})
             }
           });
+
+          if (currentProduct.stock !== revision.stock) {
+            await tx.stockMovement.create({
+              data: {
+                productId,
+                actorId: admin.id,
+                type: revision.stock > currentProduct.stock ? "IN" : "OUT",
+                quantity: Math.abs(revision.stock - currentProduct.stock),
+                previousStock: currentProduct.stock,
+                newStock: revision.stock,
+                reason: "اعمال تغییرات موجودی محصول",
+                note: "تأیید ویرایش محصول توسط مدیر"
+              }
+            });
+          }
+
             if (Array.isArray(revision.attributeValues)) {
               const revisionAttributes = revision.attributeValues as Array<{
                 attributeId: string;
