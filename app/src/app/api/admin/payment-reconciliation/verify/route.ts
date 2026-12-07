@@ -7,7 +7,7 @@ import { getZibalVerificationDecision } from "@/lib/zibal-verification.mjs";
 
 export async function POST(request: Request) {
   try {
-    const admin = await requirePermission("orders.manage");
+    const admin = await requirePermission("finance.manage");
     let body: unknown;
     try {
       body = await request.json();
@@ -69,10 +69,13 @@ export async function POST(request: Request) {
             },
           });
           if (changed.count === 1) {
-            await tx.order.updateMany({
+            const orderChanged = await tx.order.updateMany({
               where: { id: current.orderId, status: "PENDING" },
               data: { status: "CONFIRMED" },
             });
+            if (orderChanged.count !== 1) {
+              throw new Error("ORDER_STATUS_CHANGED_DURING_RECONCILIATION");
+            }
             status = "SUCCESS";
           }
         } else if (decision === "FAILED") {
