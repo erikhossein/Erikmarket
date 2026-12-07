@@ -65,7 +65,7 @@ export async function GET() {
       (sum, item) => sum + Number(item.sellerAmount), 0
     );
 
-    const sumStatus = (status: string) =>
+    const sumStatus = (status: PayoutStatus) =>
       payouts
         .filter(p => p.status === status)
         .reduce((sum, p) => sum + Number(p.amount), 0);
@@ -90,6 +90,8 @@ export async function GET() {
           paid: sumStatus("PAID")
         }
       }
+    }, {
+      headers: { "Cache-Control": "private, no-store, max-age=0" }
     });
   } catch (error) {
     console.error("ADMIN_FINANCE_GET:", error);
@@ -103,15 +105,30 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     const admin = await requirePermission("finance.manage");
-    const body = await request.json();
+    const body: unknown = await request.json();
 
-    if (body.action === "UPDATE_COMMISSION") {
-      const sellerId = String(body.sellerId || "");
-      const rate = Number(body.commissionRate);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, message: "درخواست نامعتبر است" },
+        { status: 400 }
+      );
+    }
 
-      if (!sellerId || !Number.isFinite(rate) || rate < 0 || rate > 100) {
+    const input = body as Record<string, unknown>;
+
+    if (input.action === "UPDATE_COMMISSION") {
+      const sellerId = typeof input.sellerId === "string" ? input.sellerId : "";
+      const rate = Number(input.commissionRate);
+
+      if (
+        !sellerId ||
+        !Number.isFinite(rate) ||
+        rate < 0 ||
+        rate > 100 ||
+        Math.round(rate * 100) !== rate * 100
+      ) {
         return NextResponse.json(
-          { success: false, message: "درصد کمیسیون باید بین صفر تا صد باشد" },
+          { success: false, message: "درصد کمیسیون باید بین صفر تا صد و حداکثر با دو رقم اعشار باشد" },
           { status: 400 }
         );
       }
@@ -126,7 +143,7 @@ export async function PATCH(request: Request) {
 
         const updated = await tx.sellerProfile.update({
           where: { id: sellerId },
-          data: { commissionRate: new Prisma.Decimal(rate) }
+          data: { commissionRate: new Prisma.Decimal(rate).toDecimalPlaces(2) }
         });
 
         await tx.adminLog.create({
@@ -153,10 +170,10 @@ export async function PATCH(request: Request) {
       });
     }
 
-    if (body.action === "UPDATE_PAYOUT") {
-      const payoutId = String(body.payoutId || "");
-      const status = String(body.status || "");
-      const reason = String(body.reason || "").trim();
+    if (input.action === "UPDATE_PAYOUT") {
+      const payoutId = typeof input.payoutId === "string" ? input.payoutId : "";
+      const status = typeof input.status === "string" ? input.status : "";
+      const reason = typeof input.reason === "string" ? input.reason.trim().slice(0, 1000) : "";
 
       if (
         !payoutId ||
@@ -185,22 +202,31 @@ export async function PATCH(request: Request) {
 
         if (!current) throw new Error("PAYOUT_NOT_FOUND");
 
+        const nextStatus = status as PayoutStatus;
         const allowed =
           (current.status === "PENDING" &&
-            ["APPROVED", "REJECTED"].includes(status)) ||
-          (current.status === "APPROVED" && status === "PAID");
+            (nextStatus === "APPROVED" || nextStatus === "REJECTED")) ||
+          (current.status === "APPROVED" && nextStatus === "PAID");
 
         if (!allowed) throw new Error("INVALID_PAYOUT_TRANSITION");
 
-        const updated = await tx.sellerPayout.update({
-          where: { id: payoutId },
+        // Compare-and-set prevents two administrators from processing the same
+        // payout concurrently based on a stale status read.
+        const changed = await tx.sellerPayout.updateMany({
+          where: { id: payoutId, status: current.status },
           data: {
-            status: status as PayoutStatus,
+            status: nextStatus,
             processedAt:
-              status === "PAID" || status === "REJECTED"
+              nextStatus === "PAID" || nextStatus === "REJECTED"
                 ? new Date()
                 : null
           }
+        });
+
+        if (changed.count !== 1) throw new Error("INVALID_PAYOUT_TRANSITION");
+
+        const updated = await tx.sellerPayout.findUniqueOrThrow({
+          where: { id: payoutId }
         });
 
         await tx.adminLog.create({
@@ -213,7 +239,7 @@ export async function PATCH(request: Request) {
               storeName: current.seller.storeName,
               amount: Number(current.amount),
               previousStatus: current.status,
-              newStatus: status,
+              newStatus: nextStatus,
               reason: reason || null
             }
           }
@@ -246,7 +272,7 @@ export async function PATCH(request: Request) {
 
       if (error.message === "INVALID_PAYOUT_TRANSITION") {
         return NextResponse.json(
-          { success: false, message: "تغییر وضعیت مجاز نیست" },
+          { success: false, message: "این تسویه قبلاً تغییر کرده یا تغییر وضعیت مجاز نیست؛ اطلاعات را تازه‌سازی کنید" },
           { status: 409 }
         );
       }
