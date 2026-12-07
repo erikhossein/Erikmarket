@@ -6,7 +6,7 @@ export async function GET() {
   try {
     await requirePermission("orders.view");
 
-    const cutoff = new Date(Date.now() - 2 * 60 * 1000);
+    const cutoff = new Date(Date.now() - 10 * 60 * 1000);
     const payments = await prisma.payment.findMany({
       where: {
         status: "PENDING",
