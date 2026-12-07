@@ -1,5 +1,12 @@
 const ZIBAL_BASE_URL = "https://gateway.zibal.ir";
 
+export class ZibalRequestRejectedError extends Error {
+  constructor(message = "درخواست پرداخت توسط زیبال پذیرفته نشد.") {
+    super(message);
+    this.name = "ZibalRequestRejectedError";
+  }
+}
+
 export type ZibalApiResponse = {
   result?: number;
   message?: string;
@@ -54,8 +61,13 @@ export async function requestZibalPayment(input: {
     orderId: input.orderId,
   });
 
+  if (typeof data.result === "number" && data.result !== 100) {
+    // A structured provider rejection is definitive: no payment session was created.
+    throw new ZibalRequestRejectedError(data.message || undefined);
+  }
   if (data.result !== 100 || !Number.isSafeInteger(data.trackId) || !data.trackId) {
-    throw new Error(data.message || "درخواست پرداخت در زیبال ایجاد نشد.");
+    // Malformed or incomplete responses are ambiguous; the caller must not retry blindly.
+    throw new Error("پاسخ زیبال برای درخواست پرداخت کامل نبود.");
   }
 
   return {
