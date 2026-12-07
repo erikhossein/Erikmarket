@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { blocksOrderCancellation } from "@/lib/order-payment-guards.mjs";
 
 const orderStatuses =
   Prisma.dmmf.datamodel.enums
@@ -117,10 +118,7 @@ export async function PATCH(request: Request) {
         throw new Error("INVALID_ORDER_TRANSITION");
       }
 
-      if (newStatus === "CANCELLED" && current.payments.some((payment) =>
-        payment.status === "SUCCESS" ||
-        (payment.status === "PENDING" && payment.gateway !== null)
-      )) {
+      if (newStatus === "CANCELLED" && blocksOrderCancellation(current.payments)) {
         throw new Error("PAYMENT_REQUIRES_RECONCILIATION");
       }
 
