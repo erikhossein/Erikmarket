@@ -35,7 +35,7 @@ export async function POST() {
       const result = await tx.paymentGateway.upsert({
         where: { code: GATEWAY_CODE },
         create: { name: "زیبال", code: GATEWAY_CODE, isActive: true, isTest: true },
-        update: { name: "زیبال", isActive: true },
+        update: { name: "زیبال", isActive: true, merchantId: null, apiKey: null },
         select: { id: true, name: true, code: true, isActive: true, isTest: true },
       });
       await tx.adminLog.create({
