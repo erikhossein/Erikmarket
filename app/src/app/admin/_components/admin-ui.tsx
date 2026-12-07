@@ -4,6 +4,8 @@ export const adminSections = [
   { title: "داشبورد مرکزی", href: "/admin", icon: "▦", group: "مدیریت" },
   { title: "طراحی سایت و صفحه‌ساز", href: "/admin/appearance", icon: "🎨", group: "طراحی سایت" },
   { title: "مدیریت بنرها و اسلایدرها", href: "/admin/banners", icon: "🖼️", group: "طراحی سایت" },
+  { title: "صفحه‌ساز و صفحات", href: "/admin/pages", icon: "📄", group: "طراحی سایت" },
+  { title: "مدیریت منوها", href: "/admin/menus", icon: "☰", group: "طراحی سایت" },
   { title: "مدیریت محصولات", href: "/admin/products", icon: "📦", group: "فروشگاه" },
   { title: "مدیریت انبار", href: "/admin/inventory", icon: "📦", group: "فروشگاه" },
   { title: "دسته‌بندی و ویژگی‌ها", href: "/admin/categories", icon: "🗂️", group: "فروشگاه" },
