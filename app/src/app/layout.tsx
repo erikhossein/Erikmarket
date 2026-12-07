@@ -11,6 +11,8 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+
   const appearance = await prisma.siteAppearance.findUnique({
     where: { id: "main" },
   }).catch(() => null);
