@@ -55,7 +55,7 @@ export default function PaymentGatewayManager() {
     <main dir="rtl" className="space-y-6">
       <header>
         <h1 className="text-2xl font-black">درگاه پرداخت زیبال</h1>
-        <p className="mt-2 text-sm text-gray-500">درگاه منتخب Erikmarket برای اتصال پرداخت آنلاین در فاز نهایی</p>
+        <p className="mt-2 text-sm text-gray-500">درگاه منتخب Eriksport برای اتصال پرداخت آنلاین در فاز نهایی</p>
       </header>
       {(error || message) && <div className={`rounded-xl border p-3 text-sm ${error ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{error || message}</div>}
       {loading ? <div className="rounded-2xl border bg-white p-6 text-center">در حال دریافت تنظیمات...</div> : (
