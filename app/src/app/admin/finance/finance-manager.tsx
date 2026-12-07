@@ -215,7 +215,7 @@ export default function FinanceManager() {
                 تعداد اقلام سفارش‌های تحویل‌شده: {data.summary.deliveredItems}
               </p>
               <p className="mt-3 text-xs text-gray-400">
-                ارقام فروش بر اساس سفارش‌های تحویل‌شده محاسبه شده‌اند.
+                سهم فروشنده فقط برای سفارش تحویل‌شده‌ای محاسبه می‌شود که پرداخت موفق ثبت‌شده داشته باشد.
               </p>
             </div>
           </section>
