@@ -46,7 +46,7 @@ export function AdminShell({
       <div className="flex min-h-screen">
         <aside className="hidden w-72 shrink-0 border-l border-slate-200 bg-slate-950 text-white lg:block">
           <div className="border-b border-white/10 px-6 py-6">
-            <div className="text-2xl font-black tracking-tight">Erikmarket</div>
+            <div className="text-2xl font-black tracking-tight">Eriksport</div>
             <div className="mt-1 text-xs text-slate-400">مرکز مدیریت فروشگاه</div>
           </div>
           <nav className="space-y-5 px-3 py-5">
@@ -78,7 +78,7 @@ export function AdminShell({
           <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-4 backdrop-blur md:px-8">
             <div>
               <div className="font-black">پنل سوپر ادمین</div>
-              <div className="mt-1 text-xs text-slate-500">مدیریت کامل Erikmarket</div>
+              <div className="mt-1 text-xs text-slate-500">مدیریت کامل Eriksport</div>
             </div>
             <div className="flex items-center gap-3">
               <Link href="/" className="rounded-xl border px-3 py-2 text-xs font-bold">مشاهده سایت</Link>
@@ -118,7 +118,7 @@ export function ModulePlaceholder({
   return (
     <section className="space-y-6">
       <div>
-        <div className="text-sm font-bold text-emerald-700">مدیریت Erikmarket</div>
+        <div className="text-sm font-bold text-emerald-700">مدیریت Eriksport</div>
         <h1 className="mt-2 text-2xl font-black md:text-3xl">{title}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600">{description}</p>
       </div>
