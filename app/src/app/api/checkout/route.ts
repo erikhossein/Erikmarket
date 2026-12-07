@@ -158,8 +158,28 @@ export async function POST(request: Request) {
         },
       });
 
+      for (const item of orderItems) {
+        const previousProduct = products.find(product => product.id === item.productId);
+        if (!previousProduct) {
+          throw new Error("اطلاعات موجودی محصول برای ثبت گردش انبار پیدا نشد.");
+        }
+
+        await tx.stockMovement.create({
+          data: {
+            productId: item.productId,
+            actorId: session.userId,
+            type: "OUT",
+            quantity: item.quantity,
+            previousStock: previousProduct.stock,
+            newStock: previousProduct.stock - item.quantity,
+            reason: "ثبت سفارش",
+            note: createdOrder.orderNumber,
+          },
+        });
+      }
+
       return createdOrder;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     return NextResponse.json({
       success: true,
@@ -168,9 +188,18 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("CHECKOUT_ERROR:", error);
+    const isConflict =
+      error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
+
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "ثبت سفارش ناموفق بود." },
-      { status: 400 }
+      {
+        error: isConflict
+          ? "موجودی هم‌زمان تغییر کرده است. لطفاً سبد خرید را تازه‌سازی و دوباره تلاش کنید."
+          : error instanceof Error
+            ? error.message
+            : "ثبت سفارش ناموفق بود.",
+      },
+      { status: isConflict ? 409 : 400 }
     );
   }
 }
