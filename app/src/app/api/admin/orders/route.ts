@@ -8,6 +8,16 @@ const orderStatuses =
     .find((e) => e.name === "OrderStatus")
     ?.values.map((v) => v.name) || [];
 
+const allowedTransitions: Record<string, string[]> = {
+  PENDING: ["CONFIRMED", "CANCELLED"],
+  CONFIRMED: ["PROCESSING", "CANCELLED"],
+  PROCESSING: ["SHIPPED", "CANCELLED"],
+  SHIPPED: ["DELIVERED"],
+  DELIVERED: ["REFUNDED"],
+  CANCELLED: [],
+  REFUNDED: [],
+};
+
 export async function GET() {
   try {
     await requirePermission("orders.view");
@@ -75,14 +85,42 @@ export async function PATCH(request: Request) {
           id: true,
           orderNumber: true,
           status: true,
+          items: {
+            select: { productId: true, quantity: true },
+          },
         },
       });
 
       if (!current) throw new Error("ORDER_NOT_FOUND");
+      if (!(allowedTransitions[current.status] || []).includes(newStatus)) {
+        throw new Error("INVALID_ORDER_TRANSITION");
+      }
 
-      const order = await tx.order.update({
+      const changed = await tx.order.updateMany({
+        where: { id: orderId, status: current.status },
+        data: {
+          status: newStatus as any,
+          ...(typeof body.shippingMethod === "string" ? { shippingMethod: body.shippingMethod.trim() || null } : {}),
+          ...(typeof body.shippingProvider === "string" ? { shippingProvider: body.shippingProvider.trim() || null } : {}),
+          ...(typeof body.trackingCode === "string" ? { trackingCode: body.trackingCode.trim() || null } : {}),
+          ...(newStatus === "SHIPPED" ? { shippedAt: new Date() } : {}),
+          ...(newStatus === "DELIVERED" ? { deliveredAt: new Date() } : {}),
+        },
+      });
+
+      if (changed.count !== 1) throw new Error("INVALID_ORDER_TRANSITION");
+
+      if (newStatus === "CANCELLED") {
+        for (const item of current.items) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stock: { increment: item.quantity } },
+          });
+        }
+      }
+
+      const order = await tx.order.findUniqueOrThrow({
         where: { id: orderId },
-        data: { status: newStatus as any, ...(typeof body.shippingMethod === "string" ? { shippingMethod: body.shippingMethod.trim() || null } : {}), ...(typeof body.shippingProvider === "string" ? { shippingProvider: body.shippingProvider.trim() || null } : {}), ...(typeof body.trackingCode === "string" ? { trackingCode: body.trackingCode.trim() || null } : {}), ...(newStatus === "SHIPPED" ? { shippedAt: new Date() } : {}), ...(newStatus === "DELIVERED" ? { deliveredAt: new Date() } : {}) },
       });
 
       await tx.adminLog.create({
@@ -115,6 +153,13 @@ export async function PATCH(request: Request) {
       return NextResponse.json(
         { success: false, message: "سفارش پیدا نشد" },
         { status: 404 }
+      );
+    }
+
+    if (error instanceof Error && error.message === "INVALID_ORDER_TRANSITION") {
+      return NextResponse.json(
+        { success: false, message: "تغییر وضعیت انتخاب‌شده مجاز نیست یا سفارش هم‌زمان تغییر کرده است" },
+        { status: 409 }
       );
     }
 
