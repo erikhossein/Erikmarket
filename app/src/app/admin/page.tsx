@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/super-admin";
@@ -93,7 +94,7 @@ async function DashboardContent() {
           <div className="rounded-2xl border bg-white p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-black">آخرین سفارش‌ها</h2>
-              <a href="/admin/orders" className="text-sm font-bold text-emerald-700">مشاهده همه</a>
+              <Link href="/admin/orders" className="text-sm font-bold text-emerald-700">مشاهده همه</Link>
             </div>
             {recentOrders.length ? <div className="space-y-3">
               {recentOrders.map((order) => (
@@ -108,7 +109,7 @@ async function DashboardContent() {
           <div className="rounded-2xl border bg-white p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-black">آخرین درخواست‌های فروشندگی</h2>
-              <a href="/admin/sellers" className="text-sm font-bold text-emerald-700">مدیریت فروشندگان</a>
+              <Link href="/admin/sellers" className="text-sm font-bold text-emerald-700">مدیریت فروشندگان</Link>
             </div>
             {recentSellers.length ? <div className="space-y-3">
               {recentSellers.map((seller) => (
@@ -132,12 +133,12 @@ async function DashboardContent() {
               ["کارکنان و دسترسی‌ها", "نقش‌ها و مجوزهای مدیریتی", "/admin/staff", "🛡️"],
               ["دسته‌بندی‌ها", "مدیریت ساختار کاتالوگ", "/admin/categories", "🗂️"],
             ].map(([title, description, href, icon]) => (
-              <a key={href} href={href} className="rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-emerald-400">
+              <Link key={href} href={href} className="rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-emerald-400">
                 <div className="text-3xl">{icon}</div>
                 <div className="mt-4 font-black">{title}</div>
                 <p className="mt-2 text-sm leading-6 text-slate-500">{description}</p>
                 <div className="mt-4 text-sm font-bold text-emerald-700">ورود به بخش ←</div>
-              </a>
+              </Link>
             ))}
           </div>
         </section>
@@ -146,9 +147,9 @@ async function DashboardContent() {
           <h2 className="font-black">تمام ماژول‌های مدیریتی</h2>
           <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {adminSections.map((item) => (
-              <a key={item.href} href={item.href} className="rounded-xl bg-slate-50 p-3 text-sm font-semibold hover:bg-emerald-50">
+              <Link key={item.href} href={item.href} className="rounded-xl bg-slate-50 p-3 text-sm font-semibold hover:bg-emerald-50">
                 <span className="ml-2">{item.icon}</span>{item.title}
-              </a>
+              </Link>
             ))}
           </div>
         </section>
