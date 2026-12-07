@@ -1,7 +1,22 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import SiteNavigation from "@/components/site/site-navigation";
 import SiteBanners from "@/components/site/site-banners";
+
+export const metadata: Metadata = {
+  title: "خرید آنلاین آرایشی، کفش و پوشاک",
+  description: "خرید آنلاین محصولات آرایشی و بهداشتی، انواع کفش و پوشاک از Erikmarket؛ مشاهده محصولات و انتخاب آسان.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "https://erikmarket.ir/",
+    title: "خرید آنلاین آرایشی، کفش و پوشاک | Erikmarket",
+    description: "دنیای پوشاک، کفش و محصولات آرایشی و بهداشتی در یک تجربه خرید متفاوت.",
+    siteName: "Erikmarket",
+    locale: "fa_IR",
+  },
+};
 
 export default async function Home() {
   const [categories, products] = await Promise.all([
