@@ -370,8 +370,8 @@ export async function PATCH(request: Request) {
           });
           if (!currentProduct) throw new Error("PRODUCT_NOT_FOUND");
 
-          updated = await tx.product.update({
-            where: { id: productId },
+          const changed = await tx.product.updateMany({
+            where: { id: productId, stock: currentProduct.stock },
             data: {
               name,
               categoryId,
@@ -382,6 +382,12 @@ export async function PATCH(request: Request) {
               stock
             }
           });
+
+          if (changed.count !== 1) {
+            throw new Error("STOCK_CONFLICT");
+          }
+
+          updated = await tx.product.findUniqueOrThrow({ where: { id: productId } });
 
           if (currentProduct.stock !== stock) {
             await tx.stockMovement.create({
