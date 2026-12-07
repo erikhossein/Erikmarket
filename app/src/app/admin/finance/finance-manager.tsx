@@ -309,14 +309,21 @@ export default function FinanceManager() {
                   <div className="flex flex-wrap justify-between gap-2">
                     <div>
                       <h3 className="font-bold">{p.seller?.storeName || "فروشنده"}</h3>
-                      <p className="mt-1 text-sm text-gray-500">{p.seller?.user?.name}</p>
+                      <p className="mt-1 text-sm text-gray-500">{p.seller?.user?.name || "نام ثبت نشده"}</p>
+                      <p className="mt-1 text-xs text-gray-500" dir="ltr">
+                        {p.seller?.user?.phone || p.seller?.user?.email || "راه ارتباطی ثبت نشده"}
+                      </p>
                     </div>
                     <strong>{money(p.amount)}</strong>
                   </div>
-                  <p className="mt-2 text-sm text-gray-500">
-                    وضعیت: {statusText[p.status] || p.status}
+                  <div className="mt-3 grid gap-2 rounded-xl bg-gray-50 p-3 text-xs text-gray-600 sm:grid-cols-2">
+                    <div>تاریخ درخواست: {new Date(p.createdAt).toLocaleString("fa-IR")}</div>
+                    <div>آخرین پردازش: {p.processedAt ? new Date(p.processedAt).toLocaleString("fa-IR") : "هنوز پردازش نشده"}</div>
+                  </div>
+                  <p className="mt-3 text-sm text-gray-700">
+                    وضعیت: <strong>{statusText[p.status] || p.status}</strong>
                   </p>
-                  {p.description && <p className="mt-1 text-sm">{p.description}</p>}
+                  {p.description && <p className="mt-2 text-sm text-gray-600">توضیحات فروشنده: {p.description}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {p.status === "PENDING" && (
                       <>
