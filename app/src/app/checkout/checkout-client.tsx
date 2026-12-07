@@ -26,6 +26,7 @@ export default function CheckoutClient() {
   const [addressId, setAddressId] = useState("");
   const [shippingId, setShippingId] = useState("");
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -46,19 +47,24 @@ export default function CheckoutClient() {
   if (loading) return <p className="p-10 text-center">در حال دریافت اطلاعات...</p>;
 
   async function submitOrder() {
+    if (submitting) return;
+    setSubmitting(true);
     setError("");
-    const cart = JSON.parse(localStorage.getItem("erikmarket_cart") || "[]");
-
-    if (!cart.length) {
-      setError("سبد خرید شما خالی است.");
-      return;
-    }
-    if (!addressId || !shippingId) {
-      setError("آدرس و روش ارسال را انتخاب کنید.");
-      return;
-    }
 
     try {
+      const cart = JSON.parse(localStorage.getItem("erikmarket_cart") || "[]");
+
+      if (!Array.isArray(cart) || !cart.length) {
+        setError("سبد خرید شما خالی است.");
+        setSubmitting(false);
+        return;
+      }
+      if (!addressId || !shippingId) {
+        setError("آدرس و روش ارسال را انتخاب کنید.");
+        setSubmitting(false);
+        return;
+      }
+
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -77,6 +83,7 @@ export default function CheckoutClient() {
       window.location.href = `/account/orders`;
     } catch (e) {
       setError(e instanceof Error ? e.message : "خطا در ثبت سفارش");
+      setSubmitting(false);
     }
   }
 
@@ -122,10 +129,10 @@ export default function CheckoutClient() {
 
         <button
           onClick={submitOrder}
-          disabled={!addresses.length || !shipping.length}
+          disabled={!addresses.length || !shipping.length || submitting}
           className="w-full rounded-xl bg-[#263c32] px-6 py-4 font-bold text-white disabled:opacity-50"
         >
-          ثبت سفارش
+          {submitting ? "در حال ثبت سفارش..." : "ثبت سفارش"}
         </button>
       </div>
     </main>
