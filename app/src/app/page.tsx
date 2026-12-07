@@ -7,13 +7,13 @@ import SiteFooter from "@/components/site/site-footer";
 
 export const metadata: Metadata = {
   title: "خرید آنلاین آرایشی، کفش و پوشاک",
-  description: "خرید آنلاین محصولات آرایشی و بهداشتی، انواع کفش و پوشاک از Erikmarket؛ مشاهده محصولات و انتخاب آسان.",
+  description: "خرید آنلاین محصولات آرایشی و بهداشتی، انواع کفش و پوشاک از Eriksport؛ مشاهده محصولات و انتخاب آسان.",
   alternates: { canonical: "/" },
   openGraph: {
     type: "website", url: "https://erikmarket.ir/",
-    title: "خرید آنلاین آرایشی، کفش و پوشاک | Erikmarket",
+    title: "خرید آنلاین آرایشی، کفش و پوشاک | Eriksport",
     description: "دنیای پوشاک، کفش و محصولات آرایشی و بهداشتی در یک تجربه خرید متفاوت.",
-    siteName: "Erikmarket", locale: "fa_IR",
+    siteName: "Eriksport", locale: "fa_IR",
   },
 };
 
@@ -32,7 +32,7 @@ export default async function Home() {
   const home = appearance?.homeConfig && typeof appearance.homeConfig === "object" && !Array.isArray(appearance.homeConfig)
     ? appearance.homeConfig as { heroEyebrow?: string; heroTitle?: string; heroDescription?: string; showHero?: boolean } : {};
   const showHero = home.showHero !== false;
-  const siteName = appearance?.siteName || "Erikmarket";
+  const siteName = appearance?.siteName || "Eriksport";
 
   return (
     <main dir="rtl" className="min-h-screen flex flex-col" style={{ backgroundColor: "var(--site-secondary)", color: "var(--site-primary)" }}>
