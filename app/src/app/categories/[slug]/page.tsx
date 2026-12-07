@@ -1,0 +1,96 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+
+type Props = { params: Promise<{ slug: string }> };
+
+async function getCategory(slug: string) {
+  return prisma.category.findFirst({
+    where: { slug, isActive: true },
+    include: {
+      children: { where: { isActive: true }, orderBy: { sortOrder: "asc" } },
+      products: {
+        where: {
+          status: "APPROVED",
+          stock: { gt: 0 },
+          seller: { status: "APPROVED" },
+        },
+        include: { brand: true, images: { orderBy: { sortOrder: "asc" } } },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      },
+      parent: { select: { name: true, slug: true } },
+    },
+  });
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const category = await getCategory(slug);
+  if (!category) return { title: "دسته‌بندی پیدا نشد", robots: { index: false, follow: false } };
+  const description = `مشاهده و خرید ${category.name} در Erikmarket. محصولات منتخب فروشندگان تأییدشده را بررسی کنید.`;
+  return {
+    title: category.name,
+    description,
+    alternates: { canonical: `/categories/${category.slug}` },
+    openGraph: {
+      type: "website",
+      title: `${category.name} | Erikmarket`,
+      description,
+      url: `https://erikmarket.ir/categories/${category.slug}`,
+      siteName: "Erikmarket",
+      locale: "fa_IR",
+    },
+  };
+}
+
+export default async function CategoryPage({ params }: Props) {
+  const { slug } = await params;
+  const category = await getCategory(slug);
+  if (!category) notFound();
+
+  return (
+    <main dir="rtl" className="min-h-screen bg-[#faf9f6] px-5 py-8 text-[#20251f]">
+      <div className="mx-auto max-w-7xl">
+        <nav className="text-sm text-gray-500">
+          <Link href="/">صفحه اصلی</Link>
+          <span className="mx-2">/</span>
+          <Link href="/products">فروشگاه</Link>
+          {category.parent && <><span className="mx-2">/</span><span>{category.parent.name}</span></>}
+        </nav>
+        <header className="my-8 rounded-2xl border bg-white p-6">
+          <h1 className="text-3xl font-black">{category.name}</h1>
+          <p className="mt-3 text-gray-600">محصولات دسته‌بندی {category.name} در Erikmarket</p>
+        </header>
+        {category.children.length > 0 && (
+          <section className="mb-8">
+            <h2 className="mb-4 text-lg font-bold">زیر دسته‌بندی‌ها</h2>
+            <div className="flex flex-wrap gap-2">
+              {category.children.map(child => <Link key={child.id} href={`/categories/${child.slug}`} className="rounded-full border bg-white px-4 py-2 text-sm">{child.name}</Link>)}
+            </div>
+          </section>
+        )}
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <h2 className="text-xl font-bold">محصولات {category.name}</h2>
+          <Link href={`/products?categoryId=${category.id}`} className="text-sm text-[var(--site-primary)] hover:underline">مشاهده همه محصولات</Link>
+        </div>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          {category.products.map(product => (
+            <Link key={product.id} href={`/products/${product.slug}`} className="overflow-hidden rounded-2xl border bg-white">
+              <div className="aspect-square bg-gray-100">
+                {product.images[0]?.url ? <img src={product.images[0].url} alt={product.images[0].altText || product.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-gray-400">بدون تصویر</div>}
+              </div>
+              <div className="p-4">
+                {product.brand && <p className="text-xs text-gray-500">{product.brand.name}</p>}
+                <h3 className="mt-2 font-bold">{product.name}</h3>
+                <p className="mt-4 font-black text-[var(--site-primary)]">{Number(product.price).toLocaleString("fa-IR")} تومان</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+        {category.products.length === 0 && <p className="py-16 text-center text-gray-500">در حال حاضر محصول فعالی در این دسته‌بندی موجود نیست.</p>}
+      </div>
+    </main>
+  );
+}
