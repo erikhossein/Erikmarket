@@ -212,7 +212,7 @@ export async function PATCH(request: Request) {
         ? product.brandId
         : (typeof body.brandId === "string" && body.brandId.trim() ? body.brandId.trim() : null);
 
-      if (brandId) {
+      if (brandId && brandId !== product.brandId) {
         const brand = await prisma.brand.findFirst({
           where: { id: brandId, isActive: true },
           select: { id: true }
