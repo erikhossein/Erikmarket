@@ -37,6 +37,9 @@ jobs:
       - name: Run ESLint
         id: lint
         run: npm run lint
+      - name: Run unit tests
+        id: tests
+        run: npm test
       - name: Run TypeScript checks
         id: typecheck
         if: always() && steps.prisma_generate.outcome == 'success'
