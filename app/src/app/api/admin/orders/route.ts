@@ -13,7 +13,7 @@ const allowedTransitions: Record<string, string[]> = {
   CONFIRMED: ["PROCESSING", "CANCELLED"],
   PROCESSING: ["SHIPPED", "CANCELLED"],
   SHIPPED: ["DELIVERED"],
-  DELIVERED: ["REFUNDED"],
+  DELIVERED: [],
   CANCELLED: [],
   REFUNDED: [],
 };
@@ -106,12 +106,22 @@ export async function PATCH(request: Request) {
           items: {
             select: { productId: true, quantity: true },
           },
+          payments: {
+            select: { id: true, status: true, gateway: true, referenceId: true },
+          },
         },
       });
 
       if (!current) throw new Error("ORDER_NOT_FOUND");
       if (!(allowedTransitions[current.status] || []).includes(newStatus)) {
         throw new Error("INVALID_ORDER_TRANSITION");
+      }
+
+      if (newStatus === "CANCELLED" && current.payments.some((payment) =>
+        payment.status === "SUCCESS" ||
+        (payment.status === "PENDING" && payment.gateway !== null)
+      )) {
+        throw new Error("PAYMENT_REQUIRES_RECONCILIATION");
       }
 
       const changed = await tx.order.updateMany({
@@ -128,18 +138,14 @@ export async function PATCH(request: Request) {
 
       if (changed.count !== 1) throw new Error("INVALID_ORDER_TRANSITION");
 
-      if (newStatus === "REFUNDED") {
-        const refundedPayments = await tx.payment.updateMany({
-          where: { orderId, status: "SUCCESS" },
-          data: { status: "REFUNDED" },
+      if (newStatus === "CANCELLED") {
+        // Only untouched local pending attempts can be failed during cancellation.
+        // Provider-backed or successful payments are blocked above for reconciliation.
+        await tx.payment.updateMany({
+          where: { orderId, status: "PENDING", gateway: null },
+          data: { status: "FAILED" },
         });
 
-        if (refundedPayments.count === 0) {
-          throw new Error("PAYMENT_NOT_REFUNDABLE");
-        }
-      }
-
-      if (newStatus === "CANCELLED") {
         for (const item of current.items) {
           const product = await tx.product.findUnique({
             where: { id: item.productId },
@@ -229,9 +235,9 @@ export async function PATCH(request: Request) {
       );
     }
 
-    if (error instanceof Error && error.message === "PAYMENT_NOT_REFUNDABLE") {
+    if (error instanceof Error && error.message === "PAYMENT_REQUIRES_RECONCILIATION") {
       return NextResponse.json(
-        { success: false, message: "برای این سفارش پرداخت موفقی جهت ثبت بازپرداخت وجود ندارد" },
+        { success: false, message: "این سفارش پرداخت موفق یا درگاه نامشخص دارد؛ ابتدا وضعیت مالی آن باید تطبیق داده شود." },
         { status: 409 }
       );
     }
