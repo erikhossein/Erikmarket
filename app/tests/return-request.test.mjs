@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { canRequestReturn, validateReturnRequestInput } from "../src/lib/return-request.mjs";
+
+const deliveredPaidOrder = { status: "DELIVERED", payments: [{ status: "SUCCESS" }] };
+
+test("accepts supported return reasons and trims description", () => {
+  assert.deepEqual(validateReturnRequestInput({ reason: "DAMAGED", description: "  بسته آسیب‌دیده  " }), {
+    reason: "DAMAGED", description: "بسته آسیب‌دیده",
+  });
+});
+
+test("rejects invalid reasons, malformed input, and oversized descriptions", () => {
+  assert.equal(validateReturnRequestInput(null), null);
+  assert.equal(validateReturnRequestInput({ reason: "UNKNOWN" }), null);
+  assert.equal(validateReturnRequestInput({ reason: "OTHER", description: "x".repeat(1001) }), null);
+});
+
+test("only permits return requests for delivered and successfully paid orders", () => {
+  assert.equal(canRequestReturn(deliveredPaidOrder), true);
+  assert.equal(canRequestReturn({ ...deliveredPaidOrder, status: "SHIPPED" }), false);
+  assert.equal(canRequestReturn({ status: "DELIVERED", payments: [{ status: "PENDING" }] }), false);
+});
+
+test("prevents duplicate active return requests", () => {
+  assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "PENDING" }]), false);
+  assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "APPROVED" }]), false);
+  assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "REJECTED" }]), true);
+});
