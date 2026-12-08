@@ -76,14 +76,14 @@ export function AdminShell({
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-4 backdrop-blur md:px-8">
+          <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur sm:px-4 sm:py-4 md:px-8">
             <div>
               <div className="font-black">پنل سوپر ادمین</div>
               <div className="mt-1 text-xs text-slate-500">مدیریت کامل Eriksport</div>
             </div>
-            <div className="flex items-center gap-3">
-              <Link href="/" className="rounded-xl border px-3 py-2 text-xs font-bold">مشاهده سایت</Link>
-              <div className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">{adminName}</div>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Link href="/" className="rounded-xl border px-2.5 py-2 text-[11px] font-bold sm:px-3 sm:text-xs">مشاهده سایت</Link>
+              <div className="max-w-[42vw] truncate rounded-xl bg-emerald-50 px-2.5 py-2 text-[11px] font-bold text-emerald-800 sm:max-w-none sm:px-3 sm:text-xs">{adminName}</div>
             </div>
           </header>
 
