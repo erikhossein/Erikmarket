@@ -99,9 +99,14 @@ export async function POST(request: Request) {
         throw new Error("INVALID_STOCK");
       }
 
-      const updated = await tx.product.update({
-        where: { id: productId },
+      const stockUpdate = await tx.product.updateMany({
+        where: { id: productId, stock: previousStock },
         data: { stock: newStock }
+      });
+      if (stockUpdate.count !== 1) throw new Error("STOCK_UPDATE_CONFLICT");
+
+      const updated = await tx.product.findUniqueOrThrow({
+        where: { id: productId }
       });
 
       const movement = await tx.stockMovement.create({
@@ -139,7 +144,7 @@ export async function POST(request: Request) {
     const status =
       message === "PRODUCT_NOT_FOUND" ? 404 :
       message === "INVALID_STOCK" ? 400 :
-      isConflict ? 409 :
+      message === "STOCK_UPDATE_CONFLICT" || isConflict ? 409 :
       403;
 
     return NextResponse.json({
