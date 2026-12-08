@@ -59,27 +59,37 @@ export default function ProductManager() {
   const [editingProduct, setEditingProduct] = useState("");
   const [editForm, setEditForm] = useState({ name: "", description: "", price: "", compareAtPrice: "", stock: "", categoryId: "", brandId: "" });
   const [editAttributeValues, setEditAttributeValues] = useState<Record<string, string>>({});
+  const [optionsLoading, setOptionsLoading] = useState(false);
 
   async function startEdit(product: Product) {
-    const [categoryResponse, brandResponse] = await Promise.all([
-      fetch("/api/admin/categories", { credentials: "include" }),
-      fetch("/api/admin/brands", { credentials: "include" })
-    ]);
-    const [categoryResult, brandResult] = await Promise.all([categoryResponse.json(), brandResponse.json()]);
-    if (!categoryResponse.ok || !brandResponse.ok) throw new Error("دریافت دسته‌بندی‌ها یا برندها ناموفق بود");
-    setCategories(categoryResult.categories || []);
-    setBrands(brandResult.brands || []);
-    setEditAttributeValues(Object.fromEntries((product.attributeValues || []).map(item => [item.attributeId, item.value])));
-    setEditForm({
-      name: product.name,
-      description: product.description || "",
-      price: String(product.price ?? ""),
-      compareAtPrice: product.compareAtPrice == null ? "" : String(product.compareAtPrice),
-      stock: String(product.stock ?? 0),
-      categoryId: product.categoryId || "",
-      brandId: product.brandId || ""
-    });
-    setEditingProduct(product.id);
+    if (busy || optionsLoading) return;
+    setBusy(product.id);
+    setMessage("");
+    try {
+      const [categoryResponse, brandResponse] = await Promise.all([
+        fetch("/api/admin/categories", { credentials: "include" }),
+        fetch("/api/admin/brands", { credentials: "include" })
+      ]);
+      const [categoryResult, brandResult] = await Promise.all([categoryResponse.json(), brandResponse.json()]);
+      if (!categoryResponse.ok || !brandResponse.ok) throw new Error("دریافت دسته‌بندی‌ها یا برندها ناموفق بود");
+      setCategories(categoryResult.categories || []);
+      setBrands(brandResult.brands || []);
+      setEditAttributeValues(Object.fromEntries((product.attributeValues || []).map(item => [item.attributeId, item.value])));
+      setEditForm({
+        name: product.name,
+        description: product.description || "",
+        price: String(product.price ?? ""),
+        compareAtPrice: product.compareAtPrice == null ? "" : String(product.compareAtPrice),
+        stock: String(product.stock ?? 0),
+        categoryId: product.categoryId || "",
+        brandId: product.brandId || ""
+      });
+      setEditingProduct(product.id);
+    } catch (error: any) {
+      setMessage(error.message || "آماده‌سازی فرم ویرایش محصول ناموفق بود");
+    } finally {
+      setBusy("");
+    }
   }
 
   async function saveProductEdit(productId: string) {
@@ -119,15 +129,31 @@ export default function ProductManager() {
   const selectedCategory = categories.find(c => c.id === form.categoryId);
 
   async function openCreateForm() {
-    setShowCreateForm(true);
-    const [c, s, b] = await Promise.all([
-      fetch("/api/admin/categories", { credentials: "include" }).then(r => r.json()),
-      fetch("/api/admin/sellers", { credentials: "include" }).then(r => r.json()),
-      fetch("/api/admin/brands", { credentials: "include" }).then(r => r.json())
-    ]);
-    setCategories(c.categories || []);
-    setSellers((s.sellers || []).filter((x: any) => x.status === "APPROVED"));
-    setBrands((b.brands || []).filter((x: any) => x.isActive));
+    if (optionsLoading || busy) return;
+    setOptionsLoading(true);
+    setMessage("");
+    try {
+      const [categoryResponse, sellerResponse, brandResponse] = await Promise.all([
+        fetch("/api/admin/categories", { credentials: "include" }),
+        fetch("/api/admin/sellers", { credentials: "include" }),
+        fetch("/api/admin/brands", { credentials: "include" })
+      ]);
+      const [c, s, b] = await Promise.all([
+        categoryResponse.json(), sellerResponse.json(), brandResponse.json()
+      ]);
+      if (!categoryResponse.ok || !sellerResponse.ok || !brandResponse.ok) {
+        throw new Error("دریافت فهرست دسته‌ها، فروشندگان یا برندها ناموفق بود");
+      }
+      setCategories(c.categories || []);
+      setSellers((s.sellers || []).filter((x: any) => x.status === "APPROVED"));
+      setBrands((b.brands || []).filter((x: any) => x.isActive));
+      setShowCreateForm(true);
+    } catch (error: any) {
+      setMessage(error.message || "آماده‌سازی فرم محصول ناموفق بود");
+      setShowCreateForm(false);
+    } finally {
+      setOptionsLoading(false);
+    }
   }
 
   async function createProduct(e: any) {
@@ -366,9 +392,9 @@ async function load() {
 
   
       <div className="flex justify-start">
-        <button type="button" onClick={openCreateForm}
-          className="rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">
-          + افزودن محصول جدید
+        <button type="button" disabled={optionsLoading || !!busy} onClick={openCreateForm}
+          className="rounded-xl bg-blue-700 px-5 py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+          {optionsLoading ? "در حال آماده‌سازی..." : "+ افزودن محصول جدید"}
         </button>
       </div>
 
@@ -698,7 +724,7 @@ async function load() {
     </div>
   </section>
 ) : (
-  <button type="button" disabled={!!busy} onClick={() => startEdit(product)} className={button + " mb-3 bg-blue-700 text-white"}>ویرایش محصول</button>
+  <button type="button" disabled={!!busy || optionsLoading} onClick={() => startEdit(product)} className={button + " mb-3 bg-blue-700 text-white disabled:cursor-not-allowed disabled:opacity-50"}>ویرایش محصول</button>
 )}
 {product.status === "PENDING_REVIEW" && (
                   <>
