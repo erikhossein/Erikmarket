@@ -1,7 +1,7 @@
 function toCents(value) {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const text = String(value).trim();
-  if (!/^\\d{1,10}(?:\\.\\d{1,2})?$/.test(text)) return null;
+  if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(text)) return null;
   const [whole, fraction = ""] = text.split(".");
   return BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
 }
