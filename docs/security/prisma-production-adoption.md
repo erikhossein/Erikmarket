@@ -37,12 +37,12 @@ Use Prisma's schema diff and inspect the generated SQL. This command does not ap
 
 ```bash
 npx prisma --config prisma7.config.ts migrate diff \
-  --from-url "$DATABASE_URL" \
+  --from-config-datasource \
   --to-schema prisma/schema.prisma \
   --script
 ```
 
-A non-empty diff means the live database and current application schema are not identical. Review every statement and determine whether the live database is at the baseline, at the final schema, or at an intermediate state. Do not infer readiness from application startup alone.
+Prisma 7 removed the old `--from-url` option; the command above reads the URL from `prisma7.config.ts`. A non-empty diff means the live database and current application schema are not identical. Review every statement and determine whether the live database is at the baseline, at the final schema, or at an intermediate state. Do not infer readiness from application startup alone.
 
 To compare a database that is believed to contain only the original schema, use `prisma/baseline.prisma` as the target schema in a separate diff command.
 
