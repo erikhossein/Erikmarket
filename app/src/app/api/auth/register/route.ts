@@ -16,9 +16,24 @@ export async function POST(request: Request) {
       : null;
     const password = String(body.password ?? "");
 
-    if (!name || (!email && !phone) || password.length < 10) {
+    const passwordBytes = Buffer.byteLength(password, "utf8");
+    const validEmail = !email || (
+      email.length <= 254 &&
+      /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)
+    );
+    const validPhone = !phone || /^[+0-9()\\-\\s]{8,20}$/.test(phone);
+
+    if (
+      !name ||
+      name.length > 100 ||
+      (!email && !phone) ||
+      !validEmail ||
+      !validPhone ||
+      passwordBytes < 10 ||
+      passwordBytes > 72
+    ) {
       return NextResponse.json(
-        { error: "اطلاعات ثبت‌نام معتبر نیست." },
+        { error: "اطلاعات ثبت‌نام معتبر نیست. رمز عبور باید بین ۱۰ تا ۷۲ بایت باشد." },
         { status: 400 }
       );
     }
@@ -63,6 +78,18 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "این ایمیل یا شماره تلفن قبلاً ثبت شده است." },
+        { status: 409 }
+      );
+    }
+
     console.error("REGISTER_ERROR:", error);
 
     return NextResponse.json(
