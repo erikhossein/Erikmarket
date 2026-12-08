@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@/generated/prisma/client";
+import { OrderStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { blocksOrderCancellation, blocksOrderConfirmation } from "@/lib/order-payment-guards.mjs";
 
-const orderStatuses =
-  Prisma.dmmf.datamodel.enums
-    .find((e) => e.name === "OrderStatus")
-    ?.values.map((v) => v.name) || [];
+const orderStatuses = Object.values(OrderStatus);
 
 const allowedTransitions: Record<string, string[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
@@ -80,7 +77,7 @@ export async function PATCH(request: Request) {
     const newStatus = typeof body.status === "string" ? body.status : "";
     const shippingFields = ["shippingMethod", "shippingProvider", "trackingCode"] as const;
 
-    if (!orderId || !orderStatuses.includes(newStatus)) {
+    if (!orderId || !orderStatuses.includes(newStatus as OrderStatus)) {
       return NextResponse.json(
         { success: false, message: "شناسه یا وضعیت سفارش معتبر نیست" },
         { status: 400 }
@@ -129,7 +126,7 @@ export async function PATCH(request: Request) {
       const changed = await tx.order.updateMany({
         where: { id: orderId, status: current.status },
         data: {
-          status: newStatus as any,
+          status: newStatus as OrderStatus,
           ...(typeof body.shippingMethod === "string" ? { shippingMethod: body.shippingMethod.trim() || null } : {}),
           ...(typeof body.shippingProvider === "string" ? { shippingProvider: body.shippingProvider.trim() || null } : {}),
           ...(typeof body.trackingCode === "string" ? { trackingCode: body.trackingCode.trim() || null } : {}),
