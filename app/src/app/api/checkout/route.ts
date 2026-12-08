@@ -13,7 +13,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید." }, { status: 401 });
     }
 
-    const body: unknown = await request.json();
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 64 * 1024) {
+      return NextResponse.json({ error: "حجم اطلاعات سفارش بیش از حد مجاز است." }, { status: 413 });
+    }
+
+    let body: unknown;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: "ساختار اطلاعات سفارش معتبر نیست." }, { status: 400 });
+    }
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "اطلاعات سفارش نامعتبر است." }, { status: 400 });
     }
