@@ -19,11 +19,11 @@ export default async function SiteNavigation() {
   return (
     <nav dir="rtl" aria-label="منوی اصلی" className="sticky top-0 z-40 w-full border-b border-[#e9e7e1] bg-[#faf9f6]/95 px-4 py-3 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-3">
-        <Link href="/" className="flex shrink-0 items-center gap-3 text-xl font-black tracking-tight text-[#26372c]">
+        <Link href="/" className="flex min-w-0 max-w-[48vw] shrink items-center gap-2 text-base font-black tracking-tight text-[#26372c] sm:max-w-none sm:gap-3 sm:text-xl">
           {logoUrl ? <img src={logoUrl} alt={siteName} className="h-10 w-auto max-w-36 object-contain" /> : <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#26372c] text-lg text-white">E</span>}
-          <span>{siteName}</span>
+          <span className="truncate">{siteName}</span>
         </Link>
-        <div className="order-3 flex w-full items-center justify-center gap-5 overflow-x-auto whitespace-nowrap pb-1 sm:order-2 sm:w-auto sm:pb-0">
+        <div className="order-3 flex w-full min-w-0 items-center justify-start gap-5 overflow-x-auto overscroll-x-contain whitespace-nowrap pb-2 sm:order-2 sm:w-auto sm:justify-center sm:pb-0">
           {items.map(item => (
             <div key={item.id} className="group relative">
               <Link href={item.url} target={item.target} rel={item.target === "_blank" ? "noopener noreferrer" : undefined} className="text-xs font-bold text-[#59645b] transition hover:text-[#a36c58] sm:text-sm">{item.label}</Link>
@@ -35,9 +35,9 @@ export default async function SiteNavigation() {
             </div>
           ))}
         </div>
-        <div className="order-2 flex shrink-0 items-center gap-2 sm:order-3">
-          <Link href="/account" aria-label="حساب کاربری" className="flex h-10 items-center gap-2 rounded-full border border-[#e3e2da] px-3 text-xs font-bold text-[#435348] transition hover:bg-white"><span className="text-base">♙</span><span className="hidden sm:inline">حساب من</span></Link>
-          <Link href="/cart" aria-label="سبد خرید" className="flex h-10 items-center gap-2 rounded-full bg-[#26372c] px-4 text-xs font-bold text-white transition hover:bg-[#354a3b]"><span className="text-base">▢</span><span>سبد خرید</span></Link>
+        <div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-3 sm:gap-2">
+          <Link href="/account" aria-label="حساب کاربری" className="flex h-10 items-center gap-1.5 rounded-full border border-[#e3e2da] px-2.5 text-[11px] font-bold text-[#435348] transition hover:bg-white sm:gap-2 sm:px-3 sm:text-xs"><span className="text-base">♙</span><span className="hidden sm:inline">حساب من</span></Link>
+          <Link href="/cart" aria-label="سبد خرید" className="flex h-10 items-center gap-1.5 rounded-full bg-[#26372c] px-3 text-[11px] font-bold text-white transition hover:bg-[#354a3b] sm:gap-2 sm:px-4 sm:text-xs"><span className="text-base">▢</span><span>سبد خرید</span></Link>
         </div>
       </div>
     </nav>
