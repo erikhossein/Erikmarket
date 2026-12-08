@@ -54,6 +54,7 @@ export default function SellerOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyOrder, setBusyOrder] = useState("");
+  const [shippingForms, setShippingForms] = useState<Record<string, { provider: string; trackingCode: string }>>({});
 
   const load = useCallback(async () => {
     setError("");
@@ -79,12 +80,8 @@ export default function SellerOrdersPage() {
   }, [load]);
 
   async function updateOrder(order: SellerOrder, nextStatus: "PROCESSING" | "SHIPPED") {
-    let shippingProvider = "";
-    let trackingCode = "";
-    if (nextStatus === "SHIPPED") {
-      shippingProvider = window.prompt("نام شرکت یا روش حمل (اختیاری):", order.shippingProvider || "") || "";
-      trackingCode = window.prompt("کد رهگیری (اختیاری):", order.trackingCode || "") || "";
-    }
+    const shippingProvider = shippingForms[order.id]?.provider.trim() || "";
+    const trackingCode = shippingForms[order.id]?.trackingCode.trim() || "";
     setBusyOrder(order.id);
     setError("");
     try {
@@ -172,9 +169,17 @@ export default function SellerOrdersPage() {
                         </button>
                       )}
                       {order.status === "PROCESSING" && (
-                        <button disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "SHIPPED")} className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
-                          ثبت ارسال سفارش
-                        </button>
+                        <div className="grid w-full gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                          <label className="block text-xs font-semibold text-slate-600">
+                            شرکت یا روش حمل
+                            <input value={shippingForms[order.id]?.provider ?? order.shippingProvider ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: event.target.value, trackingCode: current[order.id]?.trackingCode ?? order.trackingCode ?? "" } }))} maxLength={100} placeholder="مثلاً پست یا تیپاکس" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-emerald-600" />
+                          </label>
+                          <label className="block text-xs font-semibold text-slate-600">
+                            کد رهگیری
+                            <input dir="ltr" value={shippingForms[order.id]?.trackingCode ?? order.trackingCode ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: current[order.id]?.provider ?? order.shippingProvider ?? "", trackingCode: event.target.value } }))} maxLength={100} placeholder="کد رهگیری مرسوله" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-emerald-600" />
+                          </label>
+                          <button disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "SHIPPED")} className="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">ثبت ارسال سفارش</button>
+                        </div>
                       )}
                       {busyOrder === order.id && <span className="text-xs text-slate-500">در حال ثبت تغییر...</span>}
                     </div>
