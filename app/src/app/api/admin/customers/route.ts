@@ -51,7 +51,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       customers
-    });
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_CUSTOMERS_GET:", error);
     return NextResponse.json(
