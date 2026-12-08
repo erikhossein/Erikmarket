@@ -10,7 +10,7 @@ export function normalizePayoutAmount(value) {
   if (typeof value === "number" && !Number.isFinite(value)) return null;
 
   const raw = String(value).trim();
-  if (!/^\\d{1,10}(?:\\.\\d{1,2})?$/.test(raw)) return null;
+  if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(raw)) return null;
 
   const [whole, fraction = ""] = raw.split(".");
   const cents = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
