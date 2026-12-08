@@ -6,12 +6,14 @@ import { requestZibalPayment, tomanToRial, ZibalRequestRejectedError } from "@/l
 import { parseZibalTrackId } from "@/lib/zibal-track-id.mjs";
 
 
-async function readRequestBody(request: Request): Promise<any | null> {
+async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
   const raw = await request.text();
   if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
   try {
     const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : null;
   } catch { return null; }
 }
 export async function POST(request: Request) {
@@ -22,12 +24,14 @@ export async function POST(request: Request) {
     }
 
     const body: unknown = await readRequestBody(request);
-    if (!body || typeof body !== "object" || Array.isArray(body) ||
-      typeof (body as Record<string, unknown>).orderId !== "string") {
+    if (!body || typeof body.orderId !== "string") {
       return NextResponse.json({ error: "شناسه سفارش معتبر نیست." }, { status: 400 });
     }
 
-    const orderId = (body as { orderId: string }).orderId;
+    const orderId = body.orderId.trim();
+    if (!orderId || orderId.length > 64) {
+      return NextResponse.json({ error: "شناسه سفارش معتبر نیست." }, { status: 400 });
+    }
     const appUrl = process.env.APP_URL?.trim();
     if (!appUrl) {
       return NextResponse.json({ error: "نشانی اصلی سایت برای درگاه تنظیم نشده است." }, { status: 503 });
