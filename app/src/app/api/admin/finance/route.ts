@@ -8,7 +8,7 @@ export async function GET() {
   try {
     await requirePermission("finance.view");
 
-    const [sellers, payouts, payments, items, payoutsPending, payoutsApproved, payoutsPaid] = await Promise.all([
+    const [sellers, payouts, payments, items, payoutsPending, payoutsApproved, payoutsPaid, sellerRefunds, refundedReturns] = await Promise.all([
       prisma.sellerProfile.findMany({
         include: {
           user: {
@@ -76,6 +76,14 @@ export async function GET() {
         by: ["sellerId"],
         where: { status: "PAID" },
         _sum: { amount: true }
+      }),
+      prisma.sellerRefund.groupBy({
+        by: ["sellerId"],
+        _sum: { amount: true }
+      }),
+      prisma.returnRequest.aggregate({
+        where: { status: "REFUNDED" },
+        _sum: { refundDraftAmount: true }
       })
     ]);
 
@@ -94,6 +102,12 @@ export async function GET() {
     const pendingBySeller = sumBySeller(payoutsPending);
     const approvedBySeller = sumBySeller(payoutsApproved);
     const paidBySeller = sumBySeller(payoutsPaid);
+    const refundedBySeller = sumBySeller(sellerRefunds);
+    const totalRefunded = refundedReturns._sum.refundDraftAmount ?? zero;
+    const totalSellerRefunded = sellerRefunds.reduce(
+      (sum, row) => sum.add(row._sum.amount ?? zero),
+      zero
+    );
     const earnedBySeller = new Map<string, Prisma.Decimal>();
     for (const item of items) {
       earnedBySeller.set(
@@ -102,7 +116,8 @@ export async function GET() {
       );
     }
     const sellerBalances = sellers.map(seller => {
-      const earned = earnedBySeller.get(seller.id) ?? zero;
+      const earnedGross = earnedBySeller.get(seller.id) ?? zero;
+      const earned = earnedGross.sub(refundedBySeller.get(seller.id) ?? zero);
       const pending = pendingBySeller.get(seller.id) ?? zero;
       const approved = approvedBySeller.get(seller.id) ?? zero;
       const paid = paidBySeller.get(seller.id) ?? zero;
@@ -128,9 +143,9 @@ export async function GET() {
       payments,
       sellerBalances,
       summary: {
-        grossSales: grossSales.toString(),
-        sellerShare: sellerShare.toString(),
-        platformShare: grossSales.sub(sellerShare).toString(),
+        grossSales: grossSales.sub(totalRefunded).toString(),
+        sellerShare: sellerShare.sub(totalSellerRefunded).toString(),
+        platformShare: grossSales.sub(totalRefunded).sub(sellerShare.sub(totalSellerRefunded)).toString(),
         deliveredItems: items.length,
         sellerCount: sellers.length,
         approvedSellerCount: sellers.filter(
@@ -275,7 +290,7 @@ export async function PATCH(request: Request) {
           // marking a bank transfer as paid. Exclude this payout because its
           // APPROVED amount is already reserved, and count every other open/paid
           // payout against the seller's balance.
-          const [earned, otherPayouts] = await Promise.all([
+          const [earned, refunds, otherPayouts] = await Promise.all([
             tx.orderItem.aggregate({
               where: {
                 sellerId: current.sellerId,
@@ -285,6 +300,10 @@ export async function PATCH(request: Request) {
                 },
               },
               _sum: { sellerAmount: true },
+            }),
+            tx.sellerRefund.aggregate({
+              where: { sellerId: current.sellerId },
+              _sum: { amount: true },
             }),
             tx.sellerPayout.aggregate({
               where: {
@@ -296,7 +315,8 @@ export async function PATCH(request: Request) {
             }),
           ]);
 
-          const earnedAmount = earned._sum.sellerAmount ?? new Prisma.Decimal(0);
+          const earnedAmount = (earned._sum.sellerAmount ?? new Prisma.Decimal(0))
+            .sub(refunds._sum.amount ?? new Prisma.Decimal(0));
           const alreadyCommitted = otherPayouts._sum.amount ?? new Prisma.Decimal(0);
           const remainingBeforeThisPayout = earnedAmount.sub(alreadyCommitted);
           if (remainingBeforeThisPayout.lessThan(current.amount)) {
