@@ -112,7 +112,7 @@ export async function PATCH(request: Request) {
         const sellerRefundTotal = current.refundDraftAmount.lessThan(totalSellerShare)
           ? current.refundDraftAmount
           : totalSellerShare;
-        const sellers = Array.from(sellerTotals.entries()).sort(([a], [b]) => a.localeCompare(b));
+        const sellers = Array.from(sellerTotals.entries()).filter(([, value]) => value.gt(0)).sort(([a], [b]) => a.localeCompare(b));
         let allocated = new Prisma.Decimal(0);
         for (let index = 0; index < sellers.length; index++) {
           const [sellerId, sellerEarned] = sellers[index];
