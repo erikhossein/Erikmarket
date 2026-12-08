@@ -323,6 +323,11 @@ export default function FinanceManager() {
                   <p className="mt-3 text-sm text-gray-700">
                     وضعیت: <strong>{statusText[p.status] || p.status}</strong>
                   </p>
+                  {p.transferReference && (
+                    <p className="mt-2 break-all text-xs text-gray-600">
+                      شناسه انتقال بانکی: {p.transferReference}
+                    </p>
+                  )}
                   {p.description && <p className="mt-2 text-sm text-gray-600">توضیحات فروشنده: {p.description}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {p.status === "PENDING" && (
@@ -359,12 +364,18 @@ export default function FinanceManager() {
                       <button
                         disabled={!!busy}
                         onClick={() => {
-                          if (confirm("پرداخت این تسویه انجام شده است؟")) {
-                            update({
-                              action: "UPDATE_PAYOUT",
-                              payoutId: p.id,
-                              status: "PAID"
-                            }, p.id);
+                          if (confirm("ابتدا انتقال بانکی را انجام داده‌اید؟")) {
+                            const transferReference = prompt("شماره پیگیری یا شناسه انتقال بانکی را وارد کنید:");
+                            if (transferReference?.trim()) {
+                              update({
+                                action: "UPDATE_PAYOUT",
+                                payoutId: p.id,
+                                status: "PAID",
+                                transferReference
+                              }, p.id);
+                            } else {
+                              setMessage("برای ثبت پرداخت، شماره پیگیری انتقال بانکی الزامی است.");
+                            }
                           }
                         }}
                         className={button + " bg-blue-700 text-white"}
