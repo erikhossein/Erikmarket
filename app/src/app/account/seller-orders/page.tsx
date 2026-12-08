@@ -145,7 +145,7 @@ export default function SellerOrdersPage() {
 
                   <div className="divide-y divide-slate-100">
                     {order.items.map((item) => (
-                      <div key={item.id} className="flex items-center gap-3 p-4">
+                      <div key={item.id} className="flex flex-wrap items-center gap-3 p-4">
                         {item.product?.images?.[0]?.url ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={item.product.images[0].url} alt={item.product.images[0].altText || item.productName} className="h-16 w-16 rounded-xl border object-cover" />
@@ -153,10 +153,10 @@ export default function SellerOrdersPage() {
                           <div className="grid h-16 w-16 place-items-center rounded-xl bg-slate-100 text-xl">📦</div>
                         )}
                         <div className="min-w-0 flex-1">
-                          <div className="font-bold">{item.productName}</div>
+                          <div className="break-words font-bold">{item.productName}</div>
                           <div className="mt-1 text-xs text-slate-500">تعداد: {item.quantity} × {money(item.unitPrice)}</div>
                         </div>
-                        <div className="text-left text-sm font-bold">{money(Number(item.unitPrice) * item.quantity)}</div>
+                        <div className="shrink-0 text-left text-sm font-bold">{money(Number(item.unitPrice) * item.quantity)}</div>
                       </div>
                     ))}
                   </div>
