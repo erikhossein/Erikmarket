@@ -151,7 +151,7 @@ export default async function ProductPage({ params }: Props) {
                 </div>
               )}
               <div className="mt-8">
-                <AddToCart product={{ id: product.id, name: product.name, slug: product.slug, price: Number(product.price), image: product.images[0]?.url || "" }} />
+                <AddToCart product={{ id: product.id, name: product.name, slug: product.slug, price: Number(product.price), image: product.images[0]?.url || "", stock: product.stock }} />
               </div>
             </section>
           </div>
