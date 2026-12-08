@@ -31,8 +31,9 @@
 - The admin reconciliation screen is implemented for stale attempts. It can server-side verify attempts that have a saved Zibal `trackId`, and it records the operator action in the admin audit log.
 - There is not yet an automated inquiry worker. An attempt left as `PENDING` / `ZIBAL_REQUESTING` has no saved `trackId`; an operator must reconcile it against the Zibal merchant panel before changing its state.
 - Never change an uncertain attempt to `FAILED` merely because the customer did not return to the site or the HTTP request timed out; the gateway may have created a trackId or collected funds.
+- The admin reconciliation screen exposes a controlled `MARK_FAILED_MANUAL` action for `PENDING` / `ZIBAL_REQUESTING` attempts with no `trackId`, only after they are at least 10 minutes old. It requires `finance.manage`, operator evidence (10–500 characters), and explicit confirmation that the Zibal merchant panel shows no payment. The transition is conditional/transactional and writes an admin audit log. This action records a confirmed non-payment; it does not manually settle a payment as successful.
 - For verification result 201, use an authoritative inquiry record to confirm the amount, order/trackId, and transaction reference before any manual settlement. Do not infer success from 201 alone.
-- For attempts with a saved trackId, use the admin reconciliation action: it records the operator, provider response, decision, reference, and timestamp in the admin audit log. For trackId-less attempts, the admin screen only flags the case; manual evidence capture and a controlled resolution action are not yet implemented. Preserve the provider-panel evidence in the support/operations record and do not alter payment state until it is authoritative.
+- For attempts with a saved trackId, use the admin reconciliation action: it records the operator, provider response, decision, reference, and timestamp in the admin audit log. For trackId-less attempts, first inspect the Zibal merchant panel and preserve the authoritative evidence. Only when the panel confirms that no payment was created or collected may an authorized finance operator use the admin action to mark the stale attempt failed. Never use this action when the outcome is uncertain.
 - Do not retry or create another payment while the first attempt is unresolved.
 
 ## Marketplace accounting
@@ -66,7 +67,8 @@ Not yet accepted for live commerce:
 - [x] Conservative handling of ambiguous request/verification outcomes
 - [ ] Zibal merchant key configured as a secret environment variable
 - [ ] Confirm current request, verify, and inquiry contract against Zibal's official documentation
-- [ ] Automated inquiry/reconciliation and admin audit workflow
+- [x] Admin audit workflow for trackId-backed verification and controlled manual failure resolution of trackId-less attempts
+- [ ] Automated inquiry worker for stale attempts
 - [ ] Test-mode and production-mode end-to-end transactions
 - [ ] Validate domain/IP allowlisting with Zibal
 - [ ] Test stock reservation, cancellation, expiry, and refund paths
