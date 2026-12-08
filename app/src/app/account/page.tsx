@@ -266,7 +266,7 @@ export default function AccountPage() {
               <div className="section-card">
                 <div className="section-heading">
                   <h2>آخرین سفارش‌ها</h2>
-                  <button onClick={() => setActive("orders")}>مشاهده همه</button>
+                  <Link href="/account/orders" className="text-xs font-bold text-emerald-700 hover:underline">مشاهده همه</Link>
                 </div>
                 {recentOrders.length ? (
                   <div className="recent-orders">
