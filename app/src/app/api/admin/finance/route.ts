@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma, PayoutStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { normalizeTransferReference } from "@/lib/payout-validation.mjs";
 
 export async function GET() {
   try {
@@ -223,6 +224,7 @@ export async function PATCH(request: Request) {
       const payoutId = typeof input.payoutId === "string" ? input.payoutId : "";
       const status = typeof input.status === "string" ? input.status : "";
       const reason = typeof input.reason === "string" ? input.reason.trim().slice(0, 1000) : "";
+      const transferReference = normalizeTransferReference(input.transferReference);
 
       if (
         !payoutId ||
@@ -237,6 +239,13 @@ export async function PATCH(request: Request) {
       if (status === "REJECTED" && !reason) {
         return NextResponse.json(
           { success: false, message: "دلیل رد تسویه الزامی است" },
+          { status: 400 }
+        );
+      }
+
+      if (status === "PAID" && !transferReference) {
+        return NextResponse.json(
+          { success: false, message: "شماره پیگیری یا شناسه انتقال بانکی برای ثبت پرداخت الزامی است" },
           { status: 400 }
         );
       }
@@ -265,7 +274,8 @@ export async function PATCH(request: Request) {
           where: { id: payoutId, status: current.status },
           data: {
             status: nextStatus,
-            processedAt: new Date()
+            processedAt: new Date(),
+            ...(nextStatus === "PAID" ? { transferReference } : {})
           }
         });
 
@@ -286,7 +296,8 @@ export async function PATCH(request: Request) {
               amount: Number(current.amount),
               previousStatus: current.status,
               newStatus: nextStatus,
-              reason: reason || null
+              reason: reason || null,
+              transferReference: nextStatus === "PAID" ? transferReference : null
             }
           }
         });
