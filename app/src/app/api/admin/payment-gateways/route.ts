@@ -4,6 +4,19 @@ import { requirePermission } from "@/lib/permissions";
 
 const GATEWAY_CODE = "ZIBAL";
 
+async function readGatewayBody(request: Request): Promise<Record<string, unknown> | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET() {
   try {
     await requirePermission("orders.view");
@@ -54,7 +67,8 @@ export async function POST() {
 export async function PATCH(request: Request) {
   try {
     const admin = await requirePermission("orders.manage");
-    const body = await request.json();
+    const body = await readGatewayBody(request);
+    if (!body) return NextResponse.json({ error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const current = await prisma.paymentGateway.findUnique({
       where: { code: GATEWAY_CODE },
       select: { id: true, isTest: true, isActive: true },
