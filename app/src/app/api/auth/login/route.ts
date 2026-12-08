@@ -10,9 +10,14 @@ export async function POST(request: Request) {
     const identifier = String(body.identifier ?? "").trim().toLowerCase();
     const password = String(body.password ?? "");
 
-    if (!identifier || !password) {
+    if (
+      !identifier ||
+      identifier.length > 254 ||
+      !password ||
+      Buffer.byteLength(password, "utf8") > 72
+    ) {
       return NextResponse.json(
-        { error: "ایمیل یا شماره موبایل و رمز عبور الزامی است." },
+        { error: "اطلاعات ورود معتبر نیست." },
         { status: 400 }
       );
     }
