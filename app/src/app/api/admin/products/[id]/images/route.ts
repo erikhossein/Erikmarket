@@ -38,6 +38,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const writtenFiles: string[] = [];
+
   try {
     await requirePermission("products.manage");
     const { id } = await context.params;
@@ -53,18 +55,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (!files.length || files.length > 10)
       return NextResponse.json({ error: "تعداد تصاویر باید بین ۱ تا ۱۰ باشد" }, { status: 400 });
 
-    await mkdir(dir, { recursive: true });
+    if (files.some((file) => file.size === 0 || file.size > maxSize))
+      return NextResponse.json({ error: "حجم هر تصویر باید بیشتر از صفر و حداکثر ۵ مگابایت باشد" }, { status: 400 });
 
-    const count = await prisma.productImage.count({ where: { productId: id } });
-    if (count + files.length > 20)
-      return NextResponse.json({ error: "حداکثر ۲۰ تصویر برای هر محصول مجاز است" }, { status: 400 });
-
-    const images: ProductImage[] = [];
-
+    // Validate every file before writing any of them, so a bad later file
+    // cannot leave a partially uploaded batch behind.
+    const validated = [];
     for (const file of files) {
-      if (file.size > maxSize || file.size === 0)
-        return NextResponse.json({ error: "حجم هر تصویر باید حداکثر ۵ مگابایت باشد" }, { status: 400 });
-
       const buffer = Buffer.from(await file.arrayBuffer());
       if (!validImage(buffer))
         return NextResponse.json({ error: "فایل تصویر معتبر نیست" }, { status: 400 });
@@ -72,23 +69,44 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       const ext = buffer[0] === 0xff ? "jpg" :
         buffer[0] === 0x89 ? "png" : "webp";
       const filename = `${randomUUID()}.${ext}`;
-
-      await writeFile(path.join(dir, filename), buffer);
-
-      const image = await prisma.productImage.create({
-        data: {
-          productId: id,
-          url: `/uploads/products/${filename}`,
-          sortOrder: count + images.length,
-          isPrimary: count === 0 && images.length === 0,
-        },
-      });
-
-      images.push(image);
+      validated.push({ buffer, filename, url: `/uploads/products/${filename}` });
     }
+
+    await mkdir(dir, { recursive: true });
+    for (const item of validated) {
+      const filePath = path.join(dir, item.filename);
+      await writeFile(filePath, item.buffer, { flag: "wx" });
+      writtenFiles.push(filePath);
+    }
+
+    // Count and insert under one serializable transaction to prevent two
+    // concurrent upload batches from exceeding the per-product image limit.
+    const images = await prisma.$transaction(async (tx) => {
+      const count = await tx.productImage.count({ where: { productId: id } });
+      if (count + validated.length > 20) {
+        throw new Error("PRODUCT_IMAGE_LIMIT");
+      }
+
+      const created: ProductImage[] = [];
+      for (const [index, item] of validated.entries()) {
+        created.push(await tx.productImage.create({
+          data: {
+            productId: id,
+            url: item.url,
+            sortOrder: count + index,
+            isPrimary: count === 0 && index === 0,
+          },
+        }));
+      }
+      return created;
+    }, { isolationLevel: "Serializable" });
 
     return NextResponse.json({ success: true, images });
   } catch (error) {
+    await Promise.all(writtenFiles.map((filePath) => unlink(filePath).catch(() => {})));
+    if (error instanceof Error && error.message === "PRODUCT_IMAGE_LIMIT") {
+      return NextResponse.json({ error: "حداکثر ۲۰ تصویر برای هر محصول مجاز است" }, { status: 409 });
+    }
     console.error("PRODUCT_IMAGE_UPLOAD:", error);
     return NextResponse.json({ error: "خطا در آپلود تصاویر" }, { status: 500 });
   }
