@@ -163,6 +163,7 @@ export default function SellerFinancePage() {
           {payouts.length === 0 ? (
             <p className="p-8 text-center text-sm text-slate-500">هنوز درخواست تسویه‌ای ثبت نکرده‌اید.</p>
           ) : (
+            <>
             <div className="space-y-3 p-3 md:hidden">
               {payouts.map((payout) => (
                 <article key={payout.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -199,6 +200,7 @@ export default function SellerFinancePage() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </section>
       </div>
