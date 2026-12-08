@@ -132,7 +132,7 @@ export default function ReturnRequestsAdmin() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black">درخواست‌های مرجوعی</h1>
+          <h1 className="break-words text-xl font-black sm:text-2xl">درخواست‌های مرجوعی</h1>
           <p className="mt-1 text-sm text-slate-500">بررسی درخواست‌ها و ثبت وضعیت دریافت کالای مرجوعی</p>
         </div>
         <button onClick={() => void load()} className="rounded-lg border bg-white px-4 py-2 text-sm">بروزرسانی</button>
@@ -142,11 +142,11 @@ export default function ReturnRequestsAdmin() {
         items.length === 0 ? <p className="rounded-xl bg-white p-6 text-slate-500">درخواستی ثبت نشده است.</p> :
         <div className="space-y-4">
           {items.map((item) => (
-            <article key={item.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-bold">سفارش {item.order.orderNumber}</h2>
-                  <p className="mt-1 text-sm text-slate-500">{item.user.name} · {item.user.phone || item.user.email || "بدون اطلاعات تماس"}</p>
+            <article key={item.id} className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="break-words font-bold">سفارش {item.order.orderNumber}</h2>
+                  <p className="mt-1 break-words text-sm text-slate-500">{item.user.name} · {item.user.phone || item.user.email || "بدون اطلاعات تماس"}</p>
                 </div>
                 <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{statusLabels[item.status] || item.status}</span>
               </div>
@@ -155,8 +155,8 @@ export default function ReturnRequestsAdmin() {
                 <p>مبلغ سفارش: {Number(item.order.totalAmount).toLocaleString("fa-IR")} تومان</p>
                 <p>ثبت: {new Date(item.createdAt).toLocaleDateString("fa-IR")}</p>
               </div>
-              {item.description && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm">{item.description}</p>}
-              {item.adminNote && <p className="mt-2 text-sm text-slate-600">یادداشت قبلی: {item.adminNote}</p>}
+              {item.description && <p className="mt-3 break-words rounded-lg bg-slate-50 p-3 text-sm">{item.description}</p>}
+              {item.adminNote && <p className="mt-2 break-words text-sm text-slate-600">یادداشت قبلی: {item.adminNote}</p>}
               {["PENDING", "APPROVED"].includes(item.status) && (
                 <div className="mt-4 border-t pt-4">
                   <label className="block text-sm font-medium" htmlFor={`note-${item.id}`}>یادداشت مدیر</label>
@@ -171,7 +171,7 @@ export default function ReturnRequestsAdmin() {
                 </div>
               )}
               {item.status === "RECEIVED" && (
-                <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+                <div className="mt-4 min-w-0 rounded-lg border border-amber-200 bg-amber-50 p-3 sm:p-4">
                   <h3 className="font-bold text-sm">پیش‌نویس مالی بازپرداخت</h3>
                   <p className="mt-1 text-xs text-amber-800">این مبلغ صرفاً برای بررسی داخلی ثبت می‌شود و به معنی تأیید نهایی یا انتقال وجه نیست.</p>
                   {canManageRefundDraft ? (
