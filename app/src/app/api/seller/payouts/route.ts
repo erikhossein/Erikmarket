@@ -19,7 +19,7 @@ async function getApprovedSeller() {
 }
 
 async function getBalance(sellerId: string, db: typeof prisma | Prisma.TransactionClient) {
-  const [earned, payouts] = await Promise.all([
+  const [earned, refunds, payouts] = await Promise.all([
     db.orderItem.aggregate({
       where: {
         sellerId,
@@ -29,6 +29,10 @@ async function getBalance(sellerId: string, db: typeof prisma | Prisma.Transacti
         },
       },
       _sum: { sellerAmount: true },
+    }),
+    db.sellerRefund.aggregate({
+      where: { sellerId },
+      _sum: { amount: true },
     }),
     db.sellerPayout.groupBy({
       by: ["status"],
@@ -43,7 +47,9 @@ async function getBalance(sellerId: string, db: typeof prisma | Prisma.Transacti
   const amountFor = (status: string) =>
     payouts.find((item) => item.status === status)?._sum.amount ?? new Prisma.Decimal(0);
 
-  const earnedAmount = earned._sum.sellerAmount ?? new Prisma.Decimal(0);
+  const earnedGross = earned._sum.sellerAmount ?? new Prisma.Decimal(0);
+  const refunded = refunds._sum.amount ?? new Prisma.Decimal(0);
+  const earnedAmount = earnedGross.sub(refunded);
   const pending = amountFor("PENDING");
   const approved = amountFor("APPROVED");
   const paid = amountFor("PAID");
