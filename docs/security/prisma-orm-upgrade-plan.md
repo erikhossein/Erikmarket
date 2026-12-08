@@ -10,7 +10,8 @@
 - Added the PostgreSQL migration lock file and preserved incremental migration history.
 - Replaced removed Prisma DMMF runtime metadata usages with explicit typed fields and enums.
 - Updated TypeScript target and ESLint exclusions for generated client code.
-- Added CI checks for Prisma generate/validate, clean PostgreSQL 16 migration deploy/status, ESLint, tests, TypeScript, and production build.
+- Added CI checks for Prisma generate/validate, clean PostgreSQL 16 migration deploy/status, schema drift detection, blocking npm audits, ESLint, tests, TypeScript, and production build.
+- CI uses read-only repository permissions and cancels superseded runs for the same branch to avoid unnecessary parallel PostgreSQL jobs.
 - Pinned a compatible `effect` override after audit findings and verified zero reported npm audit vulnerabilities in the successful run.
 
 ## Branch synchronization
@@ -25,8 +26,8 @@ The CI PostgreSQL service is disposable and empty. Successful migration deployme
 
 ## Remaining before production adoption
 
-1. Reconcile this branch with the five return-request commits now present on `main`. The branch implementation includes stricter request validation and prevents duplicate requests after a refund; preserve those safeguards.
-2. Open and review a pull request after the branch is synchronized. Do not merge or deploy merely because CI is green.
+1. Review the open draft [Pull Request #1](https://github.com/erikhossein/Erikmarket/pull/1), which currently contains the full migration branch and is intentionally not merged.
+2. Wait for the latest CI run to verify the stricter npm audit gates and database-schema drift check.
 3. Inspect the existing production database migration history and schema using the read-only procedure in [the production adoption runbook](./prisma-production-adoption.md).
 4. Test the chosen adoption procedure against a restored backup. Only then schedule production migration with an explicit maintenance window.
 
