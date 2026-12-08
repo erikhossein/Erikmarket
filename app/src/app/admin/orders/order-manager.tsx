@@ -116,7 +116,7 @@ export default function OrderManager() {
   }, [load]);
 
   async function changeStatus(order: Order, status: string) {
-    if (status === order.status) return;
+    if (busy || status === order.status) return;
 
     if (!window.confirm(
       `وضعیت سفارش ${order.orderNumber} به «${statusLabels[status] || status}» تغییر کند؟`
@@ -251,10 +251,11 @@ export default function OrderManager() {
 
           <button
             type="button"
+            disabled={loading || !!busy}
             onClick={load}
-            className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white md:col-span-3"
+            className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 md:col-span-3"
           >
-            تازه‌سازی سفارش‌ها
+            {loading ? "در حال دریافت..." : "تازه‌سازی سفارش‌ها"}
           </button>
         </div>
       </div>
