@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { Prisma, PayoutStatus } from "@prisma/client";
+import { Prisma, PayoutStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { normalizeTransferReference } from "@/lib/payout-validation.mjs";
