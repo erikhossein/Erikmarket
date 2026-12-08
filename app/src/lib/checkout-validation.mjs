@@ -2,12 +2,14 @@ export function isValidCheckoutCart(cart) {
   return (
     Array.isArray(cart) &&
     cart.length > 0 &&
+    cart.length <= 100 &&
     cart.every(
       (item) =>
         item !== null &&
         typeof item === "object" &&
         typeof item.id === "string" &&
         item.id.trim().length > 0 &&
+        item.id.length <= 128 &&
         Number.isSafeInteger(item.quantity) &&
         item.quantity >= 1 &&
         item.quantity <= 99
@@ -16,7 +18,7 @@ export function isValidCheckoutCart(cart) {
 }
 
 export function parseCheckoutItems(items) {
-  if (!Array.isArray(items) || items.length === 0) return null;
+  if (!Array.isArray(items) || items.length === 0 || items.length > 100) return null;
 
   const quantities = new Map();
   for (const item of items) {
@@ -26,6 +28,7 @@ export function parseCheckoutItems(items) {
       Array.isArray(item) ||
       typeof item.productId !== "string" ||
       item.productId.trim().length === 0 ||
+      item.productId.length > 128 ||
       !Number.isSafeInteger(item.quantity) ||
       item.quantity < 1 ||
       item.quantity > 99
