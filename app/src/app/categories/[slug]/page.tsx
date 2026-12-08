@@ -86,14 +86,14 @@ export default async function CategoryPage({ params }: Props) {
   return (
     <main dir="rtl" className="min-h-screen bg-[#faf9f6] px-5 py-8 text-[#20251f]">
       <div className="mx-auto max-w-7xl">
-        <nav className="text-sm text-gray-500">
+        <nav className="flex flex-wrap items-center gap-y-1 break-words text-sm text-gray-500">
           <Link href="/">صفحه اصلی</Link>
           <span className="mx-2">/</span>
           <Link href="/products">فروشگاه</Link>
           {category.ancestors.map(ancestor => <span key={ancestor.slug}><span className="mx-2">/</span><Link href={`/categories/${ancestor.slug}`} className="hover:underline">{ancestor.name}</Link></span>)}
         </nav>
-        <header className="my-8 rounded-2xl border bg-white p-6">
-          <h1 className="text-3xl font-black">{category.name}</h1>
+        <header className="my-8 rounded-2xl border bg-white p-4 sm:p-6">
+          <h1 className="break-words text-2xl font-black sm:text-3xl">{category.name}</h1>
           <p className="mt-3 text-gray-600">محصولات دسته‌بندی {category.name} در Eriksport</p>
         </header>
         {category.children.length > 0 && (
@@ -104,21 +104,21 @@ export default async function CategoryPage({ params }: Props) {
             </div>
           </section>
         )}
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="text-xl font-bold">محصولات {category.name}</h2>
-          <Link href={`/products?categoryId=${category.id}`} className="text-sm text-[var(--site-primary)] hover:underline">مشاهده همه محصولات</Link>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="min-w-0 break-words text-lg font-bold sm:text-xl">محصولات {category.name}</h2>
+          <Link href={`/products?categoryId=${category.id}`} className="shrink-0 text-xs text-[var(--site-primary)] hover:underline sm:text-sm">مشاهده همه محصولات</Link>
         </div>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
           {category.products.map(product => (
-            <Link key={product.id} href={`/products/${product.slug}`} className="overflow-hidden rounded-2xl border bg-white">
+            <Link key={product.id} href={`/products/${product.slug}`} className="min-w-0 overflow-hidden rounded-2xl border bg-white">
               <div className="aspect-square bg-gray-100">
                 {product.images[0]?.url ? <img src={product.images[0].url} alt={product.images[0].altText || product.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-gray-400">بدون تصویر</div>}
               </div>
-              <div className="p-4">
+              <div className="min-w-0 p-3 sm:p-4">
                 <p className="text-xs text-gray-500">{product.category.name}</p>
                 {product.brand && <p className="text-xs text-gray-500">{product.brand.name}</p>}
-                <h3 className="mt-2 font-bold">{product.name}</h3>
-                <p className="mt-4 font-black text-[var(--site-primary)]">{Number(product.price).toLocaleString("fa-IR")} تومان</p>
+                <h3 className="mt-2 break-words font-bold">{product.name}</h3>
+                <p className="mt-4 break-words text-sm font-black text-[var(--site-primary)] sm:text-base">{Number(product.price).toLocaleString("fa-IR")} تومان</p>
               </div>
             </Link>
           ))}
