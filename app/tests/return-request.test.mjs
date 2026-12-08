@@ -26,4 +26,5 @@ test("prevents duplicate active return requests", () => {
   assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "PENDING" }]), false);
   assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "APPROVED" }]), false);
   assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "REJECTED" }]), true);
+  assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "REFUNDED" }]), false);
 });
