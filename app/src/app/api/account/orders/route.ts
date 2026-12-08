@@ -34,7 +34,7 @@ export async function GET() {
     return NextResponse.json({
       orders: ordersWithPaymentStatus,
       itemsField: "items",
-    });
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("CUSTOMER_ORDERS_ERROR:", error);
 
