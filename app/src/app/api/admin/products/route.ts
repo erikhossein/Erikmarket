@@ -335,7 +335,9 @@ export async function PATCH(request: Request) {
             description: description || null,
             price,
             compareAtPrice,
-            stock,
+            // Approved product inventory is managed only through the inventory
+            // endpoint; never queue a stale stock snapshot in a product revision.
+            stock: product.stock,
             status: "PENDING" as const,
             reviewNote: null,
             reviewedById: null,
@@ -439,7 +441,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({
         success: true,
         message: product.status === "APPROVED"
-          ? "تغییرات برای بررسی ثبت شد"
+          ? "تغییرات مشخصات محصول برای بررسی ثبت شد؛ مدیریت موجودی از بخش انبار انجام می‌شود"
           : "محصول ویرایش شد",
         product: result
       });
@@ -479,12 +481,9 @@ export async function PATCH(request: Request) {
 
       await prisma.$transaction(async tx => {
         if (action === "APPROVE_REVISION") {
-          const currentProduct = await tx.product.findUnique({
-            where: { id: productId },
-            select: { stock: true }
-          });
-          if (!currentProduct) throw new Error("PRODUCT_NOT_FOUND");
-
+          // Product revisions contain catalog fields only. Stock may have changed
+          // since the revision was submitted due to sales or inventory operations,
+          // so applying revision.stock here could overwrite the live inventory.
           await tx.product.update({
             where: { id: productId },
             data: {
@@ -492,25 +491,9 @@ export async function PATCH(request: Request) {
               description: revision.description,
               price: revision.price,
               compareAtPrice: revision.compareAtPrice,
-              stock: revision.stock,
               ...(revision.categoryId ? { categoryId: revision.categoryId } : {})
             }
           });
-
-          if (currentProduct.stock !== revision.stock) {
-            await tx.stockMovement.create({
-              data: {
-                productId,
-                actorId: admin.id,
-                type: revision.stock > currentProduct.stock ? "IN" : "OUT",
-                quantity: Math.abs(revision.stock - currentProduct.stock),
-                previousStock: currentProduct.stock,
-                newStock: revision.stock,
-                reason: "اعمال تغییرات موجودی محصول",
-                note: "تأیید ویرایش محصول توسط مدیر"
-              }
-            });
-          }
 
             if (Array.isArray(revision.attributeValues)) {
               const revisionAttributes = revision.attributeValues as Array<{
