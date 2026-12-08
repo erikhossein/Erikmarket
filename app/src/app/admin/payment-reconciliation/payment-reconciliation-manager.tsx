@@ -58,6 +58,30 @@ export default function PaymentReconciliationManager() {
     }
   }
 
+  async function markFailedManually(paymentId: string) {
+    const evidence = window.prompt("پس از بررسی پنل پذیرنده زیبال و اطمینان از اینکه هیچ وجهی دریافت نشده، نتیجه بررسی را بنویسید:");
+    if (!evidence?.trim() || evidence.trim().length < 10) return;
+    if (!window.confirm("تأیید می‌کنی که در پنل زیبال هیچ پرداختی برای این سفارش ثبت نشده و اجازه می‌دهی تلاش پرداخت ناموفق شود؟")) return;
+
+    setVerifyingId(paymentId);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/payment-reconciliation/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentId, action: "MARK_FAILED_MANUAL", evidence: evidence.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "ثبت نتیجه بررسی دستی ناموفق بود");
+      setNotice(data.message || "نتیجه بررسی دستی ثبت شد.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "خطا در ثبت نتیجه بررسی دستی");
+    } finally {
+      setVerifyingId(null);
+    }
+  }
   useEffect(() => { void load(); }, []);
 
   return (
@@ -109,6 +133,17 @@ export default function PaymentReconciliationManager() {
                 >
                   {verifyingId === payment.id ? "در حال استعلام از زیبال..." : "استعلام و تطبیق با زیبال"}
                 </button>
+              ) : payment.gateway === "ZIBAL_REQUESTING" && !payment.referenceId && canVerifyPayments ? (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-amber-700">ابتدا پنل پذیرنده زیبال را بررسی کن. فقط اگر مطمئن شدی وجهی دریافت نشده، نتیجه را ثبت کن.</p>
+                  <button
+                    onClick={() => void markFailedManually(payment.id)}
+                    disabled={verifyingId !== null || payment.ageMinutes < 10}
+                    className="rounded-xl border border-amber-600 px-4 py-2 text-sm font-bold text-amber-800 disabled:opacity-50"
+                  >
+                    {verifyingId === payment.id ? "در حال ثبت..." : "ثبت عدم پرداخت پس از بررسی زیبال"}
+                  </button>
+                </div>
               ) : payment.gateway !== "ZIBAL" || !payment.referenceId ? (
                 <p className="text-xs font-medium text-amber-700">این مورد شناسه پیگیری ندارد؛ از پنل پذیرنده زیبال بررسی شود.</p>
               ) : !canVerifyPayments ? (
