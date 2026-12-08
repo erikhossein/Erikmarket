@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { ProductImage } from "@prisma/client";
+import type { ProductImage } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { mkdir, writeFile, unlink } from "fs/promises";
