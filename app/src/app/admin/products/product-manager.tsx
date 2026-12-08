@@ -353,7 +353,7 @@ async function load() {
     });
   }, [products, search, filter]);
 
-  const card = "rounded-2xl border border-gray-200 bg-white p-4 shadow-sm";
+  const card = "min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-4";
   const button = "rounded-xl px-3 py-2 text-sm font-bold disabled:opacity-50";
 
   if (loading && products.length === 0) {
@@ -361,7 +361,7 @@ async function load() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-gray-50 p-4 md:p-8">
+    <main dir="rtl" className="min-h-screen min-w-0 bg-gray-50 p-3 sm:p-4 md:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
 
   
@@ -373,7 +373,7 @@ async function load() {
       </div>
 
       {showCreateForm && (
-        <form onSubmit={createProduct} className="space-y-4 rounded-2xl border bg-white p-5 shadow-sm">
+        <form onSubmit={createProduct} className="min-w-0 space-y-4 rounded-2xl border bg-white p-3 shadow-sm sm:p-5">
           <h2 className="text-xl font-black">افزودن محصول جدید</h2>
           <div className="grid gap-3 md:grid-cols-2">
             <input required placeholder="نام محصول" className="rounded-xl border p-3"
@@ -447,7 +447,7 @@ async function load() {
             </section>
           )}
           <p className="text-sm text-gray-500">محصول پس از ثبت در وضعیت پیش‌نویس قرار می‌گیرد.</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button disabled={busy === "create"} className="rounded-xl bg-green-700 px-5 py-3 font-bold text-white disabled:opacity-50">
               {busy === "create" ? "در حال ثبت..." : "ثبت محصول"}
             </button>
@@ -460,7 +460,7 @@ async function load() {
 
       <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-black text-gray-900">
+            <h1 className="break-words text-xl font-black text-gray-900 sm:text-2xl">
               مدیریت محصولات
             </h1>
             <p className="mt-1 text-sm text-gray-500">
@@ -550,7 +550,7 @@ async function load() {
                 </span>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-gray-50 p-3">
+              <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-gray-50 p-3 sm:gap-3">
                 <div>
                   <p className="text-xs text-gray-500">قیمت</p>
                   <p className="mt-1 font-bold">
