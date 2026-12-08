@@ -44,6 +44,11 @@ export async function GET(request: Request) {
       return orderRedirect(payment.orderId, "failed");
     }
 
+    if (!payment.amount.equals(payment.order.totalAmount)) {
+      console.error("ZIBAL_CALLBACK_ORDER_AMOUNT_MISMATCH:", payment.id);
+      return orderRedirect(payment.orderId, "review");
+    }
+
     // The browser callback query is untrusted. Verify with Zibal regardless
     // of its success parameter before changing any local payment state.
     const verified = await verifyZibalPayment(trackId);
