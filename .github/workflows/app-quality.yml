@@ -29,6 +29,11 @@ jobs:
       - name: Install dependencies
         id: install
         run: npm ci
+      - name: Audit npm dependencies
+        id: dependency_audit
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node -e 'const r=require("/tmp/npm-audit.json"); const v=r.vulnerabilities||{}; console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, packages:Object.entries(v).map(([name,item])=>({name,severity:item.severity,range:item.range,fixAvailable:item.fixAvailable,via:item.via.map(x=>typeof x==="string"?x:{title:x.title,url:x.url,range:x.range})}))},null,2))'
       - name: Generate Prisma Client
         id: prisma_generate
         run: npx prisma generate
