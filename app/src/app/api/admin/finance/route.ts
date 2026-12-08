@@ -293,10 +293,10 @@ export async function PATCH(request: Request) {
           throw new Error("INVALID_PAYOUT_TRANSITION");
         }
 
-        if (nextStatus === "PAID") {
-          // Recheck the seller's currently eligible earnings immediately before
-          // marking a bank transfer as paid. Exclude this payout because its
-          // APPROVED amount is already reserved, and count every other open/paid
+        if (nextStatus === "APPROVED" || nextStatus === "PAID") {
+          // Recheck the seller's currently eligible earnings before approval
+          // and again before marking a bank transfer as paid. Exclude this payout
+          // because it is being evaluated now, and count every other open/paid
           // payout against the seller's balance.
           const [earned, refunds, otherPayouts] = await Promise.all([
             tx.orderItem.aggregate({
