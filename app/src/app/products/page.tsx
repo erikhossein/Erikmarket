@@ -52,18 +52,18 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
         <div className="mb-8 rounded-3xl bg-[#e8e4dc] px-6 py-8 sm:px-10 sm:py-11">
           <p className="text-xs font-bold tracking-widest text-[#a36c58]">DISCOVER ERIKSPORT</p>
-          <h1 className="mt-3 text-3xl font-black text-[#26372c] sm:text-4xl">فروشگاه اریـک‌اسپورت</h1>
+          <h1 className="mt-3 text-2xl font-black text-[#26372c] sm:text-4xl">فروشگاه اریـک‌اسپورت</h1>
           <p className="mt-3 max-w-xl text-sm leading-7 text-[#667168]">محصول موردنظرت را پیدا کن؛ از پوشاک و کفش تا محصولات آرایشی و بهداشتی.</p>
-          <form action="/products" className="mt-6 flex max-w-2xl gap-2 rounded-2xl bg-white p-2 shadow-sm">
+          <form action="/products" className="mt-6 flex w-full max-w-2xl gap-2 rounded-2xl bg-white p-1.5 shadow-sm sm:p-2">
             {categoryId && <input type="hidden" name="categoryId" value={categoryId} />}
             {brandId && <input type="hidden" name="brandId" value={brandId} />}
             <input name="search" type="search" defaultValue={search} placeholder="نام محصول، برند یا کلمه کلیدی..." className="min-w-0 flex-1 rounded-xl bg-transparent px-4 py-3 text-sm outline-none" />
-            <button className="rounded-xl bg-[#26372c] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#354a3b]">جستجو</button>
+            <button className="shrink-0 rounded-xl bg-[#26372c] px-3 py-3 text-xs font-bold text-white transition hover:bg-[#354a3b] sm:px-6 sm:text-sm">جستجو</button>
           </form>
         </div>
 
         <div className="grid gap-8 lg:grid-cols-[230px_1fr]">
-          <aside className="h-fit rounded-3xl border border-[#e9e7e1] bg-white p-5">
+          <aside className="h-fit max-h-72 overflow-y-auto rounded-3xl border border-[#e9e7e1] bg-white p-4 sm:p-5 lg:max-h-none lg:overflow-visible">
             <div className="flex items-center justify-between"><h2 className="font-black">دسته‌بندی‌ها</h2><Link href="/products" className="text-[11px] font-bold text-[#a36c58]">پاک‌کردن</Link></div>
             <div className="mt-4 space-y-1">
               <Link href="/products" className={`block rounded-xl px-3 py-2.5 text-sm ${!categoryId ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>همه دسته‌ها</Link>
@@ -92,7 +92,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                       {product.stock <= 3 ? <span className="absolute right-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-bold text-[#a36c58]">تعداد محدود</span> : null}
                       {product.compareAtPrice && Number(product.compareAtPrice) > Number(product.price) ? <span className="absolute left-3 top-3 rounded-full bg-[#a65343] px-3 py-1.5 text-[10px] font-bold text-white">پیشنهاد ویژه</span> : null}
                     </div>
-                    <div className="p-4 sm:p-5"><p className="text-[11px] text-[#969a93]">{product.category.name}</p>{product.brand ? <p className="mt-1 text-[11px] text-[#969a93]">{product.brand.name}</p> : null}<h3 className="mt-2 line-clamp-2 min-h-12 text-sm font-bold leading-6 text-[#29352c]">{product.name}</h3><div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1"><p className="text-sm font-black text-[#26372c]">{Number(product.price).toLocaleString("fa-IR")} <span className="text-[10px] font-medium text-[#8b9189]">تومان</span></p>{product.compareAtPrice && Number(product.compareAtPrice) > Number(product.price) ? <del className="text-[11px] text-[#a0a49d]">{Number(product.compareAtPrice).toLocaleString("fa-IR")}</del> : null}</div></div>
+                    <div className="p-3 sm:p-5"><p className="text-[11px] text-[#969a93]">{product.category.name}</p>{product.brand ? <p className="mt-1 text-[11px] text-[#969a93]">{product.brand.name}</p> : null}<h3 className="mt-2 line-clamp-2 min-h-12 text-sm font-bold leading-6 text-[#29352c]">{product.name}</h3><div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1"><p className="text-sm font-black text-[#26372c]">{Number(product.price).toLocaleString("fa-IR")} <span className="text-[10px] font-medium text-[#8b9189]">تومان</span></p>{product.compareAtPrice && Number(product.compareAtPrice) > Number(product.price) ? <del className="text-[11px] text-[#a0a49d]">{Number(product.compareAtPrice).toLocaleString("fa-IR")}</del> : null}</div></div>
                   </Link>
                 ))}
               </div>
