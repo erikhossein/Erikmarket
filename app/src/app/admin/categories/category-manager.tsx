@@ -16,36 +16,54 @@ export default function CategoryManager() {
   const [editingAttribute, setEditingAttribute] = useState<any>(null);
   const [editAttr, setEditAttr] = useState<any>({});
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
 
   async function load() {
-    const r = await fetch("/api/admin/categories");
-    const d = await r.json();
-    if (r.ok) setCategories(d.categories || []);
-    else setMessage(d.error || "خطا در دریافت اطلاعات");
+    try {
+      const r = await fetch("/api/admin/categories");
+      const d = await r.json();
+      if (!r.ok) {
+        setMessage(d.error || "خطا در دریافت اطلاعات");
+        return false;
+      }
+      setCategories(d.categories || []);
+      return true;
+    } catch {
+      setMessage("ارتباط با سرور برای دریافت دسته‌بندی‌ها برقرار نشد");
+      return false;
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => { load(); }, []);
 
   async function send(method: string, body: any) {
-    const r = await fetch("/api/admin/categories", {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    const d = await r.json();
-    setMessage(d.error || (r.ok ? "عملیات با موفقیت انجام شد" : "خطا"));
-    if (r.ok) load();
+    try {
+      const r = await fetch("/api/admin/categories", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const d = await r.json();
+      setMessage(d.error || (r.ok ? "عملیات با موفقیت انجام شد" : "خطا"));
+      if (r.ok) await load();
+      return r.ok;
+    } catch {
+      setMessage("ارتباط با سرور برقرار نشد؛ عملیات انجام نشد");
+      return false;
+    }
   }
 
   async function addCategory(e: any) {
     e.preventDefault();
-    await send("POST", { name, slug, parentId: parentId || null });
-    setName(""); setSlug(""); setParentId("");
+    const saved = await send("POST", { name, slug, parentId: parentId || null });
+    if (saved) { setName(""); setSlug(""); setParentId(""); }
   }
 
   async function addAttribute(e: any) {
     e.preventDefault();
-    await send("POST", {
+    const saved = await send("POST", {
       action: "CREATE_ATTRIBUTE",
       categoryId: selected,
       name: attrName,
@@ -54,7 +72,7 @@ export default function CategoryManager() {
       isRequired: required,
       options: options ? options.split(",").map(x => x.trim()).filter(Boolean) : undefined
     });
-    setAttrName(""); setAttrSlug(""); setOptions("");
+    if (saved) { setAttrName(""); setAttrSlug(""); setOptions(""); }
   }
 
   async function saveAttribute(e: any) {
@@ -66,6 +84,7 @@ export default function CategoryManager() {
       slug: editAttr.slug,
       type: editAttr.type,
       isRequired: editAttr.isRequired,
+      sortOrder: (categories.find((category: any) => category.attributes?.some((attribute: any) => attribute.id === editingAttribute))?.attributes || []).find((attribute: any) => attribute.id === editingAttribute)?.sortOrder ?? 0,
       options: editAttr.type === "SELECT"
         ? editAttr.options.split(",").map((x: string) => x.trim()).filter(Boolean)
         : null
@@ -85,25 +104,31 @@ export default function CategoryManager() {
 
     [group[index], group[next]] = [group[next], group[index]];
 
-    const results = await Promise.all(group.map((c: any, i: number) =>
-      fetch("/api/admin/categories", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: c.id, name: c.name, slug: c.slug,
-          parentId: c.parentId, image: c.image,
-          isActive: c.isActive, sortOrder: i
+    try {
+      const results = await Promise.all(group.map((c: any, i: number) =>
+        fetch("/api/admin/categories", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: c.id, name: c.name, slug: c.slug,
+            parentId: c.parentId, image: c.image,
+            isActive: c.isActive, sortOrder: i
+          })
         })
-      })
-    ));
+      ));
 
-    if (results.some(r => !r.ok)) {
-      setMessage("ذخیره ترتیب انجام نشد");
-      return;
+      if (results.some(r => !r.ok)) {
+        setMessage("ذخیره ترتیب انجام نشد؛ دوباره تلاش کنید");
+        await load();
+        return;
+      }
+
+      setMessage("ترتیب دسته‌ها ذخیره شد");
+      await load();
+    } catch {
+      setMessage("ارتباط با سرور هنگام مرتب‌سازی دسته‌ها قطع شد");
+      await load();
     }
-
-    setMessage("ترتیب دسته‌ها ذخیره شد");
-    await load();
   }
 
 
@@ -117,30 +142,36 @@ export default function CategoryManager() {
 
     [group[index], group[next]] = [group[next], group[index]];
 
-    const results = await Promise.all(group.map((a: any, i: number) =>
-      fetch("/api/admin/categories", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "UPDATE_ATTRIBUTE",
-          id: a.id,
-          name: a.name,
-          slug: a.slug,
-          type: a.type,
-          isRequired: a.isRequired,
-          options: a.options,
-          sortOrder: i
+    try {
+      const results = await Promise.all(group.map((a: any, i: number) =>
+        fetch("/api/admin/categories", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "UPDATE_ATTRIBUTE",
+            id: a.id,
+            name: a.name,
+            slug: a.slug,
+            type: a.type,
+            isRequired: a.isRequired,
+            options: a.options,
+            sortOrder: i
+          })
         })
-      })
-    ));
+      ));
 
-    if (results.some(r => !r.ok)) {
-      setMessage("ذخیره ترتیب ویژگی‌ها انجام نشد");
-      return;
+      if (results.some(r => !r.ok)) {
+        setMessage("ذخیره ترتیب ویژگی‌ها انجام نشد؛ دوباره تلاش کنید");
+        await load();
+        return;
+      }
+
+      setMessage("ترتیب ویژگی‌ها ذخیره شد");
+      await load();
+    } catch {
+      setMessage("ارتباط با سرور هنگام مرتب‌سازی ویژگی‌ها قطع شد");
+      await load();
     }
-
-    setMessage("ترتیب ویژگی‌ها ذخیره شد");
-    await load();
   }
 
   const field = "w-full rounded-xl border p-3";
@@ -150,50 +181,51 @@ export default function CategoryManager() {
     <main dir="rtl" className="min-h-screen bg-gray-50 p-4 md:p-8">
       <div className="mx-auto max-w-6xl space-y-6">
         <h1 className="text-2xl font-black">مدیریت دسته‌بندی و ویژگی‌ها</h1>
-        {message && <p className="rounded-xl bg-blue-50 p-3">{message}</p>}
+        {message && <p role="status" aria-live="polite" className="rounded-xl bg-blue-50 p-3">{message}</p>}
+        {loading && <p role="status" aria-live="polite" className="rounded-xl bg-white p-3 text-sm text-gray-500">در حال دریافت دسته‌بندی‌ها...</p>}
 
         <form onSubmit={addCategory} className="rounded-2xl bg-white p-5 space-y-3">
           <h2 className="text-lg font-bold">ایجاد دسته یا زیردسته</h2>
-          <input className={field} placeholder="نام دسته‌بندی" value={name}
+          <input aria-label="نام دسته‌بندی" className={field} placeholder="نام دسته‌بندی" value={name}
             onChange={e => setName(e.target.value)} required />
-          <input className={field} placeholder="نامک انگلیسی، مانند shoes" value={slug}
+          <input aria-label="نامک انگلیسی دسته‌بندی" className={field} placeholder="نامک انگلیسی، مانند shoes" value={slug}
             onChange={e => setSlug(e.target.value)} required />
-          <select className={field} value={parentId} onChange={e => setParentId(e.target.value)}>
+          <select aria-label="دسته والد" className={field} value={parentId} onChange={e => setParentId(e.target.value)}>
             <option value="">دسته اصلی</option>
             {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <button className={btn}>ثبت دسته‌بندی</button>
+          <button type="submit" disabled={loading} className={btn + " min-h-11 disabled:cursor-not-allowed disabled:opacity-50"}>ثبت دسته‌بندی</button>
         </form>
 
         <form onSubmit={addAttribute} className="rounded-2xl bg-white p-5 space-y-3">
           <h2 className="text-lg font-bold">تعریف ویژگی اختصاصی</h2>
-          <select className={field} value={selected} onChange={e => setSelected(e.target.value)} required>
+          <select aria-label="دسته‌بندی ویژگی" className={field} value={selected} onChange={e => setSelected(e.target.value)} required>
             <option value="">انتخاب دسته‌بندی</option>
             {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <input className={field} placeholder="نام ویژگی؛ مثلاً رنگ یا سایز"
+          <input aria-label="نام ویژگی" className={field} placeholder="نام ویژگی؛ مثلاً رنگ یا سایز"
             value={attrName} onChange={e => setAttrName(e.target.value)} required />
-          <input className={field} placeholder="نامک انگلیسی؛ مثلاً color"
+          <input aria-label="نامک انگلیسی ویژگی" className={field} placeholder="نامک انگلیسی؛ مثلاً color"
             value={attrSlug} onChange={e => setAttrSlug(e.target.value)} required />
-          <select className={field} value={type} onChange={e => setType(e.target.value)}>
+          <select aria-label="نوع ویژگی" className={field} value={type} onChange={e => setType(e.target.value)}>
             <option value="TEXT">متن</option>
             <option value="NUMBER">عدد</option>
             <option value="SELECT">انتخاب از گزینه‌ها</option>
             <option value="COLOR">رنگ</option>
             <option value="BOOLEAN">بله / خیر</option>
           </select>
-          <input className={field} placeholder="گزینه‌ها با کاما جدا شوند؛ مثل قرمز، آبی، مشکی"
+          <input aria-label="گزینه‌های ویژگی" className={field} placeholder="گزینه‌ها با کاما جدا شوند؛ مثل قرمز، آبی، مشکی"
             value={options} onChange={e => setOptions(e.target.value)} />
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={required} onChange={e => setRequired(e.target.checked)} />
             این ویژگی اجباری باشد
           </label>
-          <button className={btn}>ثبت ویژگی</button>
+          <button type="submit" disabled={loading || !selected} className={btn + " min-h-11 disabled:cursor-not-allowed disabled:opacity-50"}>ثبت ویژگی</button>
         </form>
 
         <section className="space-y-3">
           <h2 className="text-xl font-black">دسته‌بندی‌های موجود</h2>
-          {categories.map(c => (
+          {!loading && categories.map(c => (
             <div key={c.id} className="rounded-2xl bg-white p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -294,7 +326,7 @@ export default function CategoryManager() {
       ))}
           </div>
     ))}
-    {categories.length === 0 && <p className="text-gray-500">هنوز دسته‌ای ثبت نشده است.</p>}
+    {!loading && categories.length === 0 && <p className="text-gray-500">هنوز دسته‌ای ثبت نشده است.</p>}
         </section>
       </div>
     </main>

@@ -43,19 +43,17 @@ export default function InventoryManager() {
   const [message, setMessage] = useState("");
 
   async function loadInventory() {
+    setLoading(true);
     try {
-      const response = await fetch("/api/admin/inventory");
-      const data = await response.json();
-
-      if (data.success) {
-        setProducts(data.products || []);
-        setMovements(data.movements || []);
-        setSummary(data.summary);
-      } else {
-        setMessage("دریافت اطلاعات انبار ناموفق بود");
-      }
-    } catch {
-      setMessage("ارتباط با سرور برقرار نشد");
+      const response = await fetch("/api/admin/inventory", { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.message || "دریافت اطلاعات انبار ناموفق بود");
+      setProducts(Array.isArray(data.products) ? data.products : []);
+      setMovements(Array.isArray(data.movements) ? data.movements : []);
+      if (data.summary) setSummary(data.summary);
+      setMessage("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "ارتباط با سرور برقرار نشد");
     } finally {
       setLoading(false);
     }
@@ -74,6 +72,7 @@ export default function InventoryManager() {
 
   async function submitMovement(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving || loading) return;
     setSaving(true);
     setMessage("");
 
@@ -90,7 +89,7 @@ export default function InventoryManager() {
         })
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok || !data.success) {
         setMessage(data.message || "ثبت عملیات ناموفق بود");
@@ -109,7 +108,7 @@ export default function InventoryManager() {
   }
 
   return (
-    <div className="space-y-6 p-4" dir="rtl">
+    <div className="space-y-6 p-4" dir="rtl" aria-busy={loading || saving}>
       <div>
         <h1 className="text-2xl font-bold">مدیریت انبار</h1>
         <p className="mt-2 text-sm text-gray-500">
@@ -198,14 +197,14 @@ export default function InventoryManager() {
             placeholder="توضیحات اختیاری..." />
         </label>
 
-        <button disabled={saving || !productId}
+        <button type="submit" disabled={saving || loading || !productId}
           className="rounded-lg bg-blue-600 px-6 py-3 text-white disabled:opacity-50">
           {saving ? "در حال ثبت..." : "ثبت عملیات انبار"}
         </button>
       </form>
 
       {message && (
-        <div className="rounded-lg border bg-gray-50 p-3 text-sm">{message}</div>
+        <div role="status" aria-live="polite" className="rounded-lg border bg-gray-50 p-3 text-sm">{message}</div>
       )}
 
       <section className="space-y-3">

@@ -182,7 +182,7 @@ export default function AddressesPage() {
     padding: "13px",
     border: "1px solid #d8dedb",
     borderRadius: "10px",
-    fontSize: "14px",
+    fontSize: "16px",
     background: "#fff",
     color: "#183b32",
     boxSizing: "border-box" as const,
@@ -196,6 +196,8 @@ export default function AddressesPage() {
     cursor: "pointer",
     fontWeight: 700,
     fontSize: "13px",
+    minHeight: "44px",
+    touchAction: "manipulation" as const,
   };
 
   return (
@@ -222,11 +224,11 @@ export default function AddressesPage() {
         </a>
 
         <header style={{ margin: "25px 0" }}>
-          <h1 style={{ fontSize: "27px", margin: "0 0 10px" }}>
+          <h1 style={{ fontSize: "clamp(22px, 5vw, 27px)", lineHeight: 1.4, margin: "0 0 10px", overflowWrap: "anywhere" }}>
             دفترچه آدرس‌های من
           </h1>
           <p style={{ color: "#718078", fontSize: "14px", margin: 0 }}>
-            آدرس‌های ارسال سفارش‌های Erikmarket را مدیریت کنید.
+            آدرس‌های ارسال سفارش‌های Eriksport را مدیریت کنید.
           </p>
         </header>
 
@@ -264,7 +266,7 @@ export default function AddressesPage() {
           style={{
             background: "#fff",
             borderRadius: "16px",
-            padding: "22px",
+            padding: "clamp(16px, 4vw, 22px)",
             boxShadow: "0 5px 25px #183b320c",
             marginBottom: "25px",
           }}
@@ -414,7 +416,7 @@ export default function AddressesPage() {
                       ? "1px solid #36866b"
                       : "1px solid #e8ece9",
                     borderRadius: "14px",
-                    padding: "19px",
+                    padding: "clamp(14px, 3vw, 19px)",
                   }}
                 >
                   <div
@@ -441,7 +443,7 @@ export default function AddressesPage() {
                     )}
                   </div>
 
-                  <p style={{ lineHeight: 2, fontSize: "14px" }}>
+                  <p style={{ lineHeight: 2, fontSize: "14px", overflowWrap: "anywhere" }}>
                     {item.recipient} {item.phone && ` | ${item.phone}`}
                     <br />
                     {item.province}، {item.city}

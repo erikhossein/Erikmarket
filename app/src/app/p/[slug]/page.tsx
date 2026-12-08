@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
@@ -11,13 +12,27 @@ async function getPage(slug: string) {
   });
 }
 
-export async function generateMetadata({ params }: Props) {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const page = await getPage(slug);
 
+  if (!page) {
+    return { title: "صفحه پیدا نشد", robots: { index: false, follow: false } };
+  }
+
+  const description = page.seoDescription || `${page.title} در Eriksport`;
   return {
-    title: page?.seoTitle || page?.title || "Erikmarket",
-    description: page?.seoDescription || "",
+    title: page.seoTitle || page.title,
+    description,
+    alternates: { canonical: `/p/${page.slug}` },
+    openGraph: {
+      type: "article",
+      url: `https://erikmarket.ir/p/${page.slug}`,
+      title: page.seoTitle || page.title,
+      description,
+      siteName: "Eriksport",
+      locale: "fa_IR",
+    },
   };
 }
 
@@ -68,7 +83,7 @@ export default async function PublicPage({ params }: Props) {
             case "products":
               element = (
                 <section className="rounded-2xl border p-6 text-center">
-                  <h2 className="text-xl font-bold">محصولات Erikmarket</h2>
+                  <h2 className="text-xl font-bold">محصولات Eriksport</h2>
                   <Link href="/products" className="mt-3 inline-block underline">
                     مشاهده محصولات
                   </Link>
@@ -89,7 +104,7 @@ export default async function PublicPage({ params }: Props) {
         })}
       </article>
       <footer className="mt-12 bg-gray-900 p-8 text-center text-white">
-        Erikmarket
+        Eriksport
       </footer>
     </main>
   );

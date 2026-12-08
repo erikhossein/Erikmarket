@@ -1,13 +1,24 @@
 import { NextResponse } from "next/server";
-import { Prisma, PayoutStatus } from "@prisma/client";
+import { Prisma, PayoutStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { normalizeTransferReference } from "@/lib/payout-validation.mjs";
+import { isAllowedPayoutTransition } from "@/lib/payout-transition.mjs";
 
+
+async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+  } catch { return null; }
+}
 export async function GET() {
   try {
     await requirePermission("finance.view");
 
-    const [sellers, payouts, payments, items] = await Promise.all([
+    const [sellers, payouts, payments, items, payoutsPending, payoutsApproved, payoutsPaid, sellerRefunds, refundedReturns] = await Promise.all([
       prisma.sellerProfile.findMany({
         include: {
           user: {
@@ -25,7 +36,7 @@ export async function GET() {
             select: {
               id: true,
               storeName: true,
-              user: { select: { name: true, email: true } }
+              user: { select: { name: true, email: true, phone: true } }
             }
           }
         },
@@ -48,48 +59,116 @@ export async function GET() {
       }),
 
       prisma.orderItem.findMany({
-        where: { order: { status: "DELIVERED" } },
+        where: {
+          order: {
+            status: "DELIVERED",
+            payments: { some: { status: "SUCCESS" } }
+          }
+        },
         select: {
+          sellerId: true,
           quantity: true,
           unitPrice: true,
           sellerAmount: true
         }
+      }),
+      prisma.sellerPayout.groupBy({
+        by: ["sellerId"],
+        where: { status: "PENDING" },
+        _sum: { amount: true }
+      }),
+      prisma.sellerPayout.groupBy({
+        by: ["sellerId"],
+        where: { status: "APPROVED" },
+        _sum: { amount: true }
+      }),
+      prisma.sellerPayout.groupBy({
+        by: ["sellerId"],
+        where: { status: "PAID" },
+        _sum: { amount: true }
+      }),
+      prisma.sellerRefund.groupBy({
+        by: ["sellerId"],
+        _sum: { amount: true }
+      }),
+      prisma.returnRequest.aggregate({
+        where: { status: "REFUNDED" },
+        _sum: { refundDraftAmount: true }
       })
     ]);
 
+    const zero = new Prisma.Decimal(0);
     const grossSales = items.reduce(
-      (sum, item) => sum + Number(item.unitPrice) * item.quantity, 0
+      (sum, item) => sum.add(new Prisma.Decimal(item.unitPrice.toString()).mul(item.quantity)),
+      zero
     );
-
     const sellerShare = items.reduce(
-      (sum, item) => sum + Number(item.sellerAmount), 0
+      (sum, item) => sum.add(new Prisma.Decimal(item.sellerAmount.toString())),
+      zero
     );
 
-    const sumStatus = (status: string) =>
-      payouts
-        .filter(p => p.status === status)
-        .reduce((sum, p) => sum + Number(p.amount), 0);
+    const sumBySeller = (rows: Array<{ sellerId: string; _sum: { amount: Prisma.Decimal | null } }>) =>
+      new Map(rows.map(row => [row.sellerId, row._sum.amount ?? zero]));
+    const pendingBySeller = sumBySeller(payoutsPending);
+    const approvedBySeller = sumBySeller(payoutsApproved);
+    const paidBySeller = sumBySeller(payoutsPaid);
+    const refundedBySeller = sumBySeller(sellerRefunds);
+    const totalRefunded = refundedReturns._sum.refundDraftAmount ?? zero;
+    const totalSellerRefunded = sellerRefunds.reduce(
+      (sum, row) => sum.add(row._sum.amount ?? zero),
+      zero
+    );
+    const earnedBySeller = new Map<string, Prisma.Decimal>();
+    for (const item of items) {
+      earnedBySeller.set(
+        item.sellerId,
+        (earnedBySeller.get(item.sellerId) ?? zero).add(new Prisma.Decimal(item.sellerAmount.toString()))
+      );
+    }
+    const sellerBalances = sellers.map(seller => {
+      const earnedGross = earnedBySeller.get(seller.id) ?? zero;
+      const earned = earnedGross.sub(refundedBySeller.get(seller.id) ?? zero);
+      const pending = pendingBySeller.get(seller.id) ?? zero;
+      const approved = approvedBySeller.get(seller.id) ?? zero;
+      const paid = paidBySeller.get(seller.id) ?? zero;
+      return {
+        sellerId: seller.id,
+        earned: earned.toString(),
+        pending: pending.toString(),
+        approved: approved.toString(),
+        paid: paid.toString(),
+        reserved: pending.add(approved).toString(),
+        available: earned.sub(pending).sub(approved).sub(paid).toString()
+      };
+    });
+
+    const sumStatus = (
+      rows: Array<{ _sum: { amount: Prisma.Decimal | null } }>
+    ) => rows.reduce((sum, row) => sum.add(row._sum.amount ?? zero), zero);
 
     return NextResponse.json({
       success: true,
       sellers,
       payouts,
       payments,
+      sellerBalances,
       summary: {
-        grossSales,
-        sellerShare,
-        platformShare: grossSales - sellerShare,
+        grossSales: grossSales.sub(totalRefunded).toString(),
+        sellerShare: sellerShare.sub(totalSellerRefunded).toString(),
+        platformShare: grossSales.sub(totalRefunded).sub(sellerShare.sub(totalSellerRefunded)).toString(),
         deliveredItems: items.length,
         sellerCount: sellers.length,
         approvedSellerCount: sellers.filter(
           s => s.status === "APPROVED"
         ).length,
         payoutTotals: {
-          pending: sumStatus("PENDING"),
-          approved: sumStatus("APPROVED"),
-          paid: sumStatus("PAID")
+          pending: sumStatus(payoutsPending).toString(),
+          approved: sumStatus(payoutsApproved).toString(),
+          paid: sumStatus(payoutsPaid).toString()
         }
       }
+    }, {
+      headers: { "Cache-Control": "private, no-store, max-age=0" }
     });
   } catch (error) {
     console.error("ADMIN_FINANCE_GET:", error);
@@ -103,15 +182,31 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     const admin = await requirePermission("finance.manage");
-    const body = await request.json();
+    const body: unknown = await readRequestBody(request);
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
 
-    if (body.action === "UPDATE_COMMISSION") {
-      const sellerId = String(body.sellerId || "");
-      const rate = Number(body.commissionRate);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, message: "درخواست نامعتبر است" },
+        { status: 400 }
+      );
+    }
 
-      if (!sellerId || !Number.isFinite(rate) || rate < 0 || rate > 100) {
+    const input = body as Record<string, unknown>;
+
+    if (input.action === "UPDATE_COMMISSION") {
+      const sellerId = typeof input.sellerId === "string" ? input.sellerId : "";
+      const rate = Number(input.commissionRate);
+
+      if (
+        !sellerId ||
+        !Number.isFinite(rate) ||
+        rate < 0 ||
+        rate > 100 ||
+        Math.round(rate * 100) !== rate * 100
+      ) {
         return NextResponse.json(
-          { success: false, message: "درصد کمیسیون باید بین صفر تا صد باشد" },
+          { success: false, message: "درصد کمیسیون باید بین صفر تا صد و حداکثر با دو رقم اعشار باشد" },
           { status: 400 }
         );
       }
@@ -126,7 +221,7 @@ export async function PATCH(request: Request) {
 
         const updated = await tx.sellerProfile.update({
           where: { id: sellerId },
-          data: { commissionRate: new Prisma.Decimal(rate) }
+          data: { commissionRate: new Prisma.Decimal(rate).toDecimalPlaces(2) }
         });
 
         await tx.adminLog.create({
@@ -153,10 +248,11 @@ export async function PATCH(request: Request) {
       });
     }
 
-    if (body.action === "UPDATE_PAYOUT") {
-      const payoutId = String(body.payoutId || "");
-      const status = String(body.status || "");
-      const reason = String(body.reason || "").trim();
+    if (input.action === "UPDATE_PAYOUT") {
+      const payoutId = typeof input.payoutId === "string" ? input.payoutId : "";
+      const status = typeof input.status === "string" ? input.status : "";
+      const reason = typeof input.reason === "string" ? input.reason.trim().slice(0, 1000) : "";
+      const transferReference = normalizeTransferReference(input.transferReference);
 
       if (
         !payoutId ||
@@ -175,6 +271,13 @@ export async function PATCH(request: Request) {
         );
       }
 
+      if (status === "PAID" && !transferReference) {
+        return NextResponse.json(
+          { success: false, message: "شماره پیگیری یا شناسه انتقال بانکی برای ثبت پرداخت الزامی است" },
+          { status: 400 }
+        );
+      }
+
       const payout = await prisma.$transaction(async tx => {
         const current = await tx.sellerPayout.findUnique({
           where: { id: payoutId },
@@ -185,22 +288,65 @@ export async function PATCH(request: Request) {
 
         if (!current) throw new Error("PAYOUT_NOT_FOUND");
 
-        const allowed =
-          (current.status === "PENDING" &&
-            ["APPROVED", "REJECTED"].includes(status)) ||
-          (current.status === "APPROVED" && status === "PAID");
+        const nextStatus = status as PayoutStatus;
+        if (!isAllowedPayoutTransition(current.status, nextStatus)) {
+          throw new Error("INVALID_PAYOUT_TRANSITION");
+        }
 
-        if (!allowed) throw new Error("INVALID_PAYOUT_TRANSITION");
+        if (nextStatus === "APPROVED" || nextStatus === "PAID") {
+          // Recheck the seller's currently eligible earnings before approval
+          // and again before marking a bank transfer as paid. Exclude this payout
+          // because it is being evaluated now, and count every other open/paid
+          // payout against the seller's balance.
+          const [earned, refunds, otherPayouts] = await Promise.all([
+            tx.orderItem.aggregate({
+              where: {
+                sellerId: current.sellerId,
+                order: {
+                  status: "DELIVERED",
+                  payments: { some: { status: "SUCCESS" } },
+                },
+              },
+              _sum: { sellerAmount: true },
+            }),
+            tx.sellerRefund.aggregate({
+              where: { sellerId: current.sellerId },
+              _sum: { amount: true },
+            }),
+            tx.sellerPayout.aggregate({
+              where: {
+                sellerId: current.sellerId,
+                id: { not: payoutId },
+                status: { in: ["PENDING", "APPROVED", "PAID"] },
+              },
+              _sum: { amount: true },
+            }),
+          ]);
 
-        const updated = await tx.sellerPayout.update({
-          where: { id: payoutId },
-          data: {
-            status: status as PayoutStatus,
-            processedAt:
-              status === "PAID" || status === "REJECTED"
-                ? new Date()
-                : null
+          const earnedAmount = (earned._sum.sellerAmount ?? new Prisma.Decimal(0))
+            .sub(refunds._sum.amount ?? new Prisma.Decimal(0));
+          const alreadyCommitted = otherPayouts._sum.amount ?? new Prisma.Decimal(0);
+          const remainingBeforeThisPayout = earnedAmount.sub(alreadyCommitted);
+          if (remainingBeforeThisPayout.lessThan(current.amount)) {
+            throw new Error("PAYOUT_EXCEEDS_EARNED_BALANCE");
           }
+        }
+
+        // Compare-and-set prevents two administrators from processing the same
+        // payout concurrently based on a stale status read.
+        const changed = await tx.sellerPayout.updateMany({
+          where: { id: payoutId, status: current.status },
+          data: {
+            status: nextStatus,
+            processedAt: new Date(),
+            ...(nextStatus === "PAID" ? { transferReference } : {})
+          }
+        });
+
+        if (changed.count !== 1) throw new Error("INVALID_PAYOUT_TRANSITION");
+
+        const updated = await tx.sellerPayout.findUniqueOrThrow({
+          where: { id: payoutId }
         });
 
         await tx.adminLog.create({
@@ -213,14 +359,15 @@ export async function PATCH(request: Request) {
               storeName: current.seller.storeName,
               amount: Number(current.amount),
               previousStatus: current.status,
-              newStatus: status,
-              reason: reason || null
+              newStatus: nextStatus,
+              reason: reason || null,
+              transferReference: nextStatus === "PAID" ? transferReference : null
             }
           }
         });
 
         return updated;
-      });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
       return NextResponse.json({
         success: true,
@@ -246,10 +393,25 @@ export async function PATCH(request: Request) {
 
       if (error.message === "INVALID_PAYOUT_TRANSITION") {
         return NextResponse.json(
-          { success: false, message: "تغییر وضعیت مجاز نیست" },
+          { success: false, message: "این تسویه قبلاً تغییر کرده یا تغییر وضعیت مجاز نیست؛ اطلاعات را تازه‌سازی کنید" },
           { status: 409 }
         );
       }
+
+      if (error.message === "PAYOUT_EXCEEDS_EARNED_BALANCE") {
+        return NextResponse.json(
+          { success: false, message: "مبلغ این تسویه از مانده قابل پرداخت فروشنده بیشتر است؛ وضعیت درآمد و تسویه‌های دیگر را بررسی کنید" },
+          { status: 409 }
+        );
+      }
+
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return NextResponse.json(
+        { success: false, message: "اطلاعات مالی هم‌زمان تغییر کرده است؛ صفحه را تازه‌سازی و دوباره تلاش کنید" },
+        { status: 409 }
+      );
     }
 
     return NextResponse.json(

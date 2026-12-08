@@ -1,0 +1,95 @@
+name: App quality checks
+
+on:
+  push:
+    branches:
+      - feature/technical-seo-foundation
+      - chore/prisma-7-migration
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: erikmarket
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d erikmarket"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: app
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/erikmarket
+      AUTH_SECRET: ci-only-secret-that-is-long-enough-for-tests-123456
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install dependencies
+        id: install
+        run: npm ci
+      - name: Verify committed baseline migration
+        run: test -s prisma/migrations/0_init/migration.sql
+      - name: Audit npm dependencies
+        id: dependency_audit
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node -e 'const r=require("/tmp/npm-audit.json"); const v=r.vulnerabilities||{}; const total=r.metadata?.vulnerabilities?.total ?? Object.keys(v).length; console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, packages:Object.entries(v).map(([name,item])=>({name,severity:item.severity,range:item.range,fixAvailable:item.fixAvailable,via:item.via.map(x=>typeof x==="string"?x:{title:x.title,url:x.url,range:x.range})}))},null,2)); if(total>0) process.exit(1)'
+      - name: Audit production dependencies
+        id: production_audit
+        run: |
+          npm audit --omit=dev --json > /tmp/npm-production-audit.json || true
+          node -e 'const r=require("/tmp/npm-production-audit.json"); const v=r.vulnerabilities||{}; const total=r.metadata?.vulnerabilities?.total ?? Object.keys(v).length; console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, packages:Object.entries(v).map(([name,item])=>({name,severity:item.severity,range:item.range}))},null,2)); if(total>0) process.exit(1)'
+      - name: Probe Prisma 7.10 compatibility in an isolated temporary project
+        run: node scripts/prisma7-compatibility-probe.mjs
+      - name: Inventory Prisma source imports before migration
+        run: node scripts/prisma7-source-inventory.mjs
+      - name: Generate Prisma Client
+        id: prisma_generate
+        run: npx prisma --config prisma7.config.ts generate
+      - name: Validate Prisma schema
+        run: npx prisma --config prisma7.config.ts validate
+      - name: Apply all migrations to clean CI PostgreSQL
+        run: npx prisma --config prisma7.config.ts migrate deploy
+      - name: Verify migration history
+        run: npx prisma --config prisma7.config.ts migrate status
+      - name: Check migrated database matches Prisma schema
+        run: npx prisma --config prisma7.config.ts migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - name: Run ESLint
+        id: lint
+        run: npm run lint
+      - name: Run unit and PostgreSQL integration tests
+        id: tests
+        env:
+          PAYOUT_DB_INTEGRATION: "1"
+        run: npm test
+      - name: Run TypeScript checks
+        id: typecheck
+        if: always() && steps.prisma_generate.outcome == 'success'
+        run: npx tsc --noEmit
+      - name: Build production application
+        if: always() && steps.typecheck.outcome == 'success'
+        run: npm run build

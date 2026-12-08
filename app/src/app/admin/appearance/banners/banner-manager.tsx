@@ -83,18 +83,18 @@ export default function BannerManager() {
     load();
   }
 
-  const field = "w-full rounded-lg border p-3 text-sm";
+  const field = "w-full min-w-0 rounded-lg border p-3 text-base sm:text-sm";
 
   return (
-    <div dir="rtl" className="space-y-6 p-4">
+    <div dir="rtl" className="min-w-0 space-y-6 p-3 sm:p-4">
       <div>
-        <h1 className="text-2xl font-bold">مدیریت بنرها و اسلایدرها</h1>
+        <h1 className="break-words text-xl font-bold sm:text-2xl">مدیریت بنرها و اسلایدرها</h1>
         <p className="mt-2 text-sm text-gray-500">
           مدیریت تصاویر تبلیغاتی و بنرهای بخش‌های مختلف سایت
         </p>
       </div>
 
-      <form onSubmit={save} className="space-y-3 rounded-xl border p-4">
+      <form onSubmit={save} className="min-w-0 space-y-3 rounded-xl border p-3 sm:p-4">
         <h2 className="font-bold">{editing ? "ویرایش بنر" : "افزودن بنر جدید"}</h2>
         <input className={field} placeholder="عنوان بنر" required value={form.title}
           onChange={e => setForm({ ...form, title: e.target.value })} />
@@ -147,12 +147,12 @@ export default function BannerManager() {
         <h2 className="font-bold">بنرهای ثبت‌شده ({banners.length})</h2>
         {banners.map(banner => (
           <div key={banner.id} className="rounded-xl border p-3">
-            <div className="flex gap-3">
+            <div className="flex min-w-0 flex-wrap gap-3 sm:flex-nowrap">
               <img src={banner.imageUrl} alt={banner.altText || banner.title}
-                className="h-24 w-28 rounded-lg object-cover" />
+                className="h-24 w-24 shrink-0 rounded-lg object-cover sm:w-28" />
               <div className="min-w-0 flex-1">
-                <h3 className="font-bold">{banner.title}</h3>
-                <p className="text-xs text-gray-500">
+                <h3 className="break-words font-bold">{banner.title}</h3>
+                <p className="break-words text-xs text-gray-500">
                   محل نمایش: {banner.position} | ترتیب: {banner.sortOrder}
                 </p>
                 <p className="mt-1 text-xs">

@@ -19,7 +19,7 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json({ favorites });
+    return NextResponse.json({ favorites }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("FAVORITES_GET_ERROR:", error);
     return NextResponse.json(

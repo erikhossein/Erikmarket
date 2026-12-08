@@ -44,3 +44,6 @@ next-env.d.ts
 *.backup
 *.backup-*
 *.bak
+
+# Prisma 7 generated client
+/src/generated/prisma/

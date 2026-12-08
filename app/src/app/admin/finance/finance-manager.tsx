@@ -7,17 +7,26 @@ type Data = {
   sellers: any[];
   payouts: any[];
   payments: any[];
+  sellerBalances: Array<{
+    sellerId: string;
+    earned: string | number;
+    pending: string | number;
+    approved: string | number;
+    paid: string | number;
+    reserved: string | number;
+    available: string | number;
+  }>;
   summary: {
-    grossSales: number;
-    sellerShare: number;
-    platformShare: number;
+    grossSales: string | number;
+    sellerShare: string | number;
+    platformShare: string | number;
     deliveredItems: number;
     sellerCount: number;
     approvedSellerCount: number;
     payoutTotals: {
-      pending: number;
-      approved: number;
-      paid: number;
+      pending: string | number;
+      approved: string | number;
+      paid: string | number;
     };
   };
 };
@@ -49,13 +58,13 @@ export default function FinanceManager() {
         cache: "no-store",
         credentials: "include"
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) {
         throw new Error(result.message || "دریافت اطلاعات ناموفق بود");
       }
       setData(result);
-    } catch (error: any) {
-      setMessage(error.message || "خطا در دریافت اطلاعات");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "خطا در دریافت اطلاعات");
     } finally {
       setLoading(false);
     }
@@ -66,6 +75,7 @@ export default function FinanceManager() {
   }, []);
 
   async function update(payload: any, key: string) {
+    if (busy) return;
     setBusy(key);
     setMessage("");
     try {
@@ -75,14 +85,14 @@ export default function FinanceManager() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) {
         throw new Error(result.message || "عملیات ناموفق بود");
       }
       setMessage(result.message || "عملیات با موفقیت انجام شد");
       await load();
-    } catch (error: any) {
-      setMessage(error.message || "خطا در انجام عملیات");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "خطا در انجام عملیات");
     } finally {
       setBusy("");
     }
@@ -111,14 +121,14 @@ export default function FinanceManager() {
   const input = "w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-600";
 
   if (loading && !data) {
-    return <div dir="rtl" className="p-8 text-center">در حال دریافت اطلاعات مالی...</div>;
+    return <div dir="rtl" role="status" aria-live="polite" className="p-8 text-center">در حال دریافت اطلاعات مالی...</div>;
   }
 
   if (!data) {
     return (
-      <main dir="rtl" className="p-6">
-        <p className="mb-4 text-red-600">{message || "اطلاعات مالی در دسترس نیست"}</p>
-        <button className={button + " bg-emerald-700 text-white"} onClick={load}>
+      <main dir="rtl" aria-labelledby="finance-error-heading" className="p-4 sm:p-6">
+        <p id="finance-error-heading" role="alert" className="mb-4 text-red-600">{message || "اطلاعات مالی در دسترس نیست"}</p>
+        <button type="button" className={button + " min-h-11 bg-emerald-700 text-white"} onClick={load}>
           تلاش دوباره
         </button>
       </main>
@@ -126,30 +136,32 @@ export default function FinanceManager() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-gray-50 p-4 md:p-8">
+    <main dir="rtl" aria-labelledby="admin-finance-heading" aria-busy={loading || !!busy} className="min-h-screen bg-gray-50 p-3 sm:p-4 md:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-black text-gray-900">مدیریت مالی</h1>
+            <h1 id="admin-finance-heading" className="text-xl font-black text-gray-900 sm:text-2xl">مدیریت مالی</h1>
             <p className="mt-1 text-sm text-gray-500">
               کنترل درآمد، کمیسیون و تسویه فروشندگان
             </p>
           </div>
           <button
+            type="button"
             onClick={load}
-            className={button + " bg-gray-900 text-white"}
+            disabled={loading || !!busy}
+            className={button + " min-h-11 bg-gray-900 text-white disabled:opacity-50"}
           >
             بروزرسانی اطلاعات
           </button>
         </header>
 
         {message && (
-          <div className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
+          <div role="status" aria-live="polite" className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
             {message}
           </div>
         )}
 
-        <nav className="flex flex-wrap gap-2">
+        <nav aria-label="بخش‌های مدیریت مالی" className="flex flex-wrap gap-2">
           {[
             ["overview", "خلاصه مالی"],
             ["sellers", "کمیسیون فروشندگان"],
@@ -158,6 +170,8 @@ export default function FinanceManager() {
           ].map(([key, title]) => (
             <button
               key={key}
+              type="button"
+              aria-pressed={tab === key}
               onClick={() => { setTab(key); setSearch(""); }}
               className={button + " " + (tab === key
                 ? "bg-emerald-700 text-white"
@@ -206,15 +220,17 @@ export default function FinanceManager() {
                 تعداد اقلام سفارش‌های تحویل‌شده: {data.summary.deliveredItems}
               </p>
               <p className="mt-3 text-xs text-gray-400">
-                ارقام فروش بر اساس سفارش‌های تحویل‌شده محاسبه شده‌اند.
+                سهم فروشنده فقط برای سفارش تحویل‌شده‌ای محاسبه می‌شود که پرداخت موفق ثبت‌شده داشته باشد.
               </p>
             </div>
           </section>
         )}
 
         {tab === "sellers" && (
-          <section className="space-y-4">
+          <section aria-label="کمیسیون فروشندگان" className="space-y-4">
             <input
+              type="search"
+              aria-label="جست‌وجوی نام فروشگاه یا فروشنده"
               className={input}
               placeholder="جست‌وجوی نام فروشگاه یا فروشنده..."
               value={search}
@@ -234,8 +250,20 @@ export default function FinanceManager() {
                       {statusText[seller.status] || seller.status}
                     </span>
                   </div>
+                  {(() => {
+                    const balance = data.sellerBalances.find(item => item.sellerId === seller.id);
+                    if (!balance) return null;
+                    return (
+                      <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-gray-50 p-3 text-sm sm:grid-cols-4">
+                        <div><span className="text-gray-500">سهم کسب‌شده</span><p className="mt-1 font-bold">{money(balance.earned)}</p></div>
+                        <div><span className="text-gray-500">رزرو تسویه</span><p className="mt-1 font-bold">{money(balance.reserved)}</p></div>
+                        <div><span className="text-gray-500">پرداخت‌شده</span><p className="mt-1 font-bold">{money(balance.paid)}</p></div>
+                        <div><span className="text-gray-500">مانده قابل‌تسویه</span><p className="mt-1 font-bold">{money(balance.available)}</p></div>
+                      </div>
+                    );
+                  })()}
                   <div className="mt-4 flex flex-wrap items-center gap-3">
-                    <label className="text-sm">کمیسیون فعلی: {Number(seller.commissionRate)}٪</label>
+                    <label htmlFor={`commission-${seller.id}`} className="text-sm">کمیسیون فعلی: {Number(seller.commissionRate)}٪</label>
                     <input
                       id={`commission-${seller.id}`}
                       type="number"
@@ -246,6 +274,7 @@ export default function FinanceManager() {
                       className="w-28 rounded-lg border border-gray-300 p-2"
                     />
                     <button
+                      type="button"
                       disabled={busy === seller.id}
                       onClick={() => {
                         const el = document.getElementById(`commission-${seller.id}`) as HTMLInputElement;
@@ -275,8 +304,10 @@ export default function FinanceManager() {
         )}
 
         {tab === "payouts" && (
-          <section className="space-y-4">
+          <section aria-label="درخواست‌های تسویه" className="space-y-4">
             <input
+              type="search"
+              aria-label="جست‌وجوی فروشگاه یا وضعیت تسویه"
               className={input}
               placeholder="جست‌وجوی فروشگاه یا وضعیت تسویه..."
               value={search}
@@ -288,18 +319,31 @@ export default function FinanceManager() {
                   <div className="flex flex-wrap justify-between gap-2">
                     <div>
                       <h3 className="font-bold">{p.seller?.storeName || "فروشنده"}</h3>
-                      <p className="mt-1 text-sm text-gray-500">{p.seller?.user?.name}</p>
+                      <p className="mt-1 text-sm text-gray-500">{p.seller?.user?.name || "نام ثبت نشده"}</p>
+                      <p className="mt-1 text-xs text-gray-500" dir="ltr">
+                        {p.seller?.user?.phone || p.seller?.user?.email || "راه ارتباطی ثبت نشده"}
+                      </p>
                     </div>
                     <strong>{money(p.amount)}</strong>
                   </div>
-                  <p className="mt-2 text-sm text-gray-500">
-                    وضعیت: {statusText[p.status] || p.status}
+                  <div className="mt-3 grid gap-2 rounded-xl bg-gray-50 p-3 text-xs text-gray-600 sm:grid-cols-2">
+                    <div>تاریخ درخواست: {new Date(p.createdAt).toLocaleString("fa-IR")}</div>
+                    <div>آخرین پردازش: {p.processedAt ? new Date(p.processedAt).toLocaleString("fa-IR") : "هنوز پردازش نشده"}</div>
+                  </div>
+                  <p className="mt-3 text-sm text-gray-700">
+                    وضعیت: <strong>{statusText[p.status] || p.status}</strong>
                   </p>
-                  {p.description && <p className="mt-1 text-sm">{p.description}</p>}
+                  {p.transferReference && (
+                    <p className="mt-2 break-all text-xs text-gray-600">
+                      شناسه انتقال بانکی: {p.transferReference}
+                    </p>
+                  )}
+                  {p.description && <p className="mt-2 text-sm text-gray-600">توضیحات فروشنده: {p.description}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {p.status === "PENDING" && (
                       <>
                         <button
+                          type="button"
                           disabled={!!busy}
                           onClick={() => update({
                             action: "UPDATE_PAYOUT",
@@ -328,21 +372,48 @@ export default function FinanceManager() {
                       </>
                     )}
                     {p.status === "APPROVED" && (
-                      <button
-                        disabled={!!busy}
-                        onClick={() => {
-                          if (confirm("پرداخت این تسویه انجام شده است؟")) {
-                            update({
-                              action: "UPDATE_PAYOUT",
-                              payoutId: p.id,
-                              status: "PAID"
-                            }, p.id);
-                          }
-                        }}
-                        className={button + " bg-blue-700 text-white"}
-                      >
-                        ثبت پرداخت انجام‌شده
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={!!busy}
+                          onClick={() => {
+                            if (confirm("آیا مطمئن هستید که هنوز انتقال بانکی انجام نشده و می‌خواهید این تسویه تأییدشده را رد کنید؟")) {
+                              const reason = prompt("دلیل رد تسویه را وارد کنید:");
+                              if (reason?.trim()) update({
+                                action: "UPDATE_PAYOUT",
+                                payoutId: p.id,
+                                status: "REJECTED",
+                                reason
+                              }, p.id);
+                            }
+                          }}
+                          className={button + " bg-red-600 text-white disabled:opacity-50"}
+                        >
+                          رد تسویه تأییدشده
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!!busy}
+                          onClick={() => {
+                            if (confirm("ابتدا انتقال بانکی را انجام داده‌اید؟")) {
+                              const transferReference = prompt("شماره پیگیری یا شناسه انتقال بانکی را وارد کنید:");
+                              if (transferReference?.trim()) {
+                                update({
+                                  action: "UPDATE_PAYOUT",
+                                  payoutId: p.id,
+                                  status: "PAID",
+                                  transferReference
+                                }, p.id);
+                              } else {
+                                setMessage("برای ثبت پرداخت، شماره پیگیری انتقال بانکی الزامی است.");
+                              }
+                            }
+                          }}
+                          className={button + " bg-blue-700 text-white disabled:opacity-50"}
+                        >
+                          ثبت پرداخت انجام‌شده
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -353,8 +424,10 @@ export default function FinanceManager() {
         )}
 
         {tab === "payments" && (
-          <section className="space-y-4">
+          <section aria-label="پرداخت‌های مشتریان" className="space-y-4">
             <input
+              type="search"
+              aria-label="جست‌وجوی شماره سفارش یا مشتری"
               className={input}
               placeholder="جست‌وجوی شماره سفارش یا مشتری..."
               value={search}

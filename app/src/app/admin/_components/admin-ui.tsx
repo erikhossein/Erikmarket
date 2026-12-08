@@ -3,28 +3,30 @@ import Link from "next/link";
 export const adminSections = [
   { title: "داشبورد مرکزی", href: "/admin", icon: "▦", group: "مدیریت" },
   { title: "طراحی سایت و صفحه‌ساز", href: "/admin/appearance", icon: "🎨", group: "طراحی سایت" },
-  { title: "مدیریت بنرها و اسلایدرها", href: "/admin/appearance/banners", icon: "🖼️", group: "طراحی سایت" },
+  { title: "مدیریت بنرها و اسلایدرها", href: "/admin/banners", icon: "🖼️", group: "طراحی سایت" },
+  { title: "صفحه‌ساز و صفحات", href: "/admin/pages", icon: "📄", group: "طراحی سایت" },
+  { title: "مدیریت منوها", href: "/admin/menus", icon: "☰", group: "طراحی سایت" },
   { title: "مدیریت محصولات", href: "/admin/products", icon: "📦", group: "فروشگاه" },
   { title: "مدیریت انبار", href: "/admin/inventory", icon: "📦", group: "فروشگاه" },
   { title: "دسته‌بندی و ویژگی‌ها", href: "/admin/categories", icon: "🗂️", group: "فروشگاه" },
-  { title: "دسته‌بندی‌ها و برندها", href: "/admin/catalog", icon: "🏷️", group: "فروشگاه" },
+  { title: "مدیریت برندها", href: "/admin/brands", icon: "🏷️", group: "فروشگاه" },
   { title: "مدیریت فروشندگان", href: "/admin/sellers", icon: "🏪", group: "فروشگاه" },
   { title: "مدیریت مشتریان", href: "/admin/customers", icon: "👥", group: "فروشگاه" },
   { title: "مدیریت سفارش‌ها", href: "/admin/orders", icon: "🛍️", group: "فروشگاه" },
-  { title: "مدیریت روش‌های ارسال", href: "/admin/shipping", icon: "🚚", group: "فروشگاه" },
-  { title: "درگاه‌های پرداخت", href: "/admin/payment-gateways", icon: "💳", group: "فروشگاه" },
-  { title: "کدهای تخفیف", href: "/admin/coupons", icon: "🎟️", group: "فروشگاه" },
+  { title: "درخواست‌های مرجوعی", href: "/admin/returns", icon: "↩️", group: "فروشگاه" },
+  { title: "مدیریت روش‌های ارسال", href: "/admin/shipping", icon: "🚚", group: "عملیات" },
+  { title: "درگاه‌های پرداخت", href: "/admin/payment-gateways", icon: "💳", group: "عملیات" },
+  { title: "تطبیق پرداخت‌های نامشخص", href: "/admin/payment-reconciliation", icon: "🔎", group: "عملیات" },
+  { title: "کدهای تخفیف", href: "/admin/coupons", icon: "🎟️", group: "بازاریابی" },
   { title: "مالی و تسویه‌حساب", href: "/admin/finance", icon: "💳", group: "مالی" },
   { title: "تخفیف و بازاریابی", href: "/admin/marketing", icon: "🎯", group: "بازاریابی" },
   { title: "محتوا و وبلاگ", href: "/admin/content", icon: "📝", group: "محتوا و سئو" },
   { title: "مدیریت سئو", href: "/admin/seo", icon: "🔎", group: "محتوا و سئو" },
-  { title: "ارسال و انبار", href: "/admin/shipping", icon: "🚚", group: "عملیات" },
-  { title: "درگاه‌های پرداخت", href: "/admin/payments", icon: "💰", group: "عملیات" },
   { title: "کارکنان و دسترسی‌ها", href: "/admin/staff", icon: "🛡️", group: "سیستم" },
   { title: "افزونه‌ها و ماژول‌ها", href: "/admin/plugins", icon: "🧩", group: "سیستم" },
   { title: "رسانه‌ها و فایل‌ها", href: "/admin/media", icon: "🖼️", group: "محتوا و سئو" },
   { title: "گزارش‌ها و آمار", href: "/admin/reports", icon: "📊", group: "مدیریت" },
-  { title: "امنیت و گزارش فعالیت", href: "/admin/security", icon: "🔐", group: "سیستم" },
+  { title: "گزارش فعالیت مدیران", href: "/admin/activity-logs", icon: "🔐", group: "سیستم" },
   { title: "تنظیمات فنی", href: "/admin/settings", icon: "⚙️", group: "سیستم" },
   { title: "پشتیبان‌گیری و بازیابی", href: "/admin/backups", icon: "🗄️", group: "سیستم" },
 ];
@@ -45,7 +47,7 @@ export function AdminShell({
       <div className="flex min-h-screen">
         <aside className="hidden w-72 shrink-0 border-l border-slate-200 bg-slate-950 text-white lg:block">
           <div className="border-b border-white/10 px-6 py-6">
-            <div className="text-2xl font-black tracking-tight">Erikmarket</div>
+            <div className="text-2xl font-black tracking-tight">Eriksport</div>
             <div className="mt-1 text-xs text-slate-400">مرکز مدیریت فروشگاه</div>
           </div>
           <nav className="space-y-5 px-3 py-5">
@@ -74,14 +76,14 @@ export function AdminShell({
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-4 backdrop-blur md:px-8">
+          <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur sm:px-4 sm:py-4 md:px-8">
             <div>
               <div className="font-black">پنل سوپر ادمین</div>
-              <div className="mt-1 text-xs text-slate-500">مدیریت کامل Erikmarket</div>
+              <div className="mt-1 text-xs text-slate-500">مدیریت کامل Eriksport</div>
             </div>
-            <div className="flex items-center gap-3">
-              <Link href="/" className="rounded-xl border px-3 py-2 text-xs font-bold">مشاهده سایت</Link>
-              <div className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">{adminName}</div>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Link href="/" className="rounded-xl border px-2.5 py-2 text-[11px] font-bold sm:px-3 sm:text-xs">مشاهده سایت</Link>
+              <div className="max-w-[42vw] truncate rounded-xl bg-emerald-50 px-2.5 py-2 text-[11px] font-bold text-emerald-800 sm:max-w-none sm:px-3 sm:text-xs">{adminName}</div>
             </div>
           </header>
 
@@ -117,23 +119,21 @@ export function ModulePlaceholder({
   return (
     <section className="space-y-6">
       <div>
-        <div className="text-sm font-bold text-emerald-700">مدیریت Erikmarket</div>
+        <div className="text-sm font-bold text-emerald-700">مدیریت Eriksport</div>
         <h1 className="mt-2 text-2xl font-black md:text-3xl">{title}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600">{description}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {features.map((feature, index) => (
           <div key={feature} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 font-black text-emerald-700">
-              {index + 1}
-            </div>
+            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 font-black text-emerald-700">{index + 1}</div>
             <div className="font-bold">{feature}</div>
-            <div className="mt-2 text-xs text-slate-500">بخش قابل مدیریت از پنل سوپر ادمین</div>
+            <div className="mt-2 text-xs text-slate-500">بخش برنامه‌ریزی‌شده پنل مدیریت</div>
           </div>
         ))}
       </div>
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
-        ساختار رابط این ماژول ایجاد شده است. عملیات واقعی، اتصال دیتابیس و کنترل مجوزها در مرحله پیاده‌سازی همین ماژول اضافه می‌شود.
+        این صفحه هنوز عملیاتی نیست و صرفاً نقشه قابلیت‌های آینده را نشان می‌دهد. برای جلوگیری از اشتباه، هیچ عملیات مدیریتی در این بخش انجام نمی‌شود.
       </div>
     </section>
   );

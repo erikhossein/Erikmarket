@@ -3,6 +3,24 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
 
+
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 65536) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
+const MENU_LOCATIONS = new Set(["HEADER", "FOOTER", "MOBILE"]);
+function isSafeMenuUrl(value: string) {
+  if (value.startsWith("/") && !value.startsWith("//")) return true;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch { return false; }
+}
+
 export async function GET() {
   try {
     await requirePermission("appearance.manage");
@@ -24,11 +42,13 @@ export async function POST(request: Request) {
     const session = await getSession();
     if (!session) throw new Error("UNAUTHORIZED");
 
-    const body = await request.json();
+    const body = await readRequestBody(request);
+      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const name = String(body.name || "").trim();
     const location = String(body.location || "").trim();
 
-    if (!name || !location) {
+    if (!name || name.length > 80 || !MENU_LOCATIONS.has(location)) {
       return NextResponse.json(
         { success: false, message: "نام و محل منو الزامی است" },
         { status: 400 }
@@ -64,26 +84,35 @@ export async function PATCH(request: Request) {
     const session = await getSession();
     if (!session) throw new Error("UNAUTHORIZED");
 
-    const body = await request.json();
+    const body = await readRequestBody(request);
+      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const menuId = String(body.menuId || "");
     const action = String(body.action || "");
 
     if (action === "ADD_ITEM") {
       const label = String(body.label || "").trim();
       const url = String(body.url || "").trim();
-      if (!menuId || !label || !url) {
+      if (!menuId || !label || label.length > 100 || !url || url.length > 2048 || !isSafeMenuUrl(url)) {
         return NextResponse.json({ success: false }, { status: 400 });
       }
 
+      const menu = await prisma.siteMenu.findUnique({ where: { id: menuId }, select: { id: true } });
+      if (!menu) return NextResponse.json({ success: false, message: "منو پیدا نشد" }, { status: 404 });
+      const parentId = body.parentId ? String(body.parentId) : null;
+      if (parentId) {
+        const parent = await prisma.siteMenuItem.findFirst({ where: { id: parentId, menuId, parentId: null } });
+        if (!parent) return NextResponse.json({ success: false, message: "والد باید یک پیوند اصلی از همین منو باشد" }, { status: 400 });
+      }
+      const sortOrder = body.sortOrder === undefined ? 0 : Number(body.sortOrder);
+      if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000) {
+        return NextResponse.json({ success: false, message: "ترتیب نمایش نامعتبر است" }, { status: 400 });
+      }
+      if (body.target !== undefined && body.target !== "_self" && body.target !== "_blank") {
+        return NextResponse.json({ success: false, message: "نحوه باز شدن پیوند نامعتبر است" }, { status: 400 });
+      }
       const item = await prisma.siteMenuItem.create({
-        data: {
-          menuId,
-          label,
-          url,
-          parentId: body.parentId || null,
-          sortOrder: Number(body.sortOrder || 0),
-          target: body.target === "_blank" ? "_blank" : "_self",
-        },
+        data: { menuId, label, url, parentId, sortOrder, target: body.target || "_self" },
       });
 
       await prisma.adminLog.create({
@@ -101,17 +130,43 @@ export async function PATCH(request: Request) {
 
     if (action === "UPDATE_ITEM") {
       const itemId = String(body.itemId || "");
-      const data: any = {};
-      for (const key of ["label", "url", "target"]) {
-        if (typeof body[key] === "string") data[key] = body[key];
+      if (!menuId || !itemId) {
+        return NextResponse.json({ success: false, message: "شناسه منو و پیوند الزامی است" }, { status: 400 });
       }
-      if (body.sortOrder !== undefined) data.sortOrder = Number(body.sortOrder);
-      if (body.parentId !== undefined) data.parentId = body.parentId || null;
+      const existing = await prisma.siteMenuItem.findFirst({ where: { id: itemId, menuId } });
+      if (!existing) return NextResponse.json({ success: false, message: "پیوند متعلق به این منو نیست" }, { status: 404 });
 
-      const item = await prisma.siteMenuItem.update({
-        where: { id: itemId },
-        data,
-      });
+      const data: { label?: string; url?: string; target?: string; sortOrder?: number; parentId?: string | null } = {};
+      if (typeof body.label === "string") {
+        const label = body.label.trim();
+        if (!label || label.length > 100) return NextResponse.json({ success: false, message: "عنوان پیوند نامعتبر است" }, { status: 400 });
+        data.label = label;
+      }
+      if (typeof body.url === "string") {
+        const url = body.url.trim();
+        if (!url || url.length > 2048 || !isSafeMenuUrl(url)) return NextResponse.json({ success: false, message: "نشانی پیوند باید یک مسیر داخلی یا آدرس HTTP/HTTPS معتبر باشد" }, { status: 400 });
+        data.url = url;
+      }
+      if (typeof body.target === "string") {
+        if (body.target !== "_self" && body.target !== "_blank") return NextResponse.json({ success: false }, { status: 400 });
+        data.target = body.target;
+      }
+      if (body.sortOrder !== undefined) {
+        const sortOrder = Number(body.sortOrder);
+        if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000) return NextResponse.json({ success: false }, { status: 400 });
+        data.sortOrder = sortOrder;
+      }
+      if (body.parentId !== undefined) {
+        const parentId = body.parentId ? String(body.parentId) : null;
+        if (parentId === itemId) return NextResponse.json({ success: false, message: "یک پیوند نمی‌تواند والد خودش باشد" }, { status: 400 });
+        if (parentId) {
+          const parent = await prisma.siteMenuItem.findFirst({ where: { id: parentId, menuId, parentId: null } });
+          if (!parent) return NextResponse.json({ success: false, message: "والد باید یک پیوند اصلی از همین منو باشد" }, { status: 400 });
+        }
+        data.parentId = parentId;
+      }
+
+      const item = await prisma.siteMenuItem.update({ where: { id: itemId }, data });
 
       await prisma.adminLog.create({
         data: {
@@ -128,6 +183,9 @@ export async function PATCH(request: Request) {
 
     if (action === "DELETE_ITEM") {
       const itemId = String(body.itemId || "");
+      if (!menuId || !itemId) return NextResponse.json({ success: false }, { status: 400 });
+      const existing = await prisma.siteMenuItem.findFirst({ where: { id: itemId, menuId } });
+      if (!existing) return NextResponse.json({ success: false, message: "پیوند پیدا نشد" }, { status: 404 });
       await prisma.siteMenuItem.delete({ where: { id: itemId } });
 
       await prisma.adminLog.create({

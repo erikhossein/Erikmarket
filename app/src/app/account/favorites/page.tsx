@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useState } from "react";
 
 type Favorite = {
@@ -107,7 +109,7 @@ export default function FavoritesPage() {
         fontFamily: "Tahoma, Arial, sans-serif",
       }}
     >
-      <div style={{ maxWidth: 1050, margin: "0 auto" }}>
+      <div style={{ maxWidth: 1050, minWidth: 0, margin: "0 auto" }}>
         <a
           href="/account"
           style={{ color: "#397765", textDecoration: "none" }}
@@ -116,7 +118,7 @@ export default function FavoritesPage() {
         </a>
 
         <header style={{ margin: "25px 0" }}>
-          <h1 style={{ fontSize: 27 }}>علاقه‌مندی‌های من ♥</h1>
+          <h1 style={{ fontSize: "clamp(22px, 5vw, 27px)", overflowWrap: "anywhere" }}>علاقه‌مندی‌های من ♥</h1>
           <p style={{ color: "#718078", fontSize: 14 }}>
             محصولاتی که برای خرید ذخیره کرده‌اید
           </p>
@@ -144,7 +146,7 @@ export default function FavoritesPage() {
             style={{
               background: "#fff",
               borderRadius: 15,
-              padding: 40,
+              padding: "clamp(22px, 6vw, 40px)",
               textAlign: "center",
               color: "#718078",
             }}
@@ -154,7 +156,7 @@ export default function FavoritesPage() {
               لیست علاقه‌مندی‌های شما خالی است
             </h2>
             <p>محصولات موردعلاقه‌تان را با علامت قلب ذخیره کنید.</p>
-            <a
+            <Link
               href="/"
               style={{
                 display: "inline-block",
@@ -167,21 +169,21 @@ export default function FavoritesPage() {
               }}
             >
               مشاهده محصولات
-            </a>
+            </Link>
           </section>
         )}
 
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 210px), 1fr))",
             gap: 18,
           }}
         >
           {favorites.map((favorite) => {
             const product = favorite.product;
             const name =
-              product.name || product.title || "محصول Erikmarket";
+              product.name || product.title || "محصول Eriksport";
             const image =
               product.image ||
               (Array.isArray(product.images) ? product.images[0] : "");
@@ -190,6 +192,7 @@ export default function FavoritesPage() {
               <article
                 key={favorite.id}
                 style={{
+                  minWidth: 0,
                   background: "#fff",
                   borderRadius: 14,
                   overflow: "hidden",
@@ -198,7 +201,7 @@ export default function FavoritesPage() {
               >
                 <div
                   style={{
-                    height: 190,
+                    height: "clamp(145px, 48vw, 210px)",
                     background: "#f0f3f0",
                     display: "grid",
                     placeItems: "center",
@@ -219,12 +222,12 @@ export default function FavoritesPage() {
                   )}
                 </div>
 
-                <div style={{ padding: 15 }}>
-                  <h3 style={{ fontSize: 15, minHeight: 40 }}>
+                <div style={{ minWidth: 0, padding: "clamp(12px, 3vw, 15px)" }}>
+                  <h3 style={{ fontSize: 15, minHeight: 40, overflowWrap: "anywhere" }}>
                     {name}
                   </h3>
 
-                  <p style={{ fontWeight: 700, color: "#17633d" }}>
+                  <p style={{ fontWeight: 700, color: "#17633d", overflowWrap: "anywhere" }}>
                     {money(product.price)}
                   </p>
 
@@ -237,6 +240,7 @@ export default function FavoritesPage() {
                         background: "#174c3d",
                         color: "#fff",
                         padding: 10,
+                        minHeight: 44,
                         borderRadius: 8,
                         textDecoration: "none",
                         marginBottom: 8,
@@ -251,6 +255,7 @@ export default function FavoritesPage() {
                     disabled={removing === favorite.productId}
                     style={{
                       width: "100%",
+                      minHeight: 44,
                       border: "1px solid #e7b9b9",
                       color: "#a52b25",
                       background: "#fff",

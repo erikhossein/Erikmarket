@@ -3,6 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
 
+
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
 export async function GET() {
   try {
     await requirePermission("staff.view");
@@ -20,7 +29,7 @@ export async function GET() {
       orderBy: { createdAt: "desc" }
     });
 
-    return NextResponse.json({ success: true, staff });
+    return NextResponse.json({ success: true, staff }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch {
     return NextResponse.json(
       { success: false, message: "دسترسی غیرمجاز" },
@@ -41,7 +50,8 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const body = await readRequestBody(request);
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const staffId = String(body.staffId || "");
     const action = String(body.action || "");
 

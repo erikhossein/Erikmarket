@@ -114,13 +114,13 @@ export default function MenuManager() {
   return (
     <div dir="rtl" className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">مدیریت منوهای سایت</h1>
+        <h1 className="break-words text-xl font-bold sm:text-2xl">مدیریت منوهای سایت</h1>
         <p className="mt-2 text-sm text-gray-500">
           منوهای سربرگ و فوتر و لینک‌های چندسطحی را مدیریت کن.
         </p>
       </div>
 
-      <section className="space-y-3 rounded-2xl border bg-white p-5">
+      <section className="min-w-0 space-y-3 rounded-2xl border bg-white p-4 sm:p-5">
         <h2 className="font-bold">ساخت منوی جدید</h2>
         <input
           className="w-full rounded-xl border p-3"
@@ -142,7 +142,7 @@ export default function MenuManager() {
         </button>
       </section>
 
-      <section className="space-y-4 rounded-2xl border bg-white p-5">
+      <section className="min-w-0 space-y-4 rounded-2xl border bg-white p-4 sm:p-5">
         <h2 className="font-bold">انتخاب منو</h2>
         <select
           className="w-full rounded-xl border p-3"
@@ -194,13 +194,13 @@ export default function MenuManager() {
                 .sort((a, b) => a.sortOrder - b.sortOrder)
                 .map((item) => (
                   <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3">
-                    <div>
-                      <p className="font-medium">
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words font-medium">
                         {item.parentId ? "↳ " : ""}{item.label}
                       </p>
-                      <p className="text-xs text-gray-500" dir="ltr">{item.url}</p>
+                      <p className="break-all text-xs text-gray-500" dir="ltr">{item.url}</p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex shrink-0 flex-wrap gap-2">
                       <button onClick={() => moveItem(item, -1)} className="rounded-lg border px-3 py-2">↑</button>
                       <button onClick={() => moveItem(item, 1)} className="rounded-lg border px-3 py-2">↓</button>
                       <button onClick={() => removeItem(item.id)} className="rounded-lg border border-red-300 px-3 py-2 text-red-600">حذف</button>

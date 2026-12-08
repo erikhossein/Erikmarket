@@ -1,172 +1,109 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
-import { getSession } from "@/lib/auth";
+
+const GATEWAY_CODE = "ZIBAL";
+
+async function readGatewayBody(request: Request): Promise<Record<string, unknown> | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function GET() {
   try {
     await requirePermission("orders.view");
-    const gateways = await prisma.paymentGateway.findMany({
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        name: true,
-        code: true,
-        merchantId: true,
-        isActive: true,
-        isTest: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
-    return NextResponse.json({ gateways });
-  } catch {
-    return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 403 });
-  }
-}
-
-export async function POST(req: Request) {
-  try {
-    await requirePermission("orders.manage");
-    const body = await req.json();
-    const name = String(body.name || "").trim();
-    const code = String(body.code || "").trim().toUpperCase();
-    const merchantId = String(body.merchantId || "").trim();
-    const apiKey = String(body.apiKey || "").trim();
-    const isActive = body.isActive === true;
-
-    if (!name || !/^[A-Z0-9_-]+$/.test(code)) {
-      return NextResponse.json({ error: "نام یا کد درگاه نامعتبر است" }, { status: 400 });
-    }
-
-    const gateway = await prisma.$transaction(async (tx) => {
-      if (isActive) {
-        await tx.paymentGateway.updateMany({ data: { isActive: false } });
-      }
-      return tx.paymentGateway.create({
-        data: {
-          name,
-          code,
-          merchantId: merchantId || null,
-          apiKey: apiKey || null,
-          isActive,
-          isTest: body.isTest !== false,
-        },
-        select: {
-          id: true,
-          name: true,
-          code: true,
-          merchantId: true,
-          isActive: true,
-          isTest: true,
-        },
-      });
-    });
-
-    const session = await getSession();
-    await prisma.adminLog.create({
-      data: {
-        actorId: session!.userId,
-        action: "PAYMENT_GATEWAY_CREATED",
-        targetType: "PaymentGateway",
-        targetId: gateway.id,
-      },
-    });
-
-    return NextResponse.json({ gateway });
-  } catch {
-    return NextResponse.json({ error: "خطا در ایجاد درگاه پرداخت" }, { status: 400 });
-  }
-}
-
-export async function PATCH(req: Request) {
-  try {
-    await requirePermission("orders.manage");
-    const body = await req.json();
-    if (!body.id) {
-      return NextResponse.json({ error: "شناسه درگاه الزامی است" }, { status: 400 });
-    }
-
-    const data: any = {};
-    if (body.name !== undefined) data.name = String(body.name).trim();
-    if (body.code !== undefined) data.code = String(body.code).trim().toUpperCase();
-    if (body.merchantId !== undefined) data.merchantId = String(body.merchantId).trim() || null;
-    if (body.apiKey !== undefined && String(body.apiKey).trim()) data.apiKey = String(body.apiKey).trim();
-    if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
-    if (body.isTest !== undefined) data.isTest = Boolean(body.isTest);
-
-    if (data.code !== undefined && !/^[A-Z0-9_-]+$/.test(data.code)) {
-      return NextResponse.json({ error: "کد درگاه نامعتبر است" }, { status: 400 });
-    }
-
-    const gateway = await prisma.$transaction(async (tx) => {
-      if (data.isActive === true) {
-        await tx.paymentGateway.updateMany({ where: { NOT: { id: String(body.id) } }, data: { isActive: false } });
-      }
-      return tx.paymentGateway.update({
-        where: { id: String(body.id) },
-        data,
-        select: {
-          id: true,
-          name: true,
-          code: true,
-          merchantId: true,
-          isActive: true,
-          isTest: true,
-        },
-      });
-    });
-
-    const session = await getSession();
-    await prisma.adminLog.create({
-      data: {
-        actorId: session!.userId,
-        action: "PAYMENT_GATEWAY_UPDATED",
-        targetType: "PaymentGateway",
-        targetId: gateway.id,
-      },
-    });
-
-    return NextResponse.json({ gateway });
-  } catch {
-    return NextResponse.json({ error: "خطا در ویرایش درگاه پرداخت" }, { status: 400 });
-  }
-}
-
-export async function DELETE(req: Request) {
-  try {
-    await requirePermission("orders.manage");
-    const body = await req.json();
-    if (!body.id) {
-      return NextResponse.json({ error: "شناسه درگاه الزامی است" }, { status: 400 });
-    }
-
     const gateway = await prisma.paymentGateway.findUnique({
-      where: { id: String(body.id) },
+      where: { code: GATEWAY_CODE },
+      select: { id: true, name: true, code: true, isActive: true, isTest: true, createdAt: true, updatedAt: true },
     });
+    return NextResponse.json({
+      gateway,
+      configured: Boolean(process.env.ZIBAL_MERCHANT?.trim()),
+      provider: "Zibal",
+      integrationStatus: "NOT_CONNECTED",
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: message === "UNAUTHORIZED" ? 401 : 403 });
+  }
+}
 
-    if (!gateway) {
-      return NextResponse.json({ error: "درگاه پیدا نشد" }, { status: 404 });
+export async function POST() {
+  try {
+    const admin = await requirePermission("orders.manage");
+    if (!process.env.ZIBAL_MERCHANT?.trim()) {
+      return NextResponse.json({ error: "برای فعال‌سازی زیبال، ابتدا متغیر امن ZIBAL_MERCHANT باید تنظیم شود." }, { status: 400 });
     }
 
-    if (gateway.isActive) {
-      return NextResponse.json({ error: "ابتدا درگاه را غیرفعال کنید" }, { status: 400 });
-    }
-
-    await prisma.paymentGateway.delete({ where: { id: gateway.id } });
-
-    const session = await getSession();
-    await prisma.adminLog.create({
-      data: {
-        actorId: session!.userId,
-        action: "PAYMENT_GATEWAY_DELETED",
-        targetType: "PaymentGateway",
-        targetId: gateway.id,
-      },
+    const gateway = await prisma.$transaction(async (tx) => {
+      await tx.paymentGateway.updateMany({ where: { NOT: { code: GATEWAY_CODE } }, data: { isActive: false } });
+      const result = await tx.paymentGateway.upsert({
+        where: { code: GATEWAY_CODE },
+        create: { name: "زیبال", code: GATEWAY_CODE, isActive: true, isTest: true },
+        update: { name: "زیبال", isActive: true, merchantId: null, apiKey: null },
+        select: { id: true, name: true, code: true, isActive: true, isTest: true },
+      });
+      await tx.adminLog.create({
+        data: { actorId: admin.id, action: "ZIBAL_GATEWAY_ENABLED", targetType: "PaymentGateway", targetId: result.id, details: { integrationStatus: "NOT_CONNECTED" } },
+      });
+      return result;
     });
 
-    return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ error: "خطا در حذف درگاه" }, { status: 400 });
+    return NextResponse.json({ success: true, gateway, message: "زیبال به‌عنوان درگاه منتخب ثبت شد؛ اتصال عملیاتی هنوز انجام نشده است." });
+  } catch (error) {
+    console.error("ADMIN_ZIBAL_ENABLE:", error);
+    return NextResponse.json({ error: "ثبت تنظیمات زیبال انجام نشد." }, { status: 400 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const admin = await requirePermission("orders.manage");
+    const body = await readGatewayBody(request);
+    if (!body) return NextResponse.json({ error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
+    const current = await prisma.paymentGateway.findUnique({
+      where: { code: GATEWAY_CODE },
+      select: { id: true, isTest: true, isActive: true },
+    });
+    if (!current) return NextResponse.json({ error: "ابتدا زیبال را به‌عنوان درگاه منتخب ثبت کنید." }, { status: 404 });
+    if (body.isActive === true && !process.env.ZIBAL_MERCHANT?.trim()) {
+      return NextResponse.json({ error: "متغیر امن ZIBAL_MERCHANT تنظیم نشده است." }, { status: 400 });
+    }
+
+    const gateway = await prisma.$transaction(async (tx) => {
+      if (body.isActive === true) {
+        await tx.paymentGateway.updateMany({ where: { NOT: { id: current.id } }, data: { isActive: false } });
+      }
+      const result = await tx.paymentGateway.update({
+        where: { id: current.id },
+        data: {
+          ...(typeof body.isActive === "boolean" ? { isActive: body.isActive } : {}),
+          ...(typeof body.isTest === "boolean" ? { isTest: body.isTest } : {}),
+        },
+        select: { id: true, name: true, code: true, isActive: true, isTest: true },
+      });
+      await tx.adminLog.create({
+        data: {
+          actorId: admin.id,
+          action: "ZIBAL_GATEWAY_SETTINGS_UPDATED",
+          targetType: "PaymentGateway",
+          targetId: result.id,
+          details: { previousActive: current.isActive, newActive: result.isActive, previousTest: current.isTest, newTest: result.isTest },
+        },
+      });
+      return result;
+    });
+    return NextResponse.json({ success: true, gateway });
+  } catch (error) {
+    console.error("ADMIN_ZIBAL_UPDATE:", error);
+    return NextResponse.json({ error: "به‌روزرسانی تنظیمات زیبال انجام نشد." }, { status: 400 });
   }
 }

@@ -1,12 +1,31 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
+import { OrderStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { blocksOrderCancellation, blocksOrderConfirmation } from "@/lib/order-payment-guards.mjs";
 
-const orderStatuses =
-  Prisma.dmmf.datamodel.enums
-    .find((e) => e.name === "OrderStatus")
-    ?.values.map((v) => v.name) || [];
+
+async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : null;
+  } catch { return null; }
+}
+const orderStatuses = Object.values(OrderStatus);
+
+const allowedTransitions: Record<string, string[]> = {
+  PENDING: ["CONFIRMED", "CANCELLED"],
+  CONFIRMED: ["PROCESSING", "CANCELLED"],
+  PROCESSING: ["SHIPPED", "CANCELLED"],
+  SHIPPED: ["DELIVERED"],
+  DELIVERED: [],
+  CANCELLED: [],
+  REFUNDED: [],
+};
 
 export async function GET() {
   try {
@@ -42,8 +61,8 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       orders,
-      availableStatuses: orderStatuses,
-    });
+      availableStatuses: orderStatuses.filter((status) => status !== "REFUNDED"),
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_ORDERS_GET:", error);
     return NextResponse.json(
@@ -56,16 +75,35 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     const admin = await requirePermission("orders.manage");
-    const body = await request.json();
+    const body = await readRequestBody(request);
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
 
-    const orderId = String(body.orderId || "");
-    const newStatus = String(body.status || "");
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, message: "اطلاعات درخواست نامعتبر است" },
+        { status: 400 }
+      );
+    }
 
-    if (!orderId || !orderStatuses.includes(newStatus)) {
+    const orderId = typeof body.orderId === "string" ? body.orderId.trim() : "";
+    const newStatus = typeof body.status === "string" ? body.status : "";
+    const shippingFields = ["shippingMethod", "shippingProvider", "trackingCode"] as const;
+
+    if (!orderId || !orderStatuses.includes(newStatus as OrderStatus)) {
       return NextResponse.json(
         { success: false, message: "شناسه یا وضعیت سفارش معتبر نیست" },
         { status: 400 }
       );
+    }
+
+    for (const field of shippingFields) {
+      if (body[field] !== undefined &&
+          (typeof body[field] !== "string" || body[field].trim().length > 100)) {
+        return NextResponse.json(
+          { success: false, message: "اطلاعات ارسال نامعتبر یا بیش از حد طولانی است" },
+          { status: 400 }
+        );
+      }
     }
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -75,14 +113,87 @@ export async function PATCH(request: Request) {
           id: true,
           orderNumber: true,
           status: true,
+          items: {
+            select: { productId: true, quantity: true },
+          },
+          payments: {
+            select: { id: true, status: true, gateway: true, referenceId: true },
+          },
         },
       });
 
       if (!current) throw new Error("ORDER_NOT_FOUND");
+      if (!(allowedTransitions[current.status] || []).includes(newStatus)) {
+        throw new Error("INVALID_ORDER_TRANSITION");
+      }
 
-      const order = await tx.order.update({
+      if (newStatus === "CANCELLED" && blocksOrderCancellation(current.payments)) {
+        throw new Error("PAYMENT_REQUIRES_RECONCILIATION");
+      }
+
+      if (newStatus === "CONFIRMED" && blocksOrderConfirmation(current.payments)) {
+        throw new Error("PAYMENT_REQUIRES_RECONCILIATION");
+      }
+
+      const changed = await tx.order.updateMany({
+        where: { id: orderId, status: current.status },
+        data: {
+          status: newStatus as OrderStatus,
+          ...(typeof body.shippingMethod === "string" ? { shippingMethod: body.shippingMethod.trim() || null } : {}),
+          ...(typeof body.shippingProvider === "string" ? { shippingProvider: body.shippingProvider.trim() || null } : {}),
+          ...(typeof body.trackingCode === "string" ? { trackingCode: body.trackingCode.trim() || null } : {}),
+          ...(newStatus === "SHIPPED" ? { shippedAt: new Date() } : {}),
+          ...(newStatus === "DELIVERED" ? { deliveredAt: new Date() } : {}),
+        },
+      });
+
+      if (changed.count !== 1) throw new Error("INVALID_ORDER_TRANSITION");
+
+      if (newStatus === "CANCELLED") {
+        // Only untouched local pending attempts can be failed during cancellation.
+        // Provider-backed or successful payments are blocked above for reconciliation.
+        await tx.payment.updateMany({
+          where: { orderId, status: "PENDING", gateway: null },
+          data: { status: "FAILED" },
+        });
+
+        for (const item of current.items) {
+          const product = await tx.product.findUnique({
+            where: { id: item.productId },
+            select: { id: true, stock: true },
+          });
+
+          if (!product) throw new Error("ORDER_PRODUCT_NOT_FOUND");
+
+          const updatedStock = product.stock + item.quantity;
+          if (!Number.isSafeInteger(updatedStock)) {
+            throw new Error("INVALID_RESTOCK_QUANTITY");
+          }
+
+          const stockUpdate = await tx.product.updateMany({
+            where: { id: item.productId, stock: product.stock },
+            data: { stock: { increment: item.quantity } },
+          });
+
+          if (stockUpdate.count !== 1) throw new Error("STOCK_UPDATE_CONFLICT");
+
+          await tx.stockMovement.create({
+            data: {
+              productId: item.productId,
+              actorId: admin.id,
+              type: "IN",
+              quantity: item.quantity,
+              previousStock: product.stock,
+              newStock: updatedStock,
+              reason: "لغو سفارش",
+              note: current.orderNumber,
+            },
+          });
+        }
+      }
+
+      const order = await tx.order.findUniqueOrThrow({
         where: { id: orderId },
-        data: { status: newStatus as any, ...(typeof body.shippingMethod === "string" ? { shippingMethod: body.shippingMethod.trim() || null } : {}), ...(typeof body.shippingProvider === "string" ? { shippingProvider: body.shippingProvider.trim() || null } : {}), ...(typeof body.trackingCode === "string" ? { trackingCode: body.trackingCode.trim() || null } : {}), ...(newStatus === "SHIPPED" ? { shippedAt: new Date() } : {}), ...(newStatus === "DELIVERED" ? { deliveredAt: new Date() } : {}) },
       });
 
       await tx.adminLog.create({
@@ -101,7 +212,7 @@ export async function PATCH(request: Request) {
       });
 
       return order;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     return NextResponse.json({
       success: true,
@@ -115,6 +226,37 @@ export async function PATCH(request: Request) {
       return NextResponse.json(
         { success: false, message: "سفارش پیدا نشد" },
         { status: 404 }
+      );
+    }
+
+    if (
+      error instanceof Error &&
+      ["INVALID_ORDER_TRANSITION", "STOCK_UPDATE_CONFLICT"].includes(error.message)
+    ) {
+      return NextResponse.json(
+        { success: false, message: "تغییر وضعیت مجاز نیست یا موجودی هم‌زمان تغییر کرده است؛ دوباره تلاش کنید" },
+        { status: 409 }
+      );
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return NextResponse.json(
+        { success: false, message: "اطلاعات سفارش یا موجودی هم‌زمان تغییر کرده است؛ دوباره تلاش کنید" },
+        { status: 409 }
+      );
+    }
+
+    if (error instanceof Error && error.message === "PAYMENT_REQUIRES_RECONCILIATION") {
+      return NextResponse.json(
+        { success: false, message: "وضعیت پرداخت سفارش هنوز قطعی نیست؛ ابتدا پرداخت را تطبیق دهید و سپس سفارش را تأیید یا لغو کنید." },
+        { status: 409 }
+      );
+    }
+
+    if (error instanceof Error && ["ORDER_PRODUCT_NOT_FOUND", "INVALID_RESTOCK_QUANTITY"].includes(error.message)) {
+      return NextResponse.json(
+        { success: false, message: "بازگردانی موجودی سفارش انجام نشد" },
+        { status: 409 }
       );
     }
 

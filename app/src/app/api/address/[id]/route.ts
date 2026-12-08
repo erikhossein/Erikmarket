@@ -1,29 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-const model = Prisma.dmmf.datamodel.models.find(
-  (item) => item.name === "Address"
-);
 
-const writableFields = model?.fields
-  .filter(
-    (field) =>
-      field.kind === "scalar" &&
-      !["id", "userId", "createdAt", "updatedAt"].includes(field.name)
-  )
-  .map((field) => field.name) ?? [];
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
+type AddressWriteData = {
+  title?: string | null;
+  recipient?: string;
+  phone?: string;
+  province?: string;
+  city?: string;
+  postalCode?: string | null;
+  addressLine?: string;
+  isDefault?: boolean;
+};
 
-function cleanData(body: Record<string, unknown>) {
-  const data: Record<string, unknown> = {};
-
-  for (const key of writableFields) {
-    if (Object.prototype.hasOwnProperty.call(body, key)) {
-      data[key] = body[key];
-    }
-  }
-
+function cleanData(body: Record<string, unknown>): AddressWriteData {
+  const data: AddressWriteData = {};
+  if (typeof body.title === "string" || body.title === null) data.title = body.title;
+  if (typeof body.recipient === "string") data.recipient = body.recipient;
+  if (typeof body.phone === "string") data.phone = body.phone;
+  if (typeof body.province === "string") data.province = body.province;
+  if (typeof body.city === "string") data.city = body.city;
+  if (typeof body.postalCode === "string" || body.postalCode === null) data.postalCode = body.postalCode;
+  if (typeof body.addressLine === "string") data.addressLine = body.addressLine;
+  if (typeof body.isDefault === "boolean") data.isDefault = body.isDefault;
   return data;
 }
 
@@ -43,7 +51,7 @@ export async function PATCH(request: NextRequest, context: Context) {
     }
 
     const { id } = await context.params;
-    const body = await request.json();
+    const body = await readRequestBody(request);
 
     if (!id || !body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
@@ -61,23 +69,23 @@ export async function PATCH(request: NextRequest, context: Context) {
       );
     }
 
-    const defaultField = writableFields.includes("isDefault");
+    const defaultField = true;
 
     const address = await prisma.$transaction(async (tx) => {
-      const existing = await (tx.address as any).findFirst({
+      const existing = await tx.address.findFirst({
         where: { id, userId: session.userId },
       });
 
       if (!existing) return null;
 
       if (defaultField && body.isDefault === true) {
-        await (tx.address as any).updateMany({
+        await tx.address.updateMany({
           where: { userId: session.userId },
           data: { isDefault: false },
         });
       }
 
-      return (tx.address as any).update({
+      return tx.address.update({
         where: { id },
         data,
       });
@@ -116,7 +124,7 @@ export async function DELETE(_request: NextRequest, context: Context) {
 
     const { id } = await context.params;
 
-    const existing = await (prisma.address as any).findFirst({
+    const existing = await prisma.address.findFirst({
       where: { id, userId: session.userId },
     });
 
@@ -127,7 +135,7 @@ export async function DELETE(_request: NextRequest, context: Context) {
       );
     }
 
-    await (prisma.address as any).delete({
+    await prisma.address.delete({
       where: { id },
     });
 

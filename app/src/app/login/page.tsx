@@ -41,15 +41,19 @@ export default function LoginPage() {
   }
 
   return (
-    <main dir="rtl" style={styles.page}>
+    <main dir="rtl" style={styles.page} aria-labelledby="login-heading">
       <section style={styles.card}>
-        <Link href="/" style={styles.logo}>Erikmarket</Link>
-        <h1 style={styles.heading}>خوش برگشتی!</h1>
+        <Link href="/" style={styles.logo}>Eriksport</Link>
+        <h1 id="login-heading" style={styles.heading}>خوش برگشتی!</h1>
         <p style={styles.subtitle}>برای ورود به حساب کاربری خود اطلاعاتت را وارد کن.</p>
 
         <form onSubmit={handleSubmit} style={styles.form}>
-          <label style={styles.label}>ایمیل یا شماره موبایل</label>
+          <label htmlFor="login-identifier" style={styles.label}>ایمیل یا شماره موبایل</label>
           <input
+            id="login-identifier"
+            name="identifier"
+            type="text"
+            aria-label="ایمیل یا شماره موبایل"
             style={styles.input}
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
@@ -58,8 +62,10 @@ export default function LoginPage() {
             required
           />
 
-          <label style={styles.label}>رمز عبور</label>
+          <label htmlFor="login-password" style={styles.label}>رمز عبور</label>
           <input
+            id="login-password"
+            name="password"
             style={styles.input}
             type="password"
             value={password}
@@ -69,9 +75,9 @@ export default function LoginPage() {
             required
           />
 
-          {error && <p style={styles.error}>{error}</p>}
+          {error && <p role="alert" aria-live="polite" style={styles.error}>{error}</p>}
 
-          <button style={styles.button} disabled={loading}>
+          <button type="submit" style={styles.button} disabled={loading} aria-busy={loading}>
             {loading ? "در حال ورود..." : "ورود به حساب"}
           </button>
         </form>
@@ -86,14 +92,14 @@ export default function LoginPage() {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "#f5f6f1", fontFamily: "Arial, sans-serif" },
-  card: { width: "100%", maxWidth: 430, background: "#fff", padding: 32, borderRadius: 20, boxShadow: "0 12px 45px #172b1712" },
+  page: { minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "#f5f6f1", fontFamily: "Arial, sans-serif" },
+  card: { width: "100%", maxWidth: 430, background: "#fff", padding: "clamp(20px, 6vw, 32px)", borderRadius: 20, boxShadow: "0 12px 45px #172b1712" },
   logo: { display: "block", textAlign: "center", color: "#174d36", fontSize: 28, fontWeight: 900, textDecoration: "none" },
   heading: { textAlign: "center", color: "#183b2c", marginTop: 28 },
   subtitle: { textAlign: "center", color: "#777", lineHeight: 1.9, fontSize: 14 },
   form: { display: "flex", flexDirection: "column", gap: 12, marginTop: 28 },
   label: { fontSize: 14, fontWeight: 700, color: "#333" },
-  input: { padding: 14, border: "1px solid #ddd", borderRadius: 10, fontSize: 15, outlineColor: "#26734d" },
+  input: { padding: 14, border: "1px solid #ddd", borderRadius: 10, fontSize: 16, outlineColor: "#26734d" },
   button: { border: 0, borderRadius: 10, padding: 15, background: "#174d36", color: "#fff", fontSize: 16, fontWeight: 700, cursor: "pointer", marginTop: 10 },
   error: { color: "#c62828", fontSize: 13 },
   footer: { textAlign: "center", color: "#666", fontSize: 14, marginTop: 24 },

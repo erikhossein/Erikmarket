@@ -1,7 +1,21 @@
 import { NextResponse } from "next/server";
+import { Prisma, StockMovementType } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
+
+async function readInventoryBody(request: Request): Promise<Record<string, unknown> | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function GET() {
   try {
@@ -39,7 +53,7 @@ export async function GET() {
         lowStock: products.filter(p => p.stock > 0 && p.stock <= 5).length,
         totalStock: products.reduce((sum, p) => sum + p.stock, 0)
       }
-    });
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch {
     return NextResponse.json({ success: false }, { status: 403 });
   }
@@ -51,7 +65,8 @@ export async function POST(request: Request) {
     const session = await getSession();
     if (!session) throw new Error("UNAUTHORIZED");
 
-    const body = await request.json();
+    const body = await readInventoryBody(request);
+    if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const productId = String(body.productId || "");
     const type = String(body.type || "");
     const quantity = Number(body.quantity);
@@ -63,7 +78,9 @@ export async function POST(request: Request) {
       !["IN", "OUT", "ADJUSTMENT"].includes(type) ||
       !Number.isSafeInteger(quantity) ||
       quantity < 0 ||
-      !reason
+      !reason ||
+      reason.length > 200 ||
+      note.length > 1000
     ) {
       return NextResponse.json(
         { success: false, message: "اطلاعات عملیات انبار معتبر نیست" },
@@ -96,16 +113,21 @@ export async function POST(request: Request) {
         throw new Error("INVALID_STOCK");
       }
 
-      const updated = await tx.product.update({
-        where: { id: productId },
+      const stockUpdate = await tx.product.updateMany({
+        where: { id: productId, stock: previousStock },
         data: { stock: newStock }
+      });
+      if (stockUpdate.count !== 1) throw new Error("STOCK_UPDATE_CONFLICT");
+
+      const updated = await tx.product.findUniqueOrThrow({
+        where: { id: productId }
       });
 
       const movement = await tx.stockMovement.create({
         data: {
           productId,
           actorId: session.userId,
-          type: type as any,
+          type: type as StockMovementType,
           quantity: type === "ADJUSTMENT"
             ? Math.abs(newStock - previousStock)
             : quantity,
@@ -116,31 +138,34 @@ export async function POST(request: Request) {
         }
       });
 
-      return { product: updated, movement };
-    });
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "INVENTORY_MOVEMENT",
+          targetType: "PRODUCT",
+          targetId: productId,
+          details: `${type}: ${previousStock} -> ${newStock}; ${reason}`
+        }
+      });
 
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: "INVENTORY_MOVEMENT",
-        targetType: "PRODUCT",
-        targetId: productId,
-        details: `${type}: ${result.movement.previousStock} -> ${result.movement.newStock}; ${reason}`
-      }
-    });
+      return { product: updated, movement };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
+    const isConflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
     const status =
       message === "PRODUCT_NOT_FOUND" ? 404 :
       message === "INVALID_STOCK" ? 400 :
+      message === "STOCK_UPDATE_CONFLICT" || isConflict ? 409 :
       403;
 
     return NextResponse.json({
       success: false,
       message: status === 404 ? "محصول پیدا نشد" :
         status === 400 ? "موجودی نمی‌تواند منفی باشد" :
+        status === 409 ? "هم‌زمان موجودی تغییر کرده است؛ اطلاعات را تازه‌سازی و دوباره تلاش کنید" :
         "عملیات انبار ناموفق بود"
     }, { status });
   }

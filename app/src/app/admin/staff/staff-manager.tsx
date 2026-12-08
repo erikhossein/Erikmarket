@@ -75,7 +75,7 @@ export default function StaffManager() {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-black">مدیریت کارکنان</h1>
-            <p className="mt-1 text-sm text-gray-500">مدیریت حساب و وضعیت کارکنان Erikmarket</p>
+            <p className="mt-1 text-sm text-gray-500">مدیریت حساب و وضعیت کارکنان Eriksport</p>
           </div>
           <button onClick={load} className="rounded-xl bg-gray-900 px-4 py-2 text-sm font-bold text-white">
             بروزرسانی

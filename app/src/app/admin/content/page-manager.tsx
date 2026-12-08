@@ -214,7 +214,7 @@ export default function PageManager() {
   return (
     <div dir="rtl" className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">صفحه‌ساز Erikmarket</h1>
+        <h1 className="text-2xl font-bold">صفحه‌ساز Eriksport</h1>
         <p className="mt-2 text-sm text-gray-500">
           صفحات را با بلوک‌های آماده طراحی و مدیریت کن.
         </p>

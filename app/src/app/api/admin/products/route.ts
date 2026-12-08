@@ -2,6 +2,19 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 
+async function readAdminProductBody(request: Request): Promise<Record<string, any> | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 64 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, any>
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request: Request) {
   try {
     await requirePermission("products.view");
@@ -40,6 +53,7 @@ export async function GET(request: Request) {
           }
         },
         category: true,
+        brand: true,
         attributeValues: {
           include: { attribute: true }
         },
@@ -55,7 +69,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       products
-    });
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_PRODUCTS_GET:", error);
     return NextResponse.json(
@@ -69,10 +83,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
-    const body = await request.json();
+    const body = await readAdminProductBody(request);
+    if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
 
     const sellerId = String(body.sellerId || "");
     const categoryId = String(body.categoryId || "");
+    const brandId = typeof body.brandId === "string" && body.brandId ? body.brandId : null;
     const name = String(body.name || "").trim();
     const slug = String(body.slug || "").trim();
     const price = Number(body.price);
@@ -83,14 +99,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: "اطلاعات محصول نامعتبر یا ناقص است" }, { status: 400 });
     }
 
-    const [seller, category, existing] = await Promise.all([
-      prisma.sellerProfile.findFirst({ where: { id: sellerId, status: "APPROVED" } }),
+    const [seller, category, brand, existing] = await Promise.all([
+      prisma.sellerProfile.findFirst({ where: { id: sellerId, status: "APPROVED", user: { status: "ACTIVE" } } }),
       prisma.category.findFirst({ where: { id: categoryId, isActive: true } }),
+      brandId ? prisma.brand.findFirst({ where: { id: brandId, isActive: true }, select: { id: true } }) : Promise.resolve(null),
       prisma.product.findUnique({ where: { slug }, select: { id: true } })
     ]);
 
     if (!seller) return NextResponse.json({ success: false, message: "فروشنده تأییدشده پیدا نشد" }, { status: 400 });
     if (!category) return NextResponse.json({ success: false, message: "دسته‌بندی فعال پیدا نشد" }, { status: 400 });
+    if (brandId && !brand) return NextResponse.json({ success: false, message: "برند فعال پیدا نشد" }, { status: 400 });
     if (existing) return NextResponse.json({ success: false, message: "این نشانی محصول قبلاً استفاده شده است" }, { status: 409 });
 
     const categoryAttributes = await prisma.categoryAttribute.findMany({
@@ -122,6 +140,7 @@ export async function POST(request: Request) {
         data: {
           sellerId,
           categoryId,
+          brandId,
           name,
           slug,
           sku: body.sku ? String(body.sku).trim() : null,
@@ -132,7 +151,7 @@ export async function POST(request: Request) {
           status: "DRAFT",
           attributeValues: { create: values }
         },
-        include: { category: true, seller: true, attributeValues: true }
+        include: { category: true, brand: true, seller: true, attributeValues: true }
       });
 
       await tx.adminLog.create({
@@ -157,7 +176,8 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
-    const body = await request.json();
+    const body = await readAdminProductBody(request);
+    if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
 
     const productId = String(body.productId || "");
     const action = String(body.action || "");
@@ -180,7 +200,14 @@ export async function PATCH(request: Request) {
         compareAtPrice: true,
         stock: true,
         status: true,
-        categoryId: true
+        categoryId: true,
+        brandId: true,
+        seller: {
+          select: {
+            status: true,
+            user: { select: { status: true } }
+          }
+        }
       }
     });
 
@@ -188,6 +215,16 @@ export async function PATCH(request: Request) {
       return NextResponse.json(
         { success: false, message: "محصول پیدا نشد" },
         { status: 404 }
+      );
+    }
+
+    if (
+      ["APPROVE", "APPROVE_REVISION"].includes(action) &&
+      (product.seller.status !== "APPROVED" || product.seller.user.status !== "ACTIVE")
+    ) {
+      return NextResponse.json(
+        { success: false, message: "محصول فروشنده غیرفعال قابل تأیید نیست" },
+        { status: 409 }
       );
     }
 
@@ -202,6 +239,22 @@ export async function PATCH(request: Request) {
           : Number(body.compareAtPrice);
 
       const categoryId = String(body.categoryId || product.categoryId);
+      const brandId = body.brandId === undefined
+        ? product.brandId
+        : (typeof body.brandId === "string" && body.brandId.trim() ? body.brandId.trim() : null);
+
+      if (brandId && brandId !== product.brandId) {
+        const brand = await prisma.brand.findFirst({
+          where: { id: brandId, isActive: true },
+          select: { id: true }
+        });
+        if (!brand) {
+          return NextResponse.json(
+            { success: false, message: "برند فعال و معتبر نیست" },
+            { status: 400 }
+          );
+        }
+      }
 
       if (body.categoryId) {
         const category = await prisma.category.findFirst({
@@ -297,7 +350,9 @@ export async function PATCH(request: Request) {
             description: description || null,
             price,
             compareAtPrice,
-            stock,
+            // Approved product inventory is managed only through the inventory
+            // endpoint; never queue a stale stock snapshot in a product revision.
+            stock: product.stock,
             status: "PENDING" as const,
             reviewNote: null,
             reviewedById: null,
@@ -326,17 +381,45 @@ export async function PATCH(request: Request) {
             });
           }
         } else {
-          updated = await tx.product.update({
+          const currentProduct = await tx.product.findUnique({
             where: { id: productId },
+            select: { stock: true }
+          });
+          if (!currentProduct) throw new Error("PRODUCT_NOT_FOUND");
+
+          const changed = await tx.product.updateMany({
+            where: { id: productId, stock: currentProduct.stock },
             data: {
               name,
               categoryId,
+              brandId,
               description: description || null,
               price,
               compareAtPrice,
               stock
             }
           });
+
+          if (changed.count !== 1) {
+            throw new Error("STOCK_CONFLICT");
+          }
+
+          updated = await tx.product.findUniqueOrThrow({ where: { id: productId } });
+
+          if (currentProduct.stock !== stock) {
+            await tx.stockMovement.create({
+              data: {
+                productId,
+                actorId: admin.id,
+                type: stock > currentProduct.stock ? "IN" : "OUT",
+                quantity: Math.abs(stock - currentProduct.stock),
+                previousStock: currentProduct.stock,
+                newStock: stock,
+                reason: "اصلاح موجودی توسط مدیر",
+                note: "ویرایش محصول از پنل مدیریت"
+              }
+            });
+          }
 
         if (attributesProvided) {
           await tx.productAttributeValue.deleteMany({ where: { productId } });
@@ -349,6 +432,10 @@ export async function PATCH(request: Request) {
         }
         }
 
+        if (product.status === "APPROVED" && body.brandId !== undefined) {
+          await tx.product.update({ where: { id: productId }, data: { brandId } });
+        }
+
         await tx.adminLog.create({
           data: {
             actorId: admin.id,
@@ -357,6 +444,7 @@ export async function PATCH(request: Request) {
             targetId: productId,
             details: {
               productName: name,
+              brandId,
               revisionCreated: product.status === "APPROVED"
             }
           }
@@ -368,7 +456,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({
         success: true,
         message: product.status === "APPROVED"
-          ? "تغییرات برای بررسی ثبت شد"
+          ? "تغییرات مشخصات محصول برای بررسی ثبت شد؛ مدیریت موجودی از بخش انبار انجام می‌شود"
           : "محصول ویرایش شد",
         product: result
       });
@@ -408,6 +496,9 @@ export async function PATCH(request: Request) {
 
       await prisma.$transaction(async tx => {
         if (action === "APPROVE_REVISION") {
+          // Product revisions contain catalog fields only. Stock may have changed
+          // since the revision was submitted due to sales or inventory operations,
+          // so applying revision.stock here could overwrite the live inventory.
           await tx.product.update({
             where: { id: productId },
             data: {
@@ -415,10 +506,10 @@ export async function PATCH(request: Request) {
               description: revision.description,
               price: revision.price,
               compareAtPrice: revision.compareAtPrice,
-              stock: revision.stock,
               ...(revision.categoryId ? { categoryId: revision.categoryId } : {})
             }
           });
+
             if (Array.isArray(revision.attributeValues)) {
               const revisionAttributes = revision.attributeValues as Array<{
                 attributeId: string;

@@ -2,6 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import CancelUnpaidOrderButton from "./cancel-unpaid-order-button";
+import ZibalPaymentButton from "./zibal-payment-button";
+import { canRequestReturn } from "@/lib/return-request.mjs";
+import ReturnRequestForm from "./return-request-form";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -13,14 +17,20 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     include: {
       items: true,
       payments: { orderBy: { createdAt: "desc" } },
+      returnRequests: { orderBy: { createdAt: "desc" } },
       shippingAddress: true,
     },
   });
 
   if (!order) notFound();
 
+  const returnEligible = canRequestReturn(order, order.returnRequests);
+  const hasSuccessfulPayment = order.payments.some((payment) => payment.status === "SUCCESS");
+  const hasUncertainZibalRequest = order.payments.some((payment) => payment.status === "PENDING" && payment.gateway === "ZIBAL_REQUESTING");
+  const hasActiveZibalAttempt = order.payments.some((payment) => payment.status === "PENDING" && (payment.gateway === "ZIBAL_REQUESTING" || (payment.gateway === "ZIBAL" && Boolean(payment.referenceId))));
+
   const statusLabels: Record<string, string> = {
-    PENDING: "در انتظار تأیید",
+    PENDING: "در انتظار پرداخت",
     CONFIRMED: "تأیید شده",
     PROCESSING: "در حال آماده‌سازی",
     SHIPPED: "ارسال شده",
@@ -50,9 +60,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <h2 className="mb-5 text-lg font-bold">محصولات سفارش</h2>
           <div className="space-y-4">
             {order.items.map((item) => (
-              <div key={item.id} className="flex justify-between gap-4 border-b pb-4">
+              <div key={item.id} className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
                 <div>
-                  <p className="font-bold">{item.productName}</p>
+                  <p className="break-words font-bold">{item.productName}</p>
                   <p className="mt-2 text-sm text-gray-500">تعداد: {item.quantity}</p>
                 </div>
                 <p className="font-bold">
@@ -61,7 +71,6 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               </div>
             ))}
           </div>
-
         </section>
 
         <section className="rounded-2xl border bg-white p-6">
@@ -82,18 +91,65 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </div>
           <div className="mt-6 rounded-xl bg-amber-50 p-4">
             <p className="font-bold">وضعیت پرداخت</p>
-            {order.payments[0] ? (
-              <p className="mt-2 text-sm">
-                {order.payments[0].status === "SUCCESS"
-                  ? "پرداخت موفق"
-                  : order.payments[0].status === "FAILED"
-                    ? "پرداخت ناموفق"
-                    : "در انتظار پرداخت"}
-              </p>
+            {order.payments.length > 0 ? (
+              <div className="mt-3 space-y-3">
+                {order.payments.map((payment, index) => {
+                  const paymentStatusLabels: Record<string, string> = {
+                    PENDING: "در انتظار پرداخت",
+                    SUCCESS: "پرداخت موفق",
+                    FAILED: "پرداخت ناموفق",
+                    REFUNDED: "بازپرداخت‌شده",
+                  };
+                  return (
+                    <div key={payment.id} className="rounded-lg border border-amber-200 bg-white/70 p-3 text-sm">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <strong>تلاش پرداخت {order.payments.length - index}</strong>
+                        <span>{paymentStatusLabels[payment.status] || payment.status}</span>
+                      </div>
+                      <p className="mt-2">مبلغ: {Number(payment.amount).toLocaleString("fa-IR")} تومان</p>
+                      {payment.gateway && <p className="mt-1">درگاه: {payment.gateway}</p>}
+                      {payment.referenceId && <p className="mt-1">شماره پیگیری درگاه: {payment.referenceId}</p>}
+                      {payment.transactionId && <p className="mt-1">شناسه تراکنش: {payment.transactionId}</p>}
+                      {payment.paidAt && <p className="mt-1">زمان پرداخت: {new Date(payment.paidAt).toLocaleString("fa-IR")}</p>}
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <p className="mt-2 text-sm">اطلاعات پرداخت ثبت نشده است</p>
             )}
           </div>
+          {hasUncertainZibalRequest && order.status === "PENDING" && (
+            <p role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+              نتیجه درخواست قبلی پرداخت هنوز مشخص نیست. برای جلوگیری از پرداخت تکراری، فعلاً درخواست جدید ثبت نکنید و با پشتیبانی تماس بگیرید.
+            </p>
+          )}
+          {!hasSuccessfulPayment && !hasUncertainZibalRequest && order.status === "PENDING" && (
+            <ZibalPaymentButton orderId={order.id} />
+          )}
+          {order.returnRequests.length > 0 && (
+            <div className="mt-4 rounded-xl border bg-white p-4 text-sm">
+              <strong>درخواست‌های مرجوعی</strong>
+              {order.returnRequests.map((item) => {
+                const labels: Record<string, string> = {
+                  PENDING: "در انتظار بررسی",
+                  APPROVED: "تأیید شده",
+                  REJECTED: "رد شده",
+                  RECEIVED: "کالا دریافت شده",
+                  REFUNDED: "بازپرداخت شده",
+                };
+                return (
+                  <p key={item.id} className="mt-2">
+                    وضعیت: {labels[item.status] || item.status} · {new Date(item.createdAt).toLocaleDateString("fa-IR")}
+                  </p>
+                );
+              })}
+            </div>
+          )}
+          {returnEligible && <ReturnRequestForm orderId={order.id} />}
+          {order.status === "PENDING" && !hasSuccessfulPayment && !hasActiveZibalAttempt && (
+            <CancelUnpaidOrderButton orderId={order.id} />
+          )}
         </section>
       </div>
     </main>

@@ -26,6 +26,7 @@ type Product = {
     user?: { name: string; email: string };
   };
   categoryId?: string;
+  brandId?: string | null;
   attributeValues?: Array<{ attributeId: string; value: string; attribute?: { name: string; type: string } }>;
   category?: { name?: string };
   createdAt: string;
@@ -48,30 +49,47 @@ export default function ProductManager() {
   const [message, setMessage] = useState("");
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [categories, setCategories] = useState<any[]>([]);
+  const [brands, setBrands] = useState<any[]>([]);
   const [sellers, setSellers] = useState<any[]>([]);
-  const [form, setForm] = useState({ name: "", slug: "", sellerId: "", categoryId: "", price: "", compareAtPrice: "", stock: "0", sku: "", description: "" });
+  const [form, setForm] = useState({ name: "", slug: "", sellerId: "", categoryId: "", brandId: "", price: "", compareAtPrice: "", stock: "0", sku: "", description: "" });
   const [attributeValues, setAttributeValues] = useState<Record<string, string>>({});
   const [galleryProductId, setGalleryProductId] = useState("");
   const [galleryImages, setGalleryImages] = useState<Record<string, any[]>>({});
   const [galleryBusy, setGalleryBusy] = useState("");
   const [editingProduct, setEditingProduct] = useState("");
-  const [editForm, setEditForm] = useState({ name: "", description: "", price: "", compareAtPrice: "", stock: "", categoryId: "" });
+  const [editForm, setEditForm] = useState({ name: "", description: "", price: "", compareAtPrice: "", stock: "", categoryId: "", brandId: "" });
   const [editAttributeValues, setEditAttributeValues] = useState<Record<string, string>>({});
+  const [optionsLoading, setOptionsLoading] = useState(false);
 
   async function startEdit(product: Product) {
-    const response = await fetch("/api/admin/categories", { credentials: "include" });
-    const result = await response.json();
-    setCategories(result.categories || []);
-    setEditAttributeValues(Object.fromEntries((product.attributeValues || []).map(item => [item.attributeId, item.value])));
-    setEditForm({
-      name: product.name,
-      description: product.description || "",
-      price: String(product.price ?? ""),
-      compareAtPrice: product.compareAtPrice == null ? "" : String(product.compareAtPrice),
-      stock: String(product.stock ?? 0),
-      categoryId: product.categoryId || ""
-    });
-    setEditingProduct(product.id);
+    if (busy || optionsLoading) return;
+    setBusy(product.id);
+    setMessage("");
+    try {
+      const [categoryResponse, brandResponse] = await Promise.all([
+        fetch("/api/admin/categories", { credentials: "include" }),
+        fetch("/api/admin/brands", { credentials: "include" })
+      ]);
+      const [categoryResult, brandResult] = await Promise.all([categoryResponse.json(), brandResponse.json()]);
+      if (!categoryResponse.ok || !brandResponse.ok) throw new Error("دریافت دسته‌بندی‌ها یا برندها ناموفق بود");
+      setCategories(categoryResult.categories || []);
+      setBrands(brandResult.brands || []);
+      setEditAttributeValues(Object.fromEntries((product.attributeValues || []).map(item => [item.attributeId, item.value])));
+      setEditForm({
+        name: product.name,
+        description: product.description || "",
+        price: String(product.price ?? ""),
+        compareAtPrice: product.compareAtPrice == null ? "" : String(product.compareAtPrice),
+        stock: String(product.stock ?? 0),
+        categoryId: product.categoryId || "",
+        brandId: product.brandId || ""
+      });
+      setEditingProduct(product.id);
+    } catch (error: any) {
+      setMessage(error.message || "آماده‌سازی فرم ویرایش محصول ناموفق بود");
+    } finally {
+      setBusy("");
+    }
   }
 
   async function saveProductEdit(productId: string) {
@@ -111,13 +129,31 @@ export default function ProductManager() {
   const selectedCategory = categories.find(c => c.id === form.categoryId);
 
   async function openCreateForm() {
-    setShowCreateForm(true);
-    const [c, s] = await Promise.all([
-      fetch("/api/admin/categories", { credentials: "include" }).then(r => r.json()),
-      fetch("/api/admin/sellers", { credentials: "include" }).then(r => r.json())
-    ]);
-    setCategories(c.categories || []);
-    setSellers((s.sellers || []).filter((x: any) => x.status === "APPROVED"));
+    if (optionsLoading || busy) return;
+    setOptionsLoading(true);
+    setMessage("");
+    try {
+      const [categoryResponse, sellerResponse, brandResponse] = await Promise.all([
+        fetch("/api/admin/categories", { credentials: "include" }),
+        fetch("/api/admin/sellers", { credentials: "include" }),
+        fetch("/api/admin/brands", { credentials: "include" })
+      ]);
+      const [c, s, b] = await Promise.all([
+        categoryResponse.json(), sellerResponse.json(), brandResponse.json()
+      ]);
+      if (!categoryResponse.ok || !sellerResponse.ok || !brandResponse.ok) {
+        throw new Error("دریافت فهرست دسته‌ها، فروشندگان یا برندها ناموفق بود");
+      }
+      setCategories(c.categories || []);
+      setSellers((s.sellers || []).filter((x: any) => x.status === "APPROVED"));
+      setBrands((b.brands || []).filter((x: any) => x.isActive));
+      setShowCreateForm(true);
+    } catch (error: any) {
+      setMessage(error.message || "آماده‌سازی فرم محصول ناموفق بود");
+      setShowCreateForm(false);
+    } finally {
+      setOptionsLoading(false);
+    }
   }
 
   async function createProduct(e: any) {
@@ -151,7 +187,7 @@ export default function ProductManager() {
         if (!imageResponse.ok) throw new Error(imageResult.message || "آپلود تصاویر ناموفق بود");
       }
       setMessage("محصول با موفقیت ثبت شد.");
-      setForm({ name: "", slug: "", sellerId: "", categoryId: "", price: "", compareAtPrice: "", stock: "0", sku: "", description: "" });
+      setForm({ name: "", slug: "", sellerId: "", categoryId: "", brandId: "", price: "", compareAtPrice: "", stock: "0", sku: "", description: "" });
       setAttributeValues({});
       setImageFiles([]);
       setShowCreateForm(false);
@@ -343,27 +379,27 @@ async function load() {
     });
   }, [products, search, filter]);
 
-  const card = "rounded-2xl border border-gray-200 bg-white p-4 shadow-sm";
+  const card = "min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-4";
   const button = "rounded-xl px-3 py-2 text-sm font-bold disabled:opacity-50";
 
   if (loading && products.length === 0) {
-    return <div dir="rtl" className="p-8 text-center">در حال دریافت محصولات...</div>;
+    return <div dir="rtl" role="status" aria-live="polite" className="p-8 text-center">در حال دریافت محصولات...</div>;
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-gray-50 p-4 md:p-8">
+    <main dir="rtl" aria-labelledby="admin-products-heading" className="min-h-screen min-w-0 bg-gray-50 p-3 sm:p-4 md:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
 
   
       <div className="flex justify-start">
-        <button type="button" onClick={openCreateForm}
-          className="rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">
-          + افزودن محصول جدید
+        <button type="button" disabled={optionsLoading || !!busy} onClick={openCreateForm}
+          className="rounded-xl bg-blue-700 px-5 py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+          {optionsLoading ? "در حال آماده‌سازی..." : "+ افزودن محصول جدید"}
         </button>
       </div>
 
       {showCreateForm && (
-        <form onSubmit={createProduct} className="space-y-4 rounded-2xl border bg-white p-5 shadow-sm">
+        <form onSubmit={createProduct} className="min-w-0 space-y-4 rounded-2xl border bg-white p-3 shadow-sm sm:p-5">
           <h2 className="text-xl font-black">افزودن محصول جدید</h2>
           <div className="grid gap-3 md:grid-cols-2">
             <input required placeholder="نام محصول" className="rounded-xl border p-3"
@@ -374,6 +410,10 @@ async function load() {
               onChange={e => setForm({...form, sellerId:e.target.value})}>
               <option value="">انتخاب فروشنده تأییدشده</option>
               {sellers.map(x => <option key={x.id} value={x.id}>{x.storeName}</option>)}
+            </select>
+            <select className="rounded-xl border p-3" value={form.brandId} onChange={e => setForm({...form, brandId:e.target.value})}>
+              <option value="">بدون برند</option>
+              {brands.map((brand: any) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
             </select>
             <select required className="rounded-xl border p-3" value={form.categoryId}
               onChange={e => {setForm({...form, categoryId:e.target.value}); setAttributeValues({});}}>
@@ -433,7 +473,7 @@ async function load() {
             </section>
           )}
           <p className="text-sm text-gray-500">محصول پس از ثبت در وضعیت پیش‌نویس قرار می‌گیرد.</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button disabled={busy === "create"} className="rounded-xl bg-green-700 px-5 py-3 font-bold text-white disabled:opacity-50">
               {busy === "create" ? "در حال ثبت..." : "ثبت محصول"}
             </button>
@@ -446,7 +486,7 @@ async function load() {
 
       <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-black text-gray-900">
+            <h1 id="admin-products-heading" className="break-words text-xl font-black text-gray-900 sm:text-2xl">
               مدیریت محصولات
             </h1>
             <p className="mt-1 text-sm text-gray-500">
@@ -455,6 +495,7 @@ async function load() {
           </div>
 
           <button
+            type="button"
             onClick={load}
             className={button + " bg-gray-900 text-white"}
           >
@@ -463,7 +504,7 @@ async function load() {
         </header>
 
         {message && (
-          <div className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
+          <div role="status" aria-live="polite" className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
             {message}
           </div>
         )}
@@ -483,8 +524,10 @@ async function load() {
           ))}
         </div>
 
-        <section className={card + " space-y-3"}>
+        <section role="search" aria-label="جست‌وجو و فیلتر محصولات" className={card + " space-y-3"}>
           <input
+            type="search"
+            aria-label="جست‌وجوی محصول، فروشگاه یا دسته‌بندی"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="جست‌وجوی محصول، فروشگاه یا دسته‌بندی..."
@@ -492,6 +535,7 @@ async function load() {
           />
 
           <select
+            aria-label="فیلتر وضعیت محصول"
             value={filter}
             onChange={e => setFilter(e.target.value)}
             className="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm"
@@ -505,12 +549,12 @@ async function load() {
           </select>
         </section>
 
-        <section className="space-y-3">
+        <section aria-label="فهرست محصولات" className="space-y-3">
           {filtered.map(product => (
-            <article className={card} key={product.id}>
+            <article className={card} key={product.id} aria-labelledby={`admin-product-${product.id}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-black">{product.name}</h2>
+                  <h2 id={`admin-product-${product.id}`} className="break-words text-lg font-black">{product.name}</h2>
                   <p className="mt-1 text-sm text-gray-500">
                     فروشگاه: {product.seller?.storeName || "نامشخص"}
                   </p>
@@ -536,7 +580,7 @@ async function load() {
                 </span>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-gray-50 p-3">
+              <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-gray-50 p-3 sm:gap-3">
                 <div>
                   <p className="text-xs text-gray-500">قیمت</p>
                   <p className="mt-1 font-bold">
@@ -642,6 +686,10 @@ async function load() {
       <option value="">انتخاب دسته‌بندی</option>
       {categories.map((category: any) => <option key={category.id} value={category.id}>{category.name}</option>)}
     </select>
+    <select value={editForm.brandId} onChange={e => setEditForm({ ...editForm, brandId: e.target.value })} className="w-full rounded-xl border bg-white p-3">
+      <option value="">بدون برند</option>
+      {brands.map((brand: any) => <option key={brand.id} value={brand.id}>{brand.name}{brand.isActive ? "" : " (غیرفعال)"}</option>)}
+    </select>
               {categories.find((c: any) => c.id === editForm.categoryId)?.attributes?.filter((a: any) => a.isActive !== false).map((attr: any) => (
                 <div key={attr.id} className="space-y-1">
                   <label className="text-sm font-medium">{attr.name}{attr.isRequired ? " *" : ""}</label>
@@ -676,7 +724,7 @@ async function load() {
     </div>
   </section>
 ) : (
-  <button type="button" disabled={!!busy} onClick={() => startEdit(product)} className={button + " mb-3 bg-blue-700 text-white"}>ویرایش محصول</button>
+  <button type="button" disabled={!!busy || optionsLoading} onClick={() => startEdit(product)} className={button + " mb-3 bg-blue-700 text-white disabled:cursor-not-allowed disabled:opacity-50"}>ویرایش محصول</button>
 )}
 {product.status === "PENDING_REVIEW" && (
                   <>

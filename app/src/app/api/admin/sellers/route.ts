@@ -2,6 +2,15 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 
+
+async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+  } catch { return null; }
+}
 export async function GET() {
   try {
     await requirePermission("sellers.view");
@@ -33,7 +42,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       sellers
-    });
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_SELLERS_GET:", error);
     return NextResponse.json(
@@ -46,7 +55,9 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     const admin = await requirePermission("sellers.manage");
-    const body = await request.json();
+    const body = await readRequestBody(request);
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ success: false, message: "درخواست نامعتبر است" }, { status: 400 });
 
     const sellerId = String(body.sellerId || "");
     const action = String(body.action || "");
@@ -64,8 +75,11 @@ export async function PATCH(request: Request) {
       select: {
         id: true,
         storeName: true,
+        slug: true,
+        description: true,
         status: true,
-        userId: true
+        userId: true,
+        commissionRate: true
       }
     });
 
@@ -76,11 +90,71 @@ export async function PATCH(request: Request) {
       );
     }
 
+    if (action === "UPDATE_PROFILE") {
+      const storeName = typeof body.storeName === "string" ? body.storeName.trim() : "";
+      const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
+      const description = typeof body.description === "string" ? body.description.trim() : "";
+      if (storeName.length < 2 || storeName.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 80 || description.length > 1000) {
+        return NextResponse.json({ success: false, message: "نام فروشگاه، نشانی انگلیسی یا توضیحات نامعتبر است" }, { status: 400 });
+      }
+      const duplicate = await prisma.sellerProfile.findFirst({
+        where: { slug, NOT: { id: sellerId } },
+        select: { id: true }
+      });
+      if (duplicate) return NextResponse.json({ success: false, message: "این نشانی فروشگاه قبلاً استفاده شده است" }, { status: 409 });
+      const updated = await prisma.$transaction(async tx => {
+        const result = await tx.sellerProfile.update({
+          where: { id: sellerId },
+          data: { storeName, slug, description: description || null }
+        });
+        await tx.adminLog.create({
+          data: {
+            actorId: admin.id,
+            action: "SELLER_PROFILE_UPDATED",
+            targetType: "SellerProfile",
+            targetId: sellerId,
+            details: {
+              previous: { storeName: seller.storeName, slug: seller.slug, description: seller.description },
+              updated: { storeName, slug, description: description || null }
+            }
+          }
+        });
+        return result;
+      });
+      return NextResponse.json({ success: true, message: "اطلاعات فروشگاه ذخیره شد", seller: updated });
+    }
+
+    if (action === "UPDATE_COMMISSION") {
+      const rate = Number(body.commissionRate);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 100 || Math.round(rate * 100) !== rate * 100) {
+        return NextResponse.json({ success: false, message: "نرخ کمیسیون باید عددی بین صفر تا ۱۰۰ و حداکثر با دو رقم اعشار باشد" }, { status: 400 });
+      }
+      const updated = await prisma.$transaction(async tx => {
+        const result = await tx.sellerProfile.update({
+          where: { id: sellerId },
+          data: { commissionRate: rate }
+        });
+        await tx.adminLog.create({
+          data: {
+            actorId: admin.id,
+            action: "SELLER_COMMISSION_UPDATED",
+            targetType: "SellerProfile",
+            targetId: sellerId,
+            details: { storeName: seller.storeName, previousRate: Number(seller.commissionRate), newRate: rate }
+          }
+        });
+        return result;
+      });
+      return NextResponse.json({ success: true, message: "نرخ کمیسیون فروشنده به‌روزرسانی شد", seller: updated });
+    }
+
     let newStatus: "APPROVED" | "REJECTED" | "SUSPENDED" | "PENDING";
 
     if (action === "APPROVE") {
+      if (seller.status !== "PENDING") return NextResponse.json({ success: false, message: "فقط درخواست‌های در انتظار بررسی قابل تأیید هستند" }, { status: 409 });
       newStatus = "APPROVED";
     } else if (action === "REJECT") {
+      if (seller.status !== "PENDING") return NextResponse.json({ success: false, message: "فقط درخواست‌های در انتظار بررسی قابل رد هستند" }, { status: 409 });
       if (!reason) {
         return NextResponse.json(
           { success: false, message: "دلیل رد درخواست الزامی است" },
@@ -89,8 +163,10 @@ export async function PATCH(request: Request) {
       }
       newStatus = "REJECTED";
     } else if (action === "SUSPEND") {
+      if (seller.status !== "APPROVED") return NextResponse.json({ success: false, message: "فقط فروشنده تأییدشده قابل تعلیق است" }, { status: 409 });
       newStatus = "SUSPENDED";
     } else if (action === "REACTIVATE") {
+      if (seller.status !== "SUSPENDED" && seller.status !== "REJECTED") return NextResponse.json({ success: false, message: "وضعیت فعلی فروشنده قابل فعال‌سازی مجدد نیست" }, { status: 409 });
       newStatus = "APPROVED";
     } else {
       return NextResponse.json(

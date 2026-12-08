@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { connection } from "next/server";
 import { Geist, Geist_Mono } from "next/font/google";
 import { prisma } from "@/lib/prisma";
@@ -11,18 +11,53 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+
   const appearance = await prisma.siteAppearance.findUnique({
     where: { id: "main" },
   }).catch(() => null);
 
+  const siteName = appearance?.siteName || "Eriksport";
+  const description =
+    "خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک از فروشگاه Eriksport.";
+
   return {
-    title: appearance?.siteName || "Erikmarket",
-    description: "فروشگاه آنلاین آرایشی، کفش و پوشاک",
+    metadataBase: new URL("https://erikmarket.ir"),
+    title: {
+      default: siteName,
+      template: `%s | ${siteName}`,
+    },
+    description,
+    applicationName: siteName,
+    openGraph: {
+      type: "website",
+      locale: "fa_IR",
+      url: "https://erikmarket.ir",
+      siteName,
+      title: siteName,
+      description,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: siteName,
+      description,
+    },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      },
+    },
     icons: appearance?.faviconUrl ? { icon: appearance.faviconUrl } : undefined,
   };
 }
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
   await connection();
 
   const appearance = await prisma.siteAppearance.findUnique({

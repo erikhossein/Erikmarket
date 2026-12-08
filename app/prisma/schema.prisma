@@ -1,10 +1,10 @@
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum UserRole {
@@ -53,6 +53,14 @@ enum OrderStatus {
   REFUNDED
 }
 
+enum ReturnRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  RECEIVED
+  REFUNDED
+}
+
 enum PaymentStatus {
   PENDING
   SUCCESS
@@ -98,6 +106,7 @@ model User {
   reviewedRevisions  ProductRevision[] @relation("RevisionReviewer")
   favorites          Favorite[]
   stockMovements     StockMovement[]
+  returnRequests     ReturnRequest[]
 }
 
 model SellerProfile {
@@ -117,6 +126,7 @@ model SellerProfile {
   products   Product[]
   orderItems OrderItem[]
   payouts    SellerPayout[]
+  refunds    SellerRefund[]
 }
 
 model Category {
@@ -142,10 +152,27 @@ model Category {
   @@index([parentId])
 }
 
+model Brand {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  logoUrl     String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products Product[]
+
+  @@index([isActive, sortOrder])
+}
+
 model Product {
   id             String        @id @default(cuid())
   sellerId       String
   categoryId     String
+  brandId        String?
   name           String
   slug           String        @unique
   sku            String?       @unique
@@ -160,6 +187,7 @@ model Product {
 
   seller     SellerProfile     @relation(fields: [sellerId], references: [id])
   category   Category          @relation(fields: [categoryId], references: [id])
+  brand      Brand?            @relation(fields: [brandId], references: [id], onDelete: SetNull)
   revisions  ProductRevision[]
   orderItems OrderItem[]
   favorites  Favorite[]
@@ -170,6 +198,7 @@ model Product {
 
   @@index([sellerId, status])
   @@index([categoryId, status])
+  @@index([brandId, status])
 }
 
 model ProductRevision {
@@ -218,6 +247,7 @@ model Address {
 model Order {
   id                String      @id @default(cuid())
   orderNumber       String      @unique
+  checkoutToken     String?     @unique
   userId            String
   shippingAddressId String?
   couponId          String?
@@ -239,6 +269,7 @@ model Order {
   coupon          Coupon?     @relation(fields: [couponId], references: [id])
   items           OrderItem[]
   payments        Payment[]
+  returnRequests  ReturnRequest[]
 
   @@index([userId, status])
 }
@@ -278,18 +309,57 @@ model Payment {
   @@index([orderId, status])
 }
 
+model ReturnRequest {
+  id          String              @id @default(cuid())
+  orderId     String
+  userId      String
+  reason      String
+  description String?
+  status      ReturnRequestStatus @default(PENDING)
+  adminNote          String?
+  refundDraftAmount  Decimal?            @db.Decimal(12, 2)
+  refundFinancialNote String?
+  refundTransferReference String?
+  refundPaidAt        DateTime?
+  refundProcessedById String?
+  createdAt          DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+  sellerRefunds SellerRefund[]
+
+  @@index([orderId, status])
+  @@index([userId, createdAt])
+}
+
 model SellerPayout {
   id          String       @id @default(cuid())
   sellerId    String
   amount      Decimal      @db.Decimal(12, 2)
   status      PayoutStatus @default(PENDING)
-  description String?
-  createdAt   DateTime     @default(now())
-  processedAt DateTime?
+  description       String?
+  transferReference String?
+  createdAt         DateTime     @default(now())
+  processedAt       DateTime?
 
   seller SellerProfile @relation(fields: [sellerId], references: [id])
 
   @@index([sellerId, status])
+}
+
+model SellerRefund {
+  id              String   @id @default(cuid())
+  returnRequestId String
+  sellerId        String
+  amount          Decimal  @db.Decimal(12, 2)
+  createdAt       DateTime @default(now())
+
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id])
+  seller        SellerProfile @relation(fields: [sellerId], references: [id])
+
+  @@unique([returnRequestId, sellerId])
+  @@index([sellerId, createdAt])
 }
 
 model Coupon {
@@ -375,7 +445,7 @@ model Favorite {
 
 model SiteAppearance {
   id             String   @id @default("main")
-  siteName       String   @default("Erikmarket")
+  siteName       String   @default("Eriksport")
   logoUrl        String?
   faviconUrl     String?
   primaryColor   String   @default("#111827")

@@ -3,6 +3,19 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
 
+async function readCouponBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as any
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET() {
   try {
     await requirePermission("finance.view");
@@ -10,7 +23,7 @@ export async function GET() {
       include: { _count: { select: { orders: true } } },
       orderBy: { createdAt: "desc" }
     });
-    return NextResponse.json({ success: true, coupons });
+    return NextResponse.json({ success: true, coupons }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch {
     return NextResponse.json({ success: false }, { status: 403 });
   }
@@ -22,7 +35,8 @@ export async function POST(request: Request) {
     const session = await getSession();
     if (!session) throw new Error("UNAUTHORIZED");
 
-    const body = await request.json();
+    const body = await readCouponBody(request);
+    if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const code = String(body.code || "").trim().toUpperCase();
     const type = body.type;
     const value = Number(body.value);
@@ -67,7 +81,8 @@ export async function PATCH(request: Request) {
     const session = await getSession();
     if (!session) throw new Error("UNAUTHORIZED");
 
-    const body = await request.json();
+    const body = await readCouponBody(request);
+    if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const id = String(body.id || "");
     if (!id) return NextResponse.json({ success: false }, { status: 400 });
 
@@ -114,7 +129,8 @@ export async function DELETE(request: Request) {
     const session = await getSession();
     if (!session) throw new Error("UNAUTHORIZED");
 
-    const body = await request.json();
+    const body = await readCouponBody(request);
+    if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const id = String(body.id || "");
     const coupon = await prisma.coupon.findUnique({ where: { id } });
     if (!coupon) return NextResponse.json({ success: false, message: "کوپن پیدا نشد" }, { status: 404 });

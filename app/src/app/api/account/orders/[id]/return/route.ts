@@ -1,23 +1,30 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { canRequestReturn, validateReturnRequestInput } from "@/lib/return-request.mjs";
 
+
+async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+  } catch { return null; }
+}
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await getSession();
-    if (!session?.userId) {
-      return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید." }, { status: 401 });
-    }
+    if (!session?.userId) return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید." }, { status: 401 });
 
-    const input = validateReturnRequestInput(await request.json());
-    if (!input) {
-      return NextResponse.json({ error: "دلیل یا توضیحات درخواست مرجوعی معتبر نیست." }, { status: 400 });
-    }
+    const body = await readRequestBody(request);
+    if (!body) return NextResponse.json({ error: "بدنه درخواست معتبر نیست یا بیش از حد بزرگ است." }, { status: 400 });
+    const input = validateReturnRequestInput(body);
+    if (!input) return NextResponse.json({ error: "دلیل یا توضیحات درخواست مرجوعی معتبر نیست." }, { status: 400 });
 
     const { id } = await params;
     const result = await prisma.$transaction(async (tx) => {
@@ -29,33 +36,18 @@ export async function POST(
       if (!canRequestReturn(order, order.returnRequests)) {
         return { error: "این سفارش در حال حاضر شرایط ثبت درخواست مرجوعی را ندارد.", status: 409 };
       }
-
       const created = await tx.returnRequest.create({
-        data: {
-          orderId: order.id,
-          userId: session.userId,
-          reason: input.reason,
-          description: input.description,
-        },
+        data: { orderId: order.id, userId: session.userId, reason: input.reason, description: input.description },
         select: { id: true, status: true, createdAt: true },
       });
       return { request: created };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-    if ("error" in result) {
-      return NextResponse.json({ error: result.error }, { status: result.status });
-    }
-    return NextResponse.json({
-      success: true,
-      message: "درخواست مرجوعی ثبت شد و پس از بررسی مدیریت نتیجه اعلام می‌شود.",
-      returnRequest: result.request,
-    }, { status: 201 });
+    if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ success: true, message: "درخواست مرجوعی ثبت شد و پس از بررسی مدیریت نتیجه اعلام می‌شود.", returnRequest: result.request }, { status: 201 });
   } catch (error) {
     console.error("CREATE_RETURN_REQUEST_ERROR:", error);
     const conflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
-    return NextResponse.json(
-      { error: conflict ? "درخواست هم‌زمان ثبت شده است؛ صفحه را تازه‌سازی کنید." : "ثبت درخواست مرجوعی انجام نشد." },
-      { status: conflict ? 409 : 500 }
-    );
+    return NextResponse.json({ error: conflict ? "درخواست هم‌زمان ثبت شده است؛ دوباره تلاش کنید." : "ثبت درخواست مرجوعی انجام نشد." }, { status: conflict ? 409 : 500 });
   }
 }

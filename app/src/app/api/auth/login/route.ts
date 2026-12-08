@@ -5,14 +5,40 @@ import { createSession } from "@/lib/auth";
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-
-    const identifier = String(body.identifier ?? "").trim().toLowerCase();
-    const password = String(body.password ?? "");
-
-    if (!identifier || !password) {
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > 16 * 1024) {
       return NextResponse.json(
-        { error: "ایمیل یا شماره موبایل و رمز عبور الزامی است." },
+        { error: "حجم درخواست بیش از حد مجاز است." },
+        { status: 413 }
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      body = null;
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: "فرمت اطلاعات ورود معتبر نیست." },
+        { status: 400 }
+      );
+    }
+
+    const input = body as Record<string, unknown>;
+
+    const identifier = String(input.identifier ?? "").trim().toLowerCase();
+    const password = String(input.password ?? "");
+
+    if (
+      !identifier ||
+      identifier.length > 254 ||
+      !password ||
+      Buffer.byteLength(password, "utf8") > 72
+    ) {
+      return NextResponse.json(
+        { error: "اطلاعات ورود معتبر نیست." },
         { status: 400 }
       );
     }
