@@ -3,8 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { Prisma } from "@prisma/client";
 import { parseCheckoutItems } from "@/lib/checkout-validation.mjs";
+import { normalizeCheckoutToken } from "@/lib/checkout-idempotency.mjs";
 
 export async function POST(request: Request) {
+  let idempotencyContext: { userId: string; checkoutToken: string } | null = null;
   try {
     const session = await getSession();
     if (!session?.userId) {
@@ -19,10 +21,12 @@ export async function POST(request: Request) {
     const input = body as Record<string, unknown>;
     const addressId = typeof input.addressId === "string" ? input.addressId : "";
     const shippingId = typeof input.shippingId === "string" ? input.shippingId : "";
+    const checkoutToken = normalizeCheckoutToken(input.checkoutToken);
 
-    if (!addressId || !shippingId) {
-      return NextResponse.json({ error: "اطلاعات سفارش ناقص است." }, { status: 400 });
+    if (!addressId || !shippingId || !checkoutToken) {
+      return NextResponse.json({ error: "اطلاعات سفارش یا شناسه یکتای ثبت معتبر نیست." }, { status: 400 });
     }
+    idempotencyContext = { userId: session.userId, checkoutToken };
 
     const quantities = parseCheckoutItems(input.items);
     if (!quantities) {
@@ -47,6 +51,12 @@ export async function POST(request: Request) {
     }
 
     const order = await prisma.$transaction(async (tx) => {
+      const existingOrder = await tx.order.findFirst({
+        where: { userId: session.userId, checkoutToken },
+        select: { id: true, orderNumber: true, totalAmount: true },
+      });
+      if (existingOrder) return existingOrder;
+
       const products = await tx.product.findMany({
         where: {
           id: { in: Array.from(quantities.keys()) },
@@ -125,6 +135,7 @@ export async function POST(request: Request) {
       const createdOrder = await tx.order.create({
         data: {
           orderNumber,
+          checkoutToken,
           userId: session.userId,
           shippingAddressId: address.id,
           subtotal,
@@ -177,9 +188,33 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("CHECKOUT_ERROR:", error);
+    const isPrismaConflict =
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      (error.code === "P2034" || error.code === "P2002");
+
+    if (idempotencyContext && isPrismaConflict) {
+      try {
+        const existingOrder = await prisma.order.findFirst({
+          where: {
+            userId: idempotencyContext.userId,
+            checkoutToken: idempotencyContext.checkoutToken,
+          },
+          select: { id: true, orderNumber: true, totalAmount: true },
+        });
+        if (existingOrder) {
+          return NextResponse.json({
+            success: true,
+            message: "این سفارش قبلاً ثبت شده است.",
+            order: existingOrder,
+          });
+        }
+      } catch (lookupError) {
+        console.error("CHECKOUT_IDEMPOTENCY_LOOKUP:", lookupError);
+      }
+    }
+
     const isConflict =
       error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
-
     return NextResponse.json(
       {
         error: isConflict
