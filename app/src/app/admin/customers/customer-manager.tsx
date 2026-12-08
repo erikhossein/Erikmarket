@@ -113,7 +113,7 @@ export default function CustomerManager() {
   const button = "rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-50";
 
   if (loading && customers.length === 0) {
-    return <div dir="rtl" className="p-8 text-center">در حال دریافت مشتریان...</div>;
+    return <div dir="rtl" role="status" aria-live="polite" className="p-8 text-center">در حال دریافت مشتریان...</div>;
   }
 
   return (
@@ -131,7 +131,10 @@ export default function CustomerManager() {
           </div>
 
           <button
+            type="button"
             onClick={load}
+            disabled={loading}
+            aria-label="به‌روزرسانی فهرست مشتریان"
             className={button + " bg-gray-900 text-white"}
           >
             بروزرسانی
@@ -139,7 +142,7 @@ export default function CustomerManager() {
         </header>
 
         {message && (
-          <div className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
+          <div role="status" aria-live="polite" className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
             {message}
           </div>
         )}
@@ -157,15 +160,20 @@ export default function CustomerManager() {
           ))}
         </div>
 
-        <section className={card + " space-y-3"}>
-          <input
+        <section aria-label="جست‌وجو و فیلتر مشتریان" className={card + " space-y-3"}>
+          <label className="block">
+            <span className="sr-only">جست‌وجوی مشتریان</span>
+            <input
+            type="search"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="جست‌وجو با نام، ایمیل یا شماره موبایل..."
             className="w-full rounded-xl border border-gray-300 p-3 text-sm outline-none focus:border-emerald-600"
           />
-
-          <select
+          </label>
+          <label className="block">
+            <span className="sr-only">فیلتر وضعیت مشتری</span>
+            <select
             value={filter}
             onChange={e => setFilter(e.target.value)}
             className="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm"
@@ -175,6 +183,7 @@ export default function CustomerManager() {
             <option value="SUSPENDED">مسدود</option>
             <option value="PENDING">در انتظار</option>
           </select>
+          </label>
         </section>
 
         <section className="space-y-3">
@@ -220,6 +229,7 @@ export default function CustomerManager() {
               <div className="mt-4 flex flex-wrap gap-2">
                 {customer.status !== "SUSPENDED" ? (
                   <button
+                    type="button"
                     disabled={!!busy}
                     onClick={() => changeStatus(customer, "SUSPEND")}
                     className={button + " bg-red-600 text-white"}
@@ -228,6 +238,7 @@ export default function CustomerManager() {
                   </button>
                 ) : (
                   <button
+                    type="button"
                     disabled={!!busy}
                     onClick={() => changeStatus(customer, "ACTIVATE")}
                     className={button + " bg-emerald-700 text-white"}
