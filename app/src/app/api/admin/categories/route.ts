@@ -5,6 +5,19 @@ import { requirePermission } from "@/lib/permissions";
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const attributeTypes = ["TEXT", "NUMBER", "SELECT", "COLOR", "BOOLEAN"];
 
+async function readCategoryBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 64 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as any
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 
 async function createsCategoryCycle(parentId: string | null, categoryId?: string): Promise<boolean> {
   const visited = new Set<string>();
@@ -60,7 +73,10 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
-    const body = await request.json();
+    const body = await readCategoryBody(request);
+    if (!body) {
+      return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
+    }
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ success: false, error: "درخواست نامعتبر است" }, { status: 400 });
     }
@@ -128,7 +144,10 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
-    const body = await request.json();
+    const body = await readCategoryBody(request);
+    if (!body) {
+      return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
+    }
     if (!body || typeof body !== "object" || Array.isArray(body) || typeof body.id !== "string" || !body.id) {
       return NextResponse.json({ success: false, error: "شناسه یا اطلاعات درخواست نامعتبر است" }, { status: 400 });
     }
@@ -199,7 +218,10 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
-    const body = await request.json();
+    const body = await readCategoryBody(request);
+    if (!body) {
+      return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
+    }
     if (!body || typeof body !== "object" || typeof body.id !== "string" || !body.id) {
       return NextResponse.json({ success: false, error: "شناسه نامعتبر است" }, { status: 400 });
     }
