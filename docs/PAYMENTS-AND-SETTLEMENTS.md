@@ -32,7 +32,7 @@
 - There is not yet an automated inquiry worker. An attempt left as `PENDING` / `ZIBAL_REQUESTING` has no saved `trackId`; an operator must reconcile it against the Zibal merchant panel before changing its state.
 - Never change an uncertain attempt to `FAILED` merely because the customer did not return to the site or the HTTP request timed out; the gateway may have created a trackId or collected funds.
 - For verification result 201, use an authoritative inquiry record to confirm the amount, order/trackId, and transaction reference before any manual settlement. Do not infer success from 201 alone.
-- Record the operator, evidence, decision, provider reference, and timestamp in an audit trail. The automated admin workflow for this is still pending.
+- For attempts with a saved trackId, use the admin reconciliation action: it records the operator, provider response, decision, reference, and timestamp in the admin audit log. For trackId-less attempts, the admin screen only flags the case; manual evidence capture and a controlled resolution action are not yet implemented. Preserve the provider-panel evidence in the support/operations record and do not alter payment state until it is authoritative.
 - Do not retry or create another payment while the first attempt is unresolved.
 
 ## Marketplace accounting
