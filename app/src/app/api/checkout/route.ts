@@ -178,9 +178,20 @@ export async function POST(request: Request) {
       });
 
       for (const item of orderItems) {
-        const previousProduct = products.find(product => product.id === item.productId);
-        if (!previousProduct) {
+        // Read the stock after our conditional decrement inside this transaction.
+        // Using the earlier product snapshot could record stale movement balances
+        // when multiple checkouts compete for the same product.
+        const currentProduct = await tx.product.findUnique({
+          where: { id: item.productId },
+          select: { stock: true },
+        });
+        if (!currentProduct) {
           throw new Error("اطلاعات موجودی محصول برای ثبت گردش انبار پیدا نشد.");
+        }
+
+        const previousStock = currentProduct.stock + item.quantity;
+        if (!Number.isSafeInteger(previousStock)) {
+          throw new Error("مقدار گردش انبار معتبر نیست.");
         }
 
         await tx.stockMovement.create({
@@ -189,8 +200,8 @@ export async function POST(request: Request) {
             actorId: session.userId,
             type: "OUT",
             quantity: item.quantity,
-            previousStock: previousProduct.stock,
-            newStock: previousProduct.stock - item.quantity,
+            previousStock,
+            newStock: currentProduct.stock,
             reason: "ثبت سفارش",
             note: createdOrder.orderNumber,
           },
