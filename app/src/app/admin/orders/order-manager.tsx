@@ -285,10 +285,10 @@ export default function OrderManager() {
             );
             const isMultiSeller = sellerGroups.length > 1;
             return (
-            <article key={order.id} className="overflow-hidden rounded-2xl border bg-white">
-              <div className="flex flex-wrap items-start justify-between gap-3 p-5">
-                <div>
-                  <h2 className="font-black">
+            <article key={order.id} className="min-w-0 overflow-hidden rounded-2xl border bg-white">
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
+                <div className="min-w-0 flex-1">
+                  <h2 className="break-words font-black">
                     سفارش #{order.orderNumber}
                   </h2>
                   <div className="mt-2 text-sm text-slate-600">
@@ -302,7 +302,7 @@ export default function OrderManager() {
                   </div>
                 </div>
 
-                <div className="text-left">
+                <div className="shrink-0 text-left">
                   <div className="text-lg font-black">
                     {money(order.totalAmount)} تومان
                   </div>
@@ -320,7 +320,7 @@ export default function OrderManager() {
                 </div>
               )}
 
-              <div className="grid gap-3 border-t bg-slate-50 p-5 sm:grid-cols-3">
+              <div className="grid gap-3 border-t bg-slate-50 p-4 sm:grid-cols-3 sm:p-5">
                 <div>
                   <div className="text-xs text-slate-500">مبلغ کالاها</div>
                   <div className="mt-1 font-bold">{money(order.subtotal)}</div>
@@ -335,7 +335,7 @@ export default function OrderManager() {
                 </div>
               </div>
 
-              <div className="space-y-3 p-5">
+              <div className="min-w-0 space-y-3 p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <label className="text-sm font-bold">وضعیت سفارش</label>
                   <select
@@ -369,7 +369,7 @@ export default function OrderManager() {
                       <h3 className="mb-3 font-black">اقلام سفارش</h3>
                       {order.items.map((item) => (
                         <div key={item.id} className="mb-2 rounded-xl bg-slate-50 p-3">
-                          <div className="font-bold">{item.productName}</div>
+                          <div className="break-words font-bold">{item.productName}</div>
                           <div className="mt-1 text-xs text-slate-600">
                             تعداد: {money(item.quantity)} · قیمت واحد: {money(item.unitPrice)}
                           </div>
@@ -386,10 +386,10 @@ export default function OrderManager() {
                         {sellerGroups.map(([sellerId, group]) => (
                           <div key={sellerId} className="rounded-xl border bg-white p-3 text-sm">
                             <div className="font-bold">{group.name}</div>
-                            <div className="mt-2 flex justify-between text-slate-600">
+                            <div className="mt-2 flex flex-wrap justify-between gap-1 text-slate-600">
                               <span>تعداد اقلام</span><b>{money(group.count)}</b>
                             </div>
-                            <div className="mt-1 flex justify-between text-slate-600">
+                            <div className="mt-1 flex flex-wrap justify-between gap-1 text-slate-600">
                               <span>مبلغ فروش</span><b>{money(group.gross)} تومان</b>
                             </div>
                             <div className="mt-1 flex justify-between text-slate-600">
