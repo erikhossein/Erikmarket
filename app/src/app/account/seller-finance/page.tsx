@@ -163,7 +163,25 @@ export default function SellerFinancePage() {
           {payouts.length === 0 ? (
             <p className="p-8 text-center text-sm text-slate-500">هنوز درخواست تسویه‌ای ثبت نکرده‌اید.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="space-y-3 p-3 md:hidden">
+              {payouts.map((payout) => (
+                <article key={payout.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-xs text-slate-500">مبلغ درخواست</div>
+                      <div className="mt-1 font-black">{money(payout.amount)}</div>
+                    </div>
+                    <span className="rounded-full bg-white px-3 py-1.5 text-xs font-bold">{statusLabels[payout.status]}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div><div className="text-slate-500">تاریخ ثبت</div><div className="mt-1 font-semibold">{new Date(payout.createdAt).toLocaleDateString("fa-IR")}</div></div>
+                    <div><div className="text-slate-500">آخرین پردازش</div><div className="mt-1 font-semibold">{payout.processedAt ? new Date(payout.processedAt).toLocaleDateString("fa-IR") : "—"}</div></div>
+                  </div>
+                  {payout.description && <p className="border-t border-slate-200 pt-3 text-xs leading-6 text-slate-600">{payout.description}</p>}
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[560px] text-right text-sm">
                 <thead className="bg-slate-50 text-slate-500">
                   <tr><th className="p-4">مبلغ</th><th className="p-4">وضعیت</th><th className="p-4">تاریخ ثبت</th><th className="p-4">آخرین پردازش</th><th className="p-4">توضیحات</th></tr>
