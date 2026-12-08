@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(request: Request) {
@@ -50,6 +51,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ products });
   } catch (error) {
+    unstable_rethrow(error);
     console.error("STORE_PRODUCTS_ERROR:", error);
     return NextResponse.json(
       { error: "دریافت محصولات با مشکل مواجه شد." },
