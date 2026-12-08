@@ -101,26 +101,26 @@ export default function SellerFinancePage() {
   }
 
   if (loading) {
-    return <main dir="rtl" className="grid min-h-screen place-items-center bg-slate-50 text-slate-600">در حال دریافت اطلاعات مالی...</main>;
+    return <main dir="rtl" role="status" aria-live="polite" className="grid min-h-screen place-items-center bg-slate-50 text-slate-600">در حال دریافت اطلاعات مالی...</main>;
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900">
+    <main dir="rtl" aria-labelledby="seller-finance-heading" className="min-h-screen bg-slate-50 px-3 py-5 text-slate-900 sm:px-4 sm:py-8">
       <div className="mx-auto max-w-5xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <Link href="/account" className="text-sm text-emerald-700 hover:underline">← بازگشت به حساب کاربری</Link>
-            <h1 className="mt-3 text-xl font-black leading-8 sm:text-2xl">مالی و تسویه‌حساب فروشنده</h1>
+            <h1 id="seller-finance-heading" className="mt-3 text-xl font-black leading-8 sm:text-2xl">مالی و تسویه‌حساب فروشنده</h1>
             <p className="mt-2 text-sm text-slate-500">درآمد سفارش‌های تحویل‌شده و درخواست‌های تسویه فروشگاه شما</p>
           </div>
-          <button onClick={() => void load()} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold">به‌روزرسانی</button>
+          <button type="button" onClick={() => void load()} className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold">به‌روزرسانی</button>
         </header>
 
         {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}
-        {message && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{message}</div>}
+        {message && <div role="status" aria-live="polite" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{message}</div>}
 
         {balance && (
-          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <section aria-label="خلاصه مالی فروشنده" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[
               ["درآمد تأییدشده", balance.earned],
               ["درخواست‌های در انتظار", balance.pending],
@@ -136,13 +136,15 @@ export default function SellerFinancePage() {
           </section>
         )}
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold">ثبت درخواست تسویه</h2>
+        <section aria-labelledby="payout-request-heading" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <h2 id="payout-request-heading" className="text-lg font-bold">ثبت درخواست تسویه</h2>
           <p className="mt-2 text-sm leading-7 text-slate-500">فقط درآمد سفارش‌های تحویل‌شده با پرداخت موفق قابل تسویه است. درخواست پس از ثبت برای بررسی مدیر ارسال می‌شود.</p>
           <form onSubmit={submitRequest} className="mt-5 flex flex-col gap-3 sm:flex-row">
-            <label className="flex-1">
+            <label htmlFor="payout-amount" className="flex-1">
               <span className="mb-2 block text-sm font-medium">مبلغ درخواستی (تومان)</span>
               <input
+                id="payout-amount"
+                name="amount"
                 type="number"
                 min="1"
                 step="1"
@@ -160,9 +162,9 @@ export default function SellerFinancePage() {
           </form>
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section aria-labelledby="payout-history-heading" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-100 p-5">
-            <h2 className="text-lg font-bold">تاریخچه درخواست‌ها</h2>
+            <h2 id="payout-history-heading" className="text-lg font-bold">تاریخچه درخواست‌ها</h2>
           </div>
           {payouts.length === 0 ? (
             <p className="p-8 text-center text-sm text-slate-500">هنوز درخواست تسویه‌ای ثبت نکرده‌اید.</p>
