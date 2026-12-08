@@ -83,7 +83,9 @@ export async function PATCH(request: Request) {
           (total, payment) => total.add(payment.amount),
           new Prisma.Decimal(0)
         );
-        const refundableCeiling = Prisma.Decimal.min(current.order.totalAmount, successfullyPaidAmount);
+        const refundableCeiling = current.order.totalAmount.lessThan(successfullyPaidAmount)
+          ? current.order.totalAmount
+          : successfullyPaidAmount;
         if (successfullyPaidAmount.lessThanOrEqualTo(0) || amount.greaterThan(refundableCeiling)) {
           throw new Error("REFUND_AMOUNT_EXCEEDS_PAID");
         }
