@@ -72,3 +72,20 @@ test("rejects malformed server checkout items", () => {
     assert.equal(parseCheckoutItems(items), null);
   }
 });
+
+test("rejects carts with more than 100 entries", () => {
+  const oversizedCart = Array.from({ length: 101 }, (_, index) => ({
+    id: `product-${index}`,
+    quantity: 1,
+  }));
+  assert.equal(isValidCheckoutCart(oversizedCart), false);
+  assert.equal(
+    parseCheckoutItems(oversizedCart.map(({ id, quantity }) => ({ productId: id, quantity }))),
+    null
+  );
+});
+
+test("rejects excessively long product identifiers", () => {
+  assert.equal(isValidCheckoutCart([{ id: "x".repeat(129), quantity: 1 }]), false);
+  assert.equal(parseCheckoutItems([{ productId: "x".repeat(129), quantity: 1 }]), null);
+});
