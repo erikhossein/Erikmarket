@@ -168,7 +168,12 @@ export default function AccountPage() {
                 </Link>
               </>
             )}
-            {menu.map((item) => (
+            {menu.map((item) => item.href ? (
+              <Link key={item.id} href={item.href} className="nav-item">
+                <span className="nav-icon">{item.icon}</span>
+                {item.title}
+              </Link>
+            ) : (
               <button
                 key={item.id}
                 onClick={() => setActive(item.id)}
