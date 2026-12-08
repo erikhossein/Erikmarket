@@ -11,5 +11,5 @@ export function validateReturnRequestInput(input) {
 export function canRequestReturn(order, existingRequests = []) {
   if (!order || order.status !== "DELIVERED") return false;
   if (!Array.isArray(order.payments) || !order.payments.some((payment) => payment.status === "SUCCESS")) return false;
-  return !existingRequests.some((request) => ["PENDING", "APPROVED", "RECEIVED"].includes(request.status));
+  return !existingRequests.some((request) => ["PENDING", "APPROVED", "RECEIVED", "REFUNDED"].includes(request.status));
 }
