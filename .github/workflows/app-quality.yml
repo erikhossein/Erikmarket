@@ -15,6 +15,20 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: erikmarket
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d erikmarket"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: app
@@ -45,6 +59,17 @@ jobs:
       - name: Install dependencies
         id: install
         run: npm ci
+      - name: Generate and commit baseline migration
+        run: |
+          node scripts/generate-prisma-baseline.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prisma/migrations/0_init/migration.sql
+          if ! git diff --cached --quiet; then
+            git commit -m "build(prisma): add initial PostgreSQL baseline migration"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push
+          fi
       - name: Audit npm dependencies
         id: dependency_audit
         run: |
@@ -64,6 +89,10 @@ jobs:
         run: npx prisma --config prisma7.config.ts generate
       - name: Validate Prisma schema
         run: npx prisma --config prisma7.config.ts validate
+      - name: Apply all migrations to clean CI PostgreSQL
+        run: npx prisma --config prisma7.config.ts migrate deploy
+      - name: Verify migration history
+        run: npx prisma --config prisma7.config.ts migrate status
       - name: Run ESLint
         id: lint
         run: npm run lint
