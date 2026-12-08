@@ -73,11 +73,23 @@ export async function GET() {
       take: 100,
     });
 
-    const safeOrders = orders.map((order) => ({
-      ...order,
-      sellerCanManage: order.items.length > 0 && order.items.every((item) => item.sellerId === seller.id) && ["CONFIRMED", "PROCESSING"].includes(order.status),
-      items: order.items.filter((item) => item.sellerId === seller.id).map(({ sellerId: _sellerId, ...item }) => item),
-    }));
+    const safeOrders = orders.map((order) => {
+      const sellerCanManage =
+        order.items.length > 0 &&
+        order.items.every((item) => item.sellerId === seller.id) &&
+        ["CONFIRMED", "PROCESSING"].includes(order.status);
+
+      return {
+        ...order,
+        // Do not expose the customer's full shipping address for mixed-seller
+        // orders: sellers cannot fulfill or manage those shared order records.
+        shippingAddress: sellerCanManage ? order.shippingAddress : null,
+        sellerCanManage,
+        items: order.items
+          .filter((item) => item.sellerId === seller.id)
+          .map(({ sellerId: _sellerId, ...item }) => item),
+      };
+    });
 
     return NextResponse.json({
       success: true,
