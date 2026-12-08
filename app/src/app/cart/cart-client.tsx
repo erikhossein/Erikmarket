@@ -139,7 +139,13 @@ export default function CartClient() {
     save(items.filter((item) => item.id !== id));
   }
 
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const unavailableItems = items.filter(
+    (item) => item.available === false || (item.stock !== undefined && item.quantity > item.stock)
+  );
+  const orderableItems = items.filter(
+    (item) => item.available === true && item.stock !== undefined && item.stock >= item.quantity
+  );
+  const total = orderableItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   if (!loaded) return <section className="min-h-[50vh] p-10 text-center">در حال بارگذاری سبد خرید...</section>;
 
@@ -147,7 +153,7 @@ export default function CartClient() {
     <section dir="rtl" className="min-h-[60vh] bg-[#faf9f6] px-5 py-10">
       <div className="mx-auto max-w-4xl">
         <Link href="/products" className="text-sm text-gray-500">بازگشت به فروشگاه</Link>
-        <h1 className="my-7 text-3xl font-black">سبد خرید</h1>
+        <h1 className="my-7 text-2xl font-black sm:text-3xl">سبد خرید</h1>
 
         {items.length === 0 ? (
           <div className="rounded-2xl bg-white p-10 text-center">
@@ -157,7 +163,7 @@ export default function CartClient() {
         ) : (
           <div className="space-y-4">
             {items.map((item) => (
-              <div key={item.id} className="flex flex-wrap items-center gap-4 rounded-2xl border bg-white p-4">
+              <div key={item.id} className="flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border bg-white p-3 sm:gap-4 sm:p-4">
                 {item.image && <img src={item.image} alt={item.name} className="h-20 w-20 rounded-xl object-cover" />}
                 <div className="min-w-0 flex-1">
                   <Link href={`/products/${item.slug}`} className="font-bold">{item.name}</Link>
@@ -168,22 +174,27 @@ export default function CartClient() {
                     <p className="mt-1 text-xs font-bold text-red-600">موجودی کافی نیست؛ موجودی فعلی: {item.stock}</p>
                   ) : null}
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex min-h-11 items-center gap-3">
                   <button type="button" aria-label={`کاهش تعداد ${item.name}`} onClick={() => changeQuantity(item.id, item.quantity - 1)} disabled={item.quantity <= 1} className="rounded-lg border px-3 py-1 disabled:cursor-not-allowed disabled:opacity-40">−</button>
                   <span aria-live="polite">{item.quantity}</span>
                   <button type="button" aria-label={`افزایش تعداد ${item.name}`} onClick={() => changeQuantity(item.id, item.quantity + 1)} disabled={item.quantity >= Math.min(99, item.stock ?? 99)} className="rounded-lg border px-3 py-1 disabled:cursor-not-allowed disabled:opacity-40">+</button>
                 </div>
-                <button type="button" onClick={() => removeItem(item.id)} className="text-sm text-red-600">حذف</button>
+                <button type="button" onClick={() => removeItem(item.id)} className="min-h-11 rounded-lg px-2 text-sm text-red-600">حذف</button>
               </div>
             ))}
             {verifyError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{verifyError}</p>}
             <div className="rounded-2xl border bg-white p-6">
-              <div className="flex justify-between font-bold">
-                <span>مبلغ کل</span>
+              {unavailableItems.length > 0 && (
+                <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-800">
+                  {unavailableItems.length} محصول به دلیل ناموجود بودن یا کافی نبودن موجودی، در مبلغ قابل سفارش محاسبه نشده است. برای ادامه، آن‌ها را حذف یا تعدادشان را اصلاح کنید.
+                </p>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                <span>مبلغ اقلام قابل سفارش</span>
                 <span>{total.toLocaleString("fa-IR")} تومان</span>
               </div>
-              {priceVerified && items.every((item) => item.available !== false && (item.stock ?? 0) >= item.quantity) ? (
-                <Link href="/checkout" className="mt-6 block rounded-xl bg-[#263c32] px-6 py-4 text-center font-bold text-white">
+              {priceVerified && unavailableItems.length === 0 && orderableItems.length === items.length ? (
+                <Link href="/checkout" className="mt-6 block min-h-12 rounded-xl bg-[#263c32] px-6 py-4 text-center font-bold text-white">
                   ادامه و ثبت سفارش
                 </Link>
               ) : (
