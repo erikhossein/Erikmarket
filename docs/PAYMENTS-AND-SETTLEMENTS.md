@@ -28,8 +28,8 @@
 
 ## Reconciliation limitations and operator procedure
 
-- There is not yet an automated inquiry/reconciliation worker or a dedicated admin reconciliation screen.
-- An attempt left as `PENDING` / `ZIBAL_REQUESTING` requires an operator to reconcile it against the Zibal merchant panel or the current official inquiry API before changing its state.
+- The admin reconciliation screen is implemented for stale attempts. It can server-side verify attempts that have a saved Zibal `trackId`, and it records the operator action in the admin audit log.
+- There is not yet an automated inquiry worker. An attempt left as `PENDING` / `ZIBAL_REQUESTING` has no saved `trackId`; an operator must reconcile it against the Zibal merchant panel before changing its state.
 - Never change an uncertain attempt to `FAILED` merely because the customer did not return to the site or the HTTP request timed out; the gateway may have created a trackId or collected funds.
 - For verification result 201, use an authoritative inquiry record to confirm the amount, order/trackId, and transaction reference before any manual settlement. Do not infer success from 201 alone.
 - Record the operator, evidence, decision, provider reference, and timestamp in an audit trail. The automated admin workflow for this is still pending.
@@ -54,7 +54,7 @@ Implemented in code:
 
 Not yet accepted for live commerce:
 - Live merchant credentials, provider-side domain/IP allowlisting, and a real end-to-end transaction.
-- Automated inquiry/reconciliation and admin audit workflow for uncertain attempts.
+- Automated inquiry worker for attempts with a saved trackId; operator-led reconciliation of `ZIBAL_REQUESTING` attempts without a trackId remains manual.
 - Full production payment, cancellation, refund, and seller-ledger acceptance tests.
 
 ## Final-phase acceptance checklist
