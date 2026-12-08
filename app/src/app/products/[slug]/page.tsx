@@ -81,7 +81,7 @@ export default async function ProductPage({ params }: Props) {
           "@context": "https://schema.org",
           "@type": "Product",
           name: product.name,
-          description: product.description?.replace(/\\s+/g, " ").trim().slice(0, 500) || undefined,
+          description: product.description?.replace(/\s+/g, " ").trim().slice(0, 500) || undefined,
           image: product.images.map((image) => image.url),
           sku: product.sku || undefined,
           category: product.category.name,
