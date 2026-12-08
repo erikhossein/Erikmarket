@@ -9,24 +9,24 @@ type Data = {
   payments: any[];
   sellerBalances: Array<{
     sellerId: string;
-    earned: number;
-    pending: number;
-    approved: number;
-    paid: number;
-    reserved: number;
-    available: number;
+    earned: string | number;
+    pending: string | number;
+    approved: string | number;
+    paid: string | number;
+    reserved: string | number;
+    available: string | number;
   }>;
   summary: {
-    grossSales: number;
-    sellerShare: number;
-    platformShare: number;
+    grossSales: string | number;
+    sellerShare: string | number;
+    platformShare: string | number;
     deliveredItems: number;
     sellerCount: number;
     approvedSellerCount: number;
     payoutTotals: {
-      pending: number;
-      approved: number;
-      paid: number;
+      pending: string | number;
+      approved: string | number;
+      paid: string | number;
     };
   };
 };
