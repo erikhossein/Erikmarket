@@ -47,7 +47,7 @@ export async function GET() {
       where: { userId: session.userId },
     });
 
-    return NextResponse.json({ addresses });
+    return NextResponse.json({ addresses }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADDRESS_GET_ERROR:", error);
     return NextResponse.json(
