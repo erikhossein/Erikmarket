@@ -13,6 +13,10 @@
 - Added CI checks for Prisma generate/validate, clean PostgreSQL 16 migration deploy/status, ESLint, tests, TypeScript, and production build.
 - Pinned a compatible `effect` override after audit findings and verified zero reported npm audit vulnerabilities in the successful run.
 
+## Branch synchronization
+
+The migration branch has been synchronized with the five return-request commits on `main`. The merge preserves the Prisma 7 branch's stricter request validation and the additional guard that prevents opening another return request after a refund. The current branch is no longer behind `main`.
+
 ## Verified CI
 
 The GitHub Actions run [48121115785](https://github.com/erikhossein/Erikmarket/actions/runs/48121115785) completed successfully. It ran against commit `db0ebd38967bf211f104db950dc213e63168c361`; the baseline migration was then committed by CI, and the current branch head is `a8360390aaf05822cb927d2610672d94c534749a`.
