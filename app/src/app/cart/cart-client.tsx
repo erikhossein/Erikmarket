@@ -34,6 +34,7 @@ export default function CartClient() {
               typeof item.id === "string" &&
               typeof item.name === "string" &&
               typeof item.slug === "string" &&
+              typeof item.image === "string" &&
               typeof item.price === "number" &&
               Number.isFinite(item.price) &&
               item.price >= 0 &&
@@ -85,7 +86,14 @@ export default function CartClient() {
           price: number | string;
           stock: number;
           images?: { url: string }[];
-        }) => [product.id, product]));
+        }): [string, {
+          id: string;
+          name: string;
+          slug: string;
+          price: number | string;
+          stock: number;
+          images?: { url: string }[];
+        }] => [product.id, product]));
 
         const refreshed = validItems.map((item) => {
           const product = products.get(item.id);
