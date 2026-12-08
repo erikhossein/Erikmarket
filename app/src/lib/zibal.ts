@@ -14,6 +14,7 @@ export type ZibalApiResponse = {
   refNumber?: string | number;
   amount?: number;
   orderId?: string;
+  status?: number;
   paidAt?: string;
 };
 
@@ -79,6 +80,13 @@ export async function requestZibalPayment(input: {
 
 export async function verifyZibalPayment(trackId: number) {
   return postZibal("/v1/verify", {
+    merchant: getMerchant(),
+    trackId,
+  });
+}
+
+export async function inquireZibalPayment(trackId: number) {
+  return postZibal("/v1/inquiry", {
     merchant: getMerchant(),
     trackId,
   });
