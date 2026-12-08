@@ -21,16 +21,19 @@ export default function BrandManager() {
   const [editing, setEditing] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   async function load() {
     const response = await fetch("/api/admin/brands", { cache: "no-store" });
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "دریافت برندها ناموفق بود");
-    setBrands(data.brands || []);
+    setBrands(Array.isArray(data.brands) ? data.brands : []);
   }
 
   useEffect(() => {
-    load().catch(error => setMessage(error.message || "خطا در دریافت اطلاعات"));
+    load()
+      .catch(error => setMessage(error instanceof Error ? error.message : "خطا در دریافت اطلاعات"))
+      .finally(() => setLoading(false));
   }, []);
 
   function edit(brand: Brand) {
@@ -58,7 +61,7 @@ export default function BrandManager() {
           sortOrder: Number(form.sortOrder)
         })
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "ذخیره برند ناموفق بود");
       setForm(emptyForm);
       setEditing("");
@@ -111,19 +114,25 @@ export default function BrandManager() {
 
   const field = "w-full rounded-xl border border-slate-300 bg-white p-3";
   return (
-    <section dir="rtl" className="space-y-6">
+    <section dir="rtl" aria-busy={loading || busy} className="space-y-6">
       <header>
         <h1 className="text-2xl font-black">مدیریت برندها</h1>
         <p className="mt-1 text-sm text-slate-600">ثبت، ویرایش، فعال‌سازی و مدیریت برندهای محصولات</p>
       </header>
-      {message && <p role="status" className="rounded-xl bg-slate-100 p-3 text-sm">{message}</p>}
+      {message && <p role="status" aria-live="polite" className="rounded-xl bg-slate-100 p-3 text-sm">{message}</p>}
+      {loading && <p role="status" className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">در حال دریافت برندها...</p>}
       <form onSubmit={submit} className="grid gap-3 rounded-2xl border bg-white p-5 md:grid-cols-2">
         <h2 className="font-bold md:col-span-2">{editing ? "ویرایش برند" : "افزودن برند جدید"}</h2>
-        <input className={field} placeholder="نام برند" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} minLength={2} maxLength={100} required />
-        <input className={field} placeholder="نامک انگلیسی، مانند nike" value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })} pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={120} required />
-        <input className={field} placeholder="آدرس لوگو (اختیاری)" type="url" value={form.logoUrl} onChange={e => setForm({ ...form, logoUrl: e.target.value })} />
-        <input className={field} placeholder="ترتیب نمایش" type="number" min="0" max="100000" value={form.sortOrder} onChange={e => setForm({ ...form, sortOrder: e.target.value })} />
-        <textarea className={field + " md:col-span-2"} placeholder="توضیحات برند" maxLength={1000} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+        <label className="sr-only" htmlFor="brand-name">نام برند</label>
+        <input id="brand-name" className={field} placeholder="نام برند" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} minLength={2} maxLength={100} required />
+        <label className="sr-only" htmlFor="brand-slug">نامک انگلیسی برند</label>
+        <input id="brand-slug" className={field} placeholder="نامک انگلیسی، مانند nike" value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })} pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={120} required />
+        <label className="sr-only" htmlFor="brand-logo">آدرس لوگو</label>
+        <input id="brand-logo" className={field} placeholder="آدرس لوگو (اختیاری)" type="url" value={form.logoUrl} onChange={e => setForm({ ...form, logoUrl: e.target.value })} />
+        <label className="sr-only" htmlFor="brand-sort">ترتیب نمایش</label>
+        <input id="brand-sort" className={field} placeholder="ترتیب نمایش" type="number" min="0" max="100000" value={form.sortOrder} onChange={e => setForm({ ...form, sortOrder: e.target.value })} />
+        <label className="sr-only md:col-span-2" htmlFor="brand-description">توضیحات برند</label>
+        <textarea id="brand-description" className={field + " md:col-span-2"} placeholder="توضیحات برند" maxLength={1000} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
         <div className="flex flex-wrap gap-2 md:col-span-2">
           <button disabled={busy} className="rounded-xl bg-slate-900 px-5 py-3 font-bold text-white disabled:opacity-50">{busy ? "در حال ذخیره..." : editing ? "ذخیره تغییرات" : "ثبت برند"}</button>
           {editing && <button type="button" disabled={busy} onClick={() => { setEditing(""); setForm(emptyForm); }} className="rounded-xl border px-5 py-3">انصراف</button>}
@@ -144,7 +153,7 @@ export default function BrandManager() {
             </div>
           </article>
         ))}
-        {brands.length === 0 && <p className="rounded-xl bg-white p-5 text-sm text-slate-500">هنوز برندی ثبت نشده است.</p>}
+        {!loading && brands.length === 0 && <p className="rounded-xl bg-white p-5 text-sm text-slate-500">هنوز برندی ثبت نشده است.</p>}
       </div>
     </section>
   );
