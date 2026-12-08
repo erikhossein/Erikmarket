@@ -372,28 +372,48 @@ export default function FinanceManager() {
                       </>
                     )}
                     {p.status === "APPROVED" && (
-                      <button
-                        type="button"
-                        disabled={!!busy}
-                        onClick={() => {
-                          if (confirm("ابتدا انتقال بانکی را انجام داده‌اید؟")) {
-                            const transferReference = prompt("شماره پیگیری یا شناسه انتقال بانکی را وارد کنید:");
-                            if (transferReference?.trim()) {
-                              update({
+                      <>
+                        <button
+                          type="button"
+                          disabled={!!busy}
+                          onClick={() => {
+                            if (confirm("آیا مطمئن هستید که هنوز انتقال بانکی انجام نشده و می‌خواهید این تسویه تأییدشده را رد کنید؟")) {
+                              const reason = prompt("دلیل رد تسویه را وارد کنید:");
+                              if (reason?.trim()) update({
                                 action: "UPDATE_PAYOUT",
                                 payoutId: p.id,
-                                status: "PAID",
-                                transferReference
+                                status: "REJECTED",
+                                reason
                               }, p.id);
-                            } else {
-                              setMessage("برای ثبت پرداخت، شماره پیگیری انتقال بانکی الزامی است.");
                             }
-                          }
-                        }}
-                        className={button + " bg-blue-700 text-white"}
-                      >
-                        ثبت پرداخت انجام‌شده
-                      </button>
+                          }}
+                          className={button + " bg-red-600 text-white disabled:opacity-50"}
+                        >
+                          رد تسویه تأییدشده
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!!busy}
+                          onClick={() => {
+                            if (confirm("ابتدا انتقال بانکی را انجام داده‌اید؟")) {
+                              const transferReference = prompt("شماره پیگیری یا شناسه انتقال بانکی را وارد کنید:");
+                              if (transferReference?.trim()) {
+                                update({
+                                  action: "UPDATE_PAYOUT",
+                                  payoutId: p.id,
+                                  status: "PAID",
+                                  transferReference
+                                }, p.id);
+                              } else {
+                                setMessage("برای ثبت پرداخت، شماره پیگیری انتقال بانکی الزامی است.");
+                              }
+                            }
+                          }}
+                          className={button + " bg-blue-700 text-white disabled:opacity-50"}
+                        >
+                          ثبت پرداخت انجام‌شده
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
