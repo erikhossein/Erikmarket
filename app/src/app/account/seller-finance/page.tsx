@@ -27,8 +27,12 @@ const statusLabels: Record<Payout["status"], string> = {
   REJECTED: "رد شده",
 };
 
-const money = (value: string | number) =>
-  `${Number(value).toLocaleString("fa-IR")} تومان`;
+const money = (value: string | number) => {
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue)
+    ? `${numericValue.toLocaleString("fa-IR")} تومان`
+    : "—";
+};
 
 export default function SellerFinancePage() {
   const [balance, setBalance] = useState<Balance | null>(null);
@@ -106,7 +110,7 @@ export default function SellerFinancePage() {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <Link href="/account" className="text-sm text-emerald-700 hover:underline">← بازگشت به حساب کاربری</Link>
-            <h1 className="mt-3 text-2xl font-black">مالی و تسویه‌حساب فروشنده</h1>
+            <h1 className="mt-3 text-xl font-black leading-8 sm:text-2xl">مالی و تسویه‌حساب فروشنده</h1>
             <p className="mt-2 text-sm text-slate-500">درآمد سفارش‌های تحویل‌شده و درخواست‌های تسویه فروشگاه شما</p>
           </div>
           <button onClick={() => void load()} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold">به‌روزرسانی</button>
@@ -146,11 +150,11 @@ export default function SellerFinancePage() {
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
                 placeholder="مثلاً ۵۰۰۰۰۰"
-                className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-600"
+                className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-600"
                 required
               />
             </label>
-            <button type="submit" disabled={submitting || !balance || Number(balance.available) <= 0} className="self-end rounded-xl bg-emerald-700 px-6 py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={submitting || !balance || Number(balance.available) <= 0} className="min-h-11 w-full rounded-xl bg-emerald-700 px-6 py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:self-end">
               {submitting ? "در حال ثبت..." : "ثبت درخواست"}
             </button>
           </form>
