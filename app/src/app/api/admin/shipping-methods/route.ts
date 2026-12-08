@@ -3,6 +3,19 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
 
+async function readShippingBody(request: Request): Promise<Record<string, unknown> | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET() {
   try {
     await requirePermission("orders.view");
@@ -16,7 +29,8 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     await requirePermission("orders.manage");
-    const body = await req.json();
+    const body = await readShippingBody(req);
+    if (!body) return NextResponse.json({ error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const name = String(body.name || "").trim();
     const code = String(body.code || "").trim().toUpperCase();
     const price = Number(body.price ?? 0);
@@ -38,7 +52,8 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   try {
     await requirePermission("orders.manage");
-    const body = await req.json();
+    const body = await readShippingBody(req);
+    if (!body) return NextResponse.json({ error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body.id) return NextResponse.json({ error: "شناسه الزامی است" }, { status: 400 });
     const data: any = {};
     if (body.name !== undefined) data.name = String(body.name).trim();
@@ -61,7 +76,8 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     await requirePermission("orders.manage");
-    const body = await req.json();
+    const body = await readShippingBody(req);
+    if (!body) return NextResponse.json({ error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body.id) return NextResponse.json({ error: "شناسه الزامی است" }, { status: 400 });
     await prisma.shippingMethod.delete({ where: { id: String(body.id) } });
     const session = await getSession();
