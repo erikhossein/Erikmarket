@@ -1,5 +1,4 @@
 import { NextResponse, connection } from "next/server";
-import { Prisma } from "@/generated/prisma/client";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -15,68 +14,26 @@ export async function GET() {
       );
     }
 
-    const orderModel = Prisma.dmmf.datamodel.models.find(
-      (model) => model.name === "Order"
-    );
-
-    if (!orderModel) {
-      throw new Error("Order model not found");
-    }
-
-    const userRelation = orderModel.fields.find(
-      (field) =>
-        field.kind === "object" &&
-        field.type === "User" &&
-        field.relationFromFields?.length
-    );
-
-    const itemsRelation = orderModel.fields.find(
-      (field) =>
-        field.kind === "object" &&
-        field.type === "OrderItem" &&
-        field.isList
-    );
-    const paymentsRelation = orderModel.fields.find(
-      (field) =>
-        field.kind === "object" &&
-        field.type === "Payment" &&
-        field.isList
-    );
-
-    if (!userRelation || !itemsRelation || !paymentsRelation) {
-      throw new Error("Order relations are not configured correctly");
-    }
-
-    const userIdField = userRelation.relationFromFields![0];
-
-    const orderBy = orderModel.fields.some(
-      (field) => field.name === "createdAt"
-    )
-      ? { createdAt: "desc" }
-      : undefined;
-
-    const orders = await (prisma.order as any).findMany({
-      where: {
-        [userIdField]: session.userId,
-      },
+    const orders = await prisma.order.findMany({
+      where: { userId: session.userId },
       include: {
-        [itemsRelation.name]: true,
-        [paymentsRelation.name]: {
+        items: true,
+        payments: {
           select: { status: true, paidAt: true, createdAt: true },
           orderBy: { createdAt: "desc" },
         },
       },
-      ...(orderBy ? { orderBy } : {}),
+      orderBy: { createdAt: "desc" },
     });
 
-    const ordersWithPaymentStatus = orders.map((order: any) => ({
+    const ordersWithPaymentStatus = orders.map((order) => ({
       ...order,
-      paymentStatus: order[paymentsRelation.name]?.[0]?.status ?? "PENDING",
+      paymentStatus: order.payments[0]?.status ?? "PENDING",
     }));
 
     return NextResponse.json({
       orders: ordersWithPaymentStatus,
-      itemsField: itemsRelation.name,
+      itemsField: "items",
     });
   } catch (error) {
     console.error("CUSTOMER_ORDERS_ERROR:", error);
