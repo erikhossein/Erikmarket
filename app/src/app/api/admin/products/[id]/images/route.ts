@@ -66,7 +66,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
     // Validate every file before writing any of them, so a bad later file
     // cannot leave a partially uploaded batch behind.
-    const validated = [];
+    const validated: Array<{ buffer: Buffer; filename: string; url: string }> = [];
     for (const file of files) {
       const buffer = Buffer.from(await file.arrayBuffer());
       if (!validImage(buffer))
