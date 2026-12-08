@@ -79,45 +79,47 @@ export async function GET() {
       })
     ]);
 
+    const zero = new Prisma.Decimal(0);
     const grossSales = items.reduce(
-      (sum, item) => sum + Number(item.unitPrice) * item.quantity, 0
+      (sum, item) => sum.add(new Prisma.Decimal(item.unitPrice.toString()).mul(item.quantity)),
+      zero
     );
-
     const sellerShare = items.reduce(
-      (sum, item) => sum + Number(item.sellerAmount), 0
+      (sum, item) => sum.add(new Prisma.Decimal(item.sellerAmount.toString())),
+      zero
     );
 
     const sumBySeller = (rows: Array<{ sellerId: string; _sum: { amount: Prisma.Decimal | null } }>) =>
-      new Map(rows.map(row => [row.sellerId, Number(row._sum.amount || 0)]));
+      new Map(rows.map(row => [row.sellerId, row._sum.amount ?? zero]));
     const pendingBySeller = sumBySeller(payoutsPending);
     const approvedBySeller = sumBySeller(payoutsApproved);
     const paidBySeller = sumBySeller(payoutsPaid);
-    const earnedBySeller = new Map<string, number>();
+    const earnedBySeller = new Map<string, Prisma.Decimal>();
     for (const item of items) {
       earnedBySeller.set(
         item.sellerId,
-        (earnedBySeller.get(item.sellerId) || 0) + Number(item.sellerAmount)
+        (earnedBySeller.get(item.sellerId) ?? zero).add(new Prisma.Decimal(item.sellerAmount.toString()))
       );
     }
     const sellerBalances = sellers.map(seller => {
-      const earned = earnedBySeller.get(seller.id) || 0;
-      const pending = pendingBySeller.get(seller.id) || 0;
-      const approved = approvedBySeller.get(seller.id) || 0;
-      const paid = paidBySeller.get(seller.id) || 0;
+      const earned = earnedBySeller.get(seller.id) ?? zero;
+      const pending = pendingBySeller.get(seller.id) ?? zero;
+      const approved = approvedBySeller.get(seller.id) ?? zero;
+      const paid = paidBySeller.get(seller.id) ?? zero;
       return {
         sellerId: seller.id,
-        earned,
-        pending,
-        approved,
-        paid,
-        reserved: pending + approved,
-        available: earned - pending - approved - paid
+        earned: earned.toString(),
+        pending: pending.toString(),
+        approved: approved.toString(),
+        paid: paid.toString(),
+        reserved: pending.add(approved).toString(),
+        available: earned.sub(pending).sub(approved).sub(paid).toString()
       };
     });
 
     const sumStatus = (
       rows: Array<{ _sum: { amount: Prisma.Decimal | null } }>
-    ) => rows.reduce((sum, row) => sum + Number(row._sum.amount || 0), 0);
+    ) => rows.reduce((sum, row) => sum.add(row._sum.amount ?? zero), zero);
 
     return NextResponse.json({
       success: true,
@@ -126,18 +128,18 @@ export async function GET() {
       payments,
       sellerBalances,
       summary: {
-        grossSales,
-        sellerShare,
-        platformShare: grossSales - sellerShare,
+        grossSales: grossSales.toString(),
+        sellerShare: sellerShare.toString(),
+        platformShare: grossSales.sub(sellerShare).toString(),
         deliveredItems: items.length,
         sellerCount: sellers.length,
         approvedSellerCount: sellers.filter(
           s => s.status === "APPROVED"
         ).length,
         payoutTotals: {
-          pending: sumStatus(payoutsPending),
-          approved: sumStatus(payoutsApproved),
-          paid: sumStatus(payoutsPaid)
+          pending: sumStatus(payoutsPending).toString(),
+          approved: sumStatus(payoutsApproved).toString(),
+          paid: sumStatus(payoutsPaid).toString()
         }
       }
     }, {
