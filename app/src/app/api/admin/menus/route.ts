@@ -3,6 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
 
+
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 65536) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
 const MENU_LOCATIONS = new Set(["HEADER", "FOOTER", "MOBILE"]);
 function isSafeMenuUrl(value: string) {
   if (value.startsWith("/") && !value.startsWith("//")) return true;
@@ -33,7 +42,9 @@ export async function POST(request: Request) {
     const session = await getSession();
     if (!session) throw new Error("UNAUTHORIZED");
 
-    const body = await request.json();
+    const body = await readRequestBody(request);
+      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const name = String(body.name || "").trim();
     const location = String(body.location || "").trim();
 
@@ -73,7 +84,9 @@ export async function PATCH(request: Request) {
     const session = await getSession();
     if (!session) throw new Error("UNAUTHORIZED");
 
-    const body = await request.json();
+    const body = await readRequestBody(request);
+      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const menuId = String(body.menuId || "");
     const action = String(body.action || "");
 

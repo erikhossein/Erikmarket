@@ -2,6 +2,15 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 
+
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
 export async function GET(request: Request) {
   try {
     await requirePermission("customers.view");
@@ -64,7 +73,8 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const admin = await requirePermission("customers.manage");
-    const body = await request.json();
+    const body = await readRequestBody(request);
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
 
     const customerId = String(body.customerId || "");
     const action = String(body.action || "");

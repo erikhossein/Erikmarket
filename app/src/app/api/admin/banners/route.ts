@@ -3,6 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
 
+
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 65536) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
 const BANNER_POSITIONS = new Set(["HOME", "HOME_TOP", "HOME_MIDDLE", "HOME_BOTTOM", "CATEGORY"]);
 function isSafeBannerUrl(value: string) {
   try { const url = new URL(value); return url.protocol === "https:" || url.protocol === "http:"; }
@@ -27,7 +36,9 @@ export async function POST(request: Request) {
     const session = await getSession();
     if (!session) throw new Error("UNAUTHORIZED");
 
-    const body = await request.json();
+    const body = await readRequestBody(request);
+      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const action = String(body.action || (body.id ? "UPDATE" : "CREATE"));
 
     if (action === "CREATE" || action === "UPDATE") {
@@ -105,7 +116,9 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const body = await request.json();
+    const body = await readRequestBody(request);
+      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (body.id && typeof body.isActive === "boolean" && Object.keys(body).length === 2) {
       await requirePermission("content.manage");
       const session = await getSession();

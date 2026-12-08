@@ -8,6 +8,15 @@ import path from "path";
 import { randomUUID } from "crypto";
 
 
+
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
 const dir = path.join(process.cwd(), "public/uploads/products");
 const maxSize = 5 * 1024 * 1024;
 
@@ -125,7 +134,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   try {
     await requirePermission("products.manage");
     const { id } = await context.params;
-    const { imageId } = await request.json();
+    const body = await readRequestBody(request);
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
+    const { imageId } = body;
 
     const updated = await prisma.$transaction(async (tx) => {
       const image = await tx.productImage.findFirst({

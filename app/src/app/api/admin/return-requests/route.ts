@@ -5,6 +5,15 @@ import { hasPermission, requirePermission } from "@/lib/permissions";
 import { normalizePayoutAmount, normalizeTransferReference } from "@/lib/payout-validation.mjs";
 import { allocateSellerRefund } from "@/lib/seller-refund-allocation.mjs";
 
+
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16384) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
 const transitions: Record<string, string[]> = {
   PENDING: ["APPROVED", "REJECTED"],
   APPROVED: ["RECEIVED"],
@@ -47,7 +56,8 @@ export async function PATCH(request: Request) {
   try {
     let body: unknown;
     try {
-      body = await request.json();
+      body = await readRequestBody(request);
+      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     } catch {
       return NextResponse.json({ success: false, message: "بدنه درخواست معتبر نیست" }, { status: 400 });
     }

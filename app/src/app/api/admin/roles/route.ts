@@ -4,6 +4,15 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
 
+
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
 const catalog = [
   ["dashboard.view", "مشاهده داشبورد"],
   ["products.view", "مشاهده محصولات"],
@@ -87,7 +96,8 @@ export async function POST(request: Request) {
     await requirePermission("staff.manage");
     const session = await getSession();
     if (!session) throw new Error("UNAUTHORIZED");
-    const body = await request.json();
+    const body = await readRequestBody(request);
+    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const action = String(body.action || "");
 
     if (action === "CREATE_ROLE") {
