@@ -5,15 +5,20 @@ import { createSession } from "@/lib/auth";
 
 export async function POST(request: Request) {
   try {
-    const contentLength = Number(request.headers.get("content-length") ?? 0);
-    if (Number.isFinite(contentLength) && contentLength > 16 * 1024) {
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > 16 * 1024) {
       return NextResponse.json(
         { error: "حجم درخواست بیش از حد مجاز است." },
         { status: 413 }
       );
     }
 
-    const body = await request.json().catch(() => null);
+    let body: unknown;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      body = null;
+    }
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
         { error: "فرمت اطلاعات ورود معتبر نیست." },
