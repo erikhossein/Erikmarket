@@ -51,7 +51,7 @@ export async function GET() {
       success: true,
       orders,
       availableStatuses: orderStatuses.filter((status) => status !== "REFUNDED"),
-    });
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_ORDERS_GET:", error);
     return NextResponse.json(
