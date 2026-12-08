@@ -465,6 +465,21 @@ export default function AccountPage() {
         .field div { font-size: 12px; overflow-wrap: anywhere; }
         .notice { margin-top: 18px; padding: 12px; background: #fff8e9; color: #8a6c34; border-radius: 9px; font-size: 10px; line-height: 2; }
         footer { text-align: center; color: #9aa59e; font-size: 10px; padding: 18px; }
+        @media (max-width: 420px) {
+          .topbar { padding: 0 12px; }
+          .back { font-size: 10px; }
+          .layout { padding: 0 9px; }
+          .welcome { padding: 16px; }
+          .welcome-mark { display: none; }
+          .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .stat:last-child { grid-column: 1 / -1; }
+          .section-card { padding: 13px; }
+          .quick-grid { grid-template-columns: 1fr; }
+          .recent-order { flex-direction: column; }
+          .recent-order-total { text-align: right; }
+          .navigation { margin-inline: -4px; }
+          .nav-item { white-space: nowrap; }
+        }
         @media (max-width: 760px) {
           .topbar { height: 65px; padding: 0 17px; }
           .brand { font-size: 19px; }
