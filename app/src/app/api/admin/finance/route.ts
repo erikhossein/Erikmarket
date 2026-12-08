@@ -3,6 +3,7 @@ import { Prisma, PayoutStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { normalizeTransferReference } from "@/lib/payout-validation.mjs";
+import { isAllowedPayoutTransition } from "@/lib/payout-transition.mjs";
 
 export async function GET() {
   try {
@@ -278,12 +279,9 @@ export async function PATCH(request: Request) {
         if (!current) throw new Error("PAYOUT_NOT_FOUND");
 
         const nextStatus = status as PayoutStatus;
-        const allowed =
-          (current.status === "PENDING" &&
-            (nextStatus === "APPROVED" || nextStatus === "REJECTED")) ||
-          (current.status === "APPROVED" && nextStatus === "PAID");
-
-        if (!allowed) throw new Error("INVALID_PAYOUT_TRANSITION");
+        if (!isAllowedPayoutTransition(current.status, nextStatus)) {
+          throw new Error("INVALID_PAYOUT_TRANSITION");
+        }
 
         if (nextStatus === "PAID") {
           // Recheck the seller's currently eligible earnings immediately before
