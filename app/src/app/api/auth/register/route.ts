@@ -19,9 +19,9 @@ export async function POST(request: Request) {
     const passwordBytes = Buffer.byteLength(password, "utf8");
     const validEmail = !email || (
       email.length <= 254 &&
-      /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     );
-    const validPhone = !phone || /^[+0-9()\\-\\s]{8,20}$/.test(phone);
+    const validPhone = !phone || /^[+0-9()\-\s]{8,20}$/.test(phone);
 
     if (
       !name ||
