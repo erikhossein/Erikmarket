@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { normalizePayoutAmount } from "@/lib/payout-validation.mjs";
 
 async function getApprovedSeller() {
   const session = await getSession();
@@ -92,21 +93,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: "درخواست نامعتبر است." }, { status: 400 });
     }
 
-    const rawAmount = (body as Record<string, unknown>).amount;
-    if ((typeof rawAmount !== "string" && typeof rawAmount !== "number") || !String(rawAmount).trim()) {
-      return NextResponse.json({ success: false, message: "مبلغ تسویه معتبر نیست." }, { status: 400 });
+    const normalizedAmount = normalizePayoutAmount((body as Record<string, unknown>).amount);
+    if (!normalizedAmount) {
+      return NextResponse.json(
+        { success: false, message: "مبلغ باید مثبت، حداکثر دو رقم اعشار و در محدوده مجاز باشد." },
+        { status: 400 }
+      );
     }
-
-    let amount: Prisma.Decimal;
-    try {
-      amount = new Prisma.Decimal(String(rawAmount));
-    } catch {
-      return NextResponse.json({ success: false, message: "مبلغ تسویه معتبر نیست." }, { status: 400 });
-    }
-
-    if (!amount.isFinite() || amount.lte(0) || amount.decimalPlaces() > 2) {
-      return NextResponse.json({ success: false, message: "مبلغ باید مثبت و حداکثر دارای دو رقم اعشار باشد." }, { status: 400 });
-    }
+    const amount = new Prisma.Decimal(normalizedAmount);
 
     const payout = await prisma.$transaction(async (tx) => {
       const balance = await getBalance(seller.id, tx);
