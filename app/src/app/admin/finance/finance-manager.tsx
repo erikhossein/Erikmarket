@@ -120,14 +120,14 @@ export default function FinanceManager() {
   const input = "w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-600";
 
   if (loading && !data) {
-    return <div dir="rtl" className="p-8 text-center">در حال دریافت اطلاعات مالی...</div>;
+    return <div dir="rtl" role="status" aria-live="polite" className="p-8 text-center">در حال دریافت اطلاعات مالی...</div>;
   }
 
   if (!data) {
     return (
-      <main dir="rtl" className="p-6">
-        <p className="mb-4 text-red-600">{message || "اطلاعات مالی در دسترس نیست"}</p>
-        <button className={button + " bg-emerald-700 text-white"} onClick={load}>
+      <main dir="rtl" aria-labelledby="finance-error-heading" className="p-4 sm:p-6">
+        <p id="finance-error-heading" role="alert" className="mb-4 text-red-600">{message || "اطلاعات مالی در دسترس نیست"}</p>
+        <button type="button" className={button + " min-h-11 bg-emerald-700 text-white"} onClick={load}>
           تلاش دوباره
         </button>
       </main>
@@ -135,16 +135,17 @@ export default function FinanceManager() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-gray-50 p-4 md:p-8">
+    <main dir="rtl" aria-labelledby="admin-finance-heading" className="min-h-screen bg-gray-50 p-3 sm:p-4 md:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-black text-gray-900">مدیریت مالی</h1>
+            <h1 id="admin-finance-heading" className="text-xl font-black text-gray-900 sm:text-2xl">مدیریت مالی</h1>
             <p className="mt-1 text-sm text-gray-500">
               کنترل درآمد، کمیسیون و تسویه فروشندگان
             </p>
           </div>
           <button
+            type="button"
             onClick={load}
             className={button + " bg-gray-900 text-white"}
           >
@@ -153,12 +154,12 @@ export default function FinanceManager() {
         </header>
 
         {message && (
-          <div className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
+          <div role="status" aria-live="polite" className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
             {message}
           </div>
         )}
 
-        <nav className="flex flex-wrap gap-2">
+        <nav aria-label="بخش‌های مدیریت مالی" className="flex flex-wrap gap-2">
           {[
             ["overview", "خلاصه مالی"],
             ["sellers", "کمیسیون فروشندگان"],
@@ -167,6 +168,8 @@ export default function FinanceManager() {
           ].map(([key, title]) => (
             <button
               key={key}
+              type="button"
+              aria-pressed={tab === key}
               onClick={() => { setTab(key); setSearch(""); }}
               className={button + " " + (tab === key
                 ? "bg-emerald-700 text-white"
@@ -222,8 +225,10 @@ export default function FinanceManager() {
         )}
 
         {tab === "sellers" && (
-          <section className="space-y-4">
+          <section aria-label="کمیسیون فروشندگان" className="space-y-4">
             <input
+              type="search"
+              aria-label="جست‌وجوی نام فروشگاه یا فروشنده"
               className={input}
               placeholder="جست‌وجوی نام فروشگاه یا فروشنده..."
               value={search}
@@ -256,7 +261,7 @@ export default function FinanceManager() {
                     );
                   })()}
                   <div className="mt-4 flex flex-wrap items-center gap-3">
-                    <label className="text-sm">کمیسیون فعلی: {Number(seller.commissionRate)}٪</label>
+                    <label htmlFor={`commission-${seller.id}`} className="text-sm">کمیسیون فعلی: {Number(seller.commissionRate)}٪</label>
                     <input
                       id={`commission-${seller.id}`}
                       type="number"
@@ -267,6 +272,7 @@ export default function FinanceManager() {
                       className="w-28 rounded-lg border border-gray-300 p-2"
                     />
                     <button
+                      type="button"
                       disabled={busy === seller.id}
                       onClick={() => {
                         const el = document.getElementById(`commission-${seller.id}`) as HTMLInputElement;
@@ -296,8 +302,10 @@ export default function FinanceManager() {
         )}
 
         {tab === "payouts" && (
-          <section className="space-y-4">
+          <section aria-label="درخواست‌های تسویه" className="space-y-4">
             <input
+              type="search"
+              aria-label="جست‌وجوی فروشگاه یا وضعیت تسویه"
               className={input}
               placeholder="جست‌وجوی فروشگاه یا وضعیت تسویه..."
               value={search}
@@ -333,6 +341,7 @@ export default function FinanceManager() {
                     {p.status === "PENDING" && (
                       <>
                         <button
+                          type="button"
                           disabled={!!busy}
                           onClick={() => update({
                             action: "UPDATE_PAYOUT",
@@ -362,6 +371,7 @@ export default function FinanceManager() {
                     )}
                     {p.status === "APPROVED" && (
                       <button
+                        type="button"
                         disabled={!!busy}
                         onClick={() => {
                           if (confirm("ابتدا انتقال بانکی را انجام داده‌اید؟")) {
@@ -392,8 +402,10 @@ export default function FinanceManager() {
         )}
 
         {tab === "payments" && (
-          <section className="space-y-4">
+          <section aria-label="پرداخت‌های مشتریان" className="space-y-4">
             <input
+              type="search"
+              aria-label="جست‌وجوی شماره سفارش یا مشتری"
               className={input}
               placeholder="جست‌وجوی شماره سفارش یا مشتری..."
               value={search}
