@@ -332,9 +332,10 @@ model SellerPayout {
   sellerId    String
   amount      Decimal      @db.Decimal(12, 2)
   status      PayoutStatus @default(PENDING)
-  description String?
-  createdAt   DateTime     @default(now())
-  processedAt DateTime?
+  description       String?
+  transferReference String?
+  createdAt         DateTime     @default(now())
+  processedAt       DateTime?
 
   seller SellerProfile @relation(fields: [sellerId], references: [id])
 
