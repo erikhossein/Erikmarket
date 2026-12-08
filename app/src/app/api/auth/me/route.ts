@@ -10,7 +10,7 @@ export async function GET() {
     if (!session?.userId) {
       return NextResponse.json(
         { authenticated: false, user: null },
-        { status: 401 }
+        { status: 401, headers: { "Cache-Control": "private, no-store, max-age=0" } }
       );
     }
 
@@ -36,7 +36,7 @@ export async function GET() {
     return NextResponse.json({
       authenticated: true,
       user,
-    });
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("AUTH_ME_ERROR:", error);
 
