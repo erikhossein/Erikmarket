@@ -40,6 +40,8 @@ jobs:
         run: |
           npm audit --omit=dev --json > /tmp/npm-production-audit.json || true
           node -e 'const r=require("/tmp/npm-production-audit.json"); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, packages:Object.entries(r.vulnerabilities||{}).map(([name,item])=>({name,severity:item.severity,range:item.range}))},null,2))'
+      - name: Probe Prisma 7.10 compatibility in an isolated temporary project
+        run: node scripts/prisma7-compatibility-probe.mjs
       - name: Generate Prisma Client
         id: prisma_generate
         run: npx prisma generate
