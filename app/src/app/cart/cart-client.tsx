@@ -66,10 +66,10 @@ export default function CartClient() {
 
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-  if (!loaded) return <p className="p-10 text-center">در حال بارگذاری سبد خرید...</p>;
+  if (!loaded) return <section className="min-h-[50vh] p-10 text-center">در حال بارگذاری سبد خرید...</section>;
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#faf9f6] px-5 py-10">
+    <section dir="rtl" className="min-h-[60vh] bg-[#faf9f6] px-5 py-10">
       <div className="mx-auto max-w-4xl">
         <Link href="/products" className="text-sm text-gray-500">بازگشت به فروشگاه</Link>
         <h1 className="my-7 text-3xl font-black">سبد خرید</h1>
@@ -89,11 +89,11 @@ export default function CartClient() {
                   <p className="mt-2 text-sm text-gray-500">{item.price.toLocaleString("fa-IR")} تومان</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <button onClick={() => changeQuantity(item.id, item.quantity - 1)} className="rounded-lg border px-3 py-1">−</button>
-                  <span>{item.quantity}</span>
-                  <button onClick={() => changeQuantity(item.id, item.quantity + 1)} className="rounded-lg border px-3 py-1">+</button>
+                  <button type="button" aria-label={`کاهش تعداد ${item.name}`} onClick={() => changeQuantity(item.id, item.quantity - 1)} disabled={item.quantity <= 1} className="rounded-lg border px-3 py-1 disabled:cursor-not-allowed disabled:opacity-40">−</button>
+                  <span aria-live="polite">{item.quantity}</span>
+                  <button type="button" aria-label={`افزایش تعداد ${item.name}`} onClick={() => changeQuantity(item.id, item.quantity + 1)} disabled={item.quantity >= 99} className="rounded-lg border px-3 py-1 disabled:cursor-not-allowed disabled:opacity-40">+</button>
                 </div>
-                <button onClick={() => removeItem(item.id)} className="text-sm text-red-600">حذف</button>
+                <button type="button" onClick={() => removeItem(item.id)} className="text-sm text-red-600">حذف</button>
               </div>
             ))}
             <div className="rounded-2xl border bg-white p-6">
@@ -108,6 +108,6 @@ export default function CartClient() {
           </div>
         )}
       </div>
-    </main>
+    </section>
   );
 }
