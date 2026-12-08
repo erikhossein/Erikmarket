@@ -7,7 +7,7 @@ export async function GET() {
   try {
     await requirePermission("orders.view");
     const methods = await prisma.shippingMethod.findMany({ orderBy: { sortOrder: "asc" } });
-    return NextResponse.json({ methods });
+    return NextResponse.json({ methods }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch {
     return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 403 });
   }
