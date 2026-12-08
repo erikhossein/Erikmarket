@@ -12,13 +12,13 @@ test("allows retry only for a pending unpaid order whose attempts all failed", (
 });
 
 test("does not allow retry for a paid or cancelled order", () => {
-  assert.equal(getPaymentRetryState("PENDING", [{ status: "SUCCESS" }]).reason, "ALREADY_PAID");
+  assert.equal(getPaymentRetryState("PENDING", [{ status: "SUCCESS", createdAt: "2026-01-02T00:00:00.000Z" }]).reason, "ALREADY_PAID");
   assert.equal(getPaymentRetryState("CANCELLED", [failed]).reason, "ORDER_NOT_PAYABLE");
 });
 
 test("prevents duplicate attempts while a payment is pending", () => {
   assert.equal(
-    getPaymentRetryState("PENDING", [failed, { status: "PENDING" }]).reason,
+    getPaymentRetryState("PENDING", [failed, { status: "PENDING", createdAt: "2026-01-03T00:00:00.000Z" }]).reason,
     "ATTEMPT_PENDING"
   );
 });
