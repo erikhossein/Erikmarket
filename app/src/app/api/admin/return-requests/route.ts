@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, requirePermission } from "@/lib/permissions";
-import { normalizePayoutAmount } from "@/lib/payout-validation.mjs";
+import { normalizePayoutAmount, normalizeTransferReference } from "@/lib/payout-validation.mjs";
 
 const transitions: Record<string, string[]> = {
   PENDING: ["APPROVED", "REJECTED"],
@@ -30,8 +30,11 @@ export async function GET() {
         ...item,
         refundDraftAmount: canViewFinance ? item.refundDraftAmount?.toString() ?? null : null,
         refundFinancialNote: canViewFinance ? item.refundFinancialNote : null,
+        refundTransferReference: canViewFinance ? item.refundTransferReference : null,
+        refundPaidAt: canViewFinance ? item.refundPaidAt : null,
       })),
       canManageRefundDraft: await hasPermission("finance.manage"),
+      canProcessRefund: await hasPermission("finance.manage"),
     });
   } catch (error) {
     console.error("ADMIN_RETURN_REQUESTS_GET:", error);
@@ -53,6 +56,114 @@ export async function PATCH(request: Request) {
 
     const data = body as Record<string, unknown>;
     const id = typeof data.id === "string" ? data.id.trim() : "";
+
+    if (data.action === "PROCESS_REFUND") {
+      const admin = await requirePermission("finance.manage");
+      const transferReference = normalizeTransferReference(data.transferReference);
+      if (!id || !transferReference) {
+        return NextResponse.json({ success: false, message: "شناسه درخواست و شماره پیگیری انتقال معتبر الزامی است" }, { status: 400 });
+      }
+
+      const result = await prisma.$transaction(async (tx) => {
+        const current = await tx.returnRequest.findUnique({
+          where: { id },
+          include: {
+            order: {
+              select: {
+                orderNumber: true,
+                totalAmount: true,
+                payments: { where: { status: "SUCCESS" }, select: { amount: true } },
+                items: { select: { sellerId: true, sellerAmount: true } },
+                returnRequests: {
+                  where: { status: "REFUNDED" },
+                  select: { refundDraftAmount: true },
+                },
+              },
+            },
+          },
+        });
+        if (!current) throw new Error("RETURN_REQUEST_NOT_FOUND");
+        if (current.status !== "RECEIVED" || current.refundPaidAt) throw new Error("RETURN_NOT_READY_FOR_REFUND");
+        if (!current.refundDraftAmount || current.refundDraftAmount.lte(0)) throw new Error("REFUND_DRAFT_REQUIRED");
+
+        const paidAmount = current.order.payments.reduce(
+          (sum, payment) => sum.add(payment.amount),
+          new Prisma.Decimal(0)
+        );
+        const alreadyRefunded = current.order.returnRequests.reduce(
+          (sum, item) => sum.add(item.refundDraftAmount ?? new Prisma.Decimal(0)),
+          new Prisma.Decimal(0)
+        );
+        const ceiling = current.order.totalAmount.lessThan(paidAmount)
+          ? current.order.totalAmount
+          : paidAmount;
+        const remaining = ceiling.sub(alreadyRefunded);
+        if (remaining.lte(0) || current.refundDraftAmount.greaterThan(remaining)) {
+          throw new Error("REFUND_AMOUNT_EXCEEDS_PAID");
+        }
+
+        const sellerTotals = new Map<string, Prisma.Decimal>();
+        let totalSellerShare = new Prisma.Decimal(0);
+        for (const item of current.order.items) {
+          const value = new Prisma.Decimal(item.sellerAmount.toString());
+          totalSellerShare = totalSellerShare.add(value);
+          sellerTotals.set(item.sellerId, (sellerTotals.get(item.sellerId) ?? new Prisma.Decimal(0)).add(value));
+        }
+        const sellerRefundTotal = current.refundDraftAmount.lessThan(totalSellerShare)
+          ? current.refundDraftAmount
+          : totalSellerShare;
+        const sellers = Array.from(sellerTotals.entries()).sort(([a], [b]) => a.localeCompare(b));
+        let allocated = new Prisma.Decimal(0);
+        for (let index = 0; index < sellers.length; index++) {
+          const [sellerId, sellerEarned] = sellers[index];
+          const allocation = index === sellers.length - 1
+            ? sellerRefundTotal.sub(allocated)
+            : sellerRefundTotal.mul(sellerEarned).div(totalSellerShare).toDecimalPlaces(2, 1);
+          if (allocation.gt(0)) {
+            await tx.sellerRefund.create({
+              data: { returnRequestId: id, sellerId, amount: allocation },
+            });
+            allocated = allocated.add(allocation);
+          }
+        }
+
+        const changed = await tx.returnRequest.updateMany({
+          where: { id, status: "RECEIVED", refundPaidAt: null },
+          data: {
+            status: "REFUNDED",
+            refundTransferReference: transferReference,
+            refundPaidAt: new Date(),
+            refundProcessedById: admin.id,
+          },
+        });
+        if (changed.count !== 1) throw new Error("RETURN_NOT_READY_FOR_REFUND");
+
+        await tx.adminLog.create({
+          data: {
+            actorId: admin.id,
+            action: "RETURN_REFUND_RECORDED",
+            targetType: "ReturnRequest",
+            targetId: id,
+            details: {
+              orderNumber: current.order.orderNumber,
+              refundAmount: current.refundDraftAmount.toString(),
+              sellerRefundAmount: sellerRefundTotal.toString(),
+              transferReference,
+              recordedAt: new Date().toISOString(),
+              manualTransferConfirmedByAdmin: true,
+            },
+          },
+        });
+        return { refundAmount: current.refundDraftAmount.toString(), sellerRefundAmount: sellerRefundTotal.toString() };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+      return NextResponse.json({
+        success: true,
+        message: "بازپرداخت ثبت شد و سهم مربوط به فروشندگان از درآمد قابل‌تسویه کسر شد",
+        ...result,
+      });
+    }
+
     if (data.action === "SAVE_REFUND_DRAFT") {
       const admin = await requirePermission("finance.manage");
       const amountText = normalizePayoutAmount(data.refundDraftAmount);
@@ -169,6 +280,12 @@ export async function PATCH(request: Request) {
   } catch (error) {
     if (error instanceof Error && error.message === "RETURN_NOT_RECEIVED") {
       return NextResponse.json({ success: false, message: "ثبت پیش‌نویس مالی فقط پس از دریافت کالا مجاز است" }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "RETURN_NOT_READY_FOR_REFUND") {
+      return NextResponse.json({ success: false, message: "این درخواست آماده ثبت بازپرداخت نیست یا قبلاً پردازش شده است" }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "REFUND_DRAFT_REQUIRED") {
+      return NextResponse.json({ success: false, message: "ابتدا مبلغ پیش‌نویس بازپرداخت را ثبت کنید" }, { status: 409 });
     }
     if (error instanceof Error && error.message === "REFUND_AMOUNT_EXCEEDS_PAID") {
       return NextResponse.json({ success: false, message: "مبلغ بازپرداخت نمی‌تواند از مبلغ واقعاً پرداخت‌شده سفارش بیشتر باشد" }, { status: 400 });
