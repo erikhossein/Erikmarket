@@ -29,7 +29,7 @@ export async function GET() {
     if (!user || user.status !== "ACTIVE") {
       return NextResponse.json(
         { authenticated: false, user: null },
-        { status: 401 }
+        { status: 401, headers: { "Cache-Control": "private, no-store, max-age=0" } }
       );
     }
 
