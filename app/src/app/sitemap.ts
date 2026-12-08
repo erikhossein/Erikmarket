@@ -34,7 +34,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       select: { slug: true, updatedAt: true },
     }),
     prisma.category.findMany({
-      where: { isActive: true, products: { some: { status: "APPROVED", stock: { gt: 0 }, seller: { status: "APPROVED", user: { status: "ACTIVE" } } } } },
+      where: { isActive: true, products: { some: { status: "APPROVED", stock: { gt: 0 }, seller: { status: "APPROVED", user: { status: "ACTIVE" } }, category: { isActive: true } } } },
       select: { slug: true, updatedAt: true },
     }),
   ]);
