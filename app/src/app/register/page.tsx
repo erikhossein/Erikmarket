@@ -90,14 +90,14 @@ export default function RegisterPage() {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "#f5f6f1", fontFamily: "Arial, sans-serif" },
-  card: { width: "100%", maxWidth: 430, background: "#fff", padding: 32, borderRadius: 20, boxShadow: "0 12px 45px #172b1712" },
+  page: { minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "#f5f6f1", fontFamily: "Arial, sans-serif" },
+  card: { width: "100%", maxWidth: 430, background: "#fff", padding: "clamp(20px, 6vw, 32px)", borderRadius: 20, boxShadow: "0 12px 45px #172b1712" },
   logo: { display: "block", textAlign: "center", color: "#174d36", fontSize: 28, fontWeight: 900, textDecoration: "none" },
   heading: { textAlign: "center", color: "#183b2c", marginTop: 28 },
   subtitle: { textAlign: "center", color: "#777", lineHeight: 1.9, fontSize: 14 },
   form: { display: "flex", flexDirection: "column", gap: 12, marginTop: 28 },
   label: { fontSize: 14, fontWeight: 700, color: "#333" },
-  input: { padding: 14, border: "1px solid #ddd", borderRadius: 10, fontSize: 15, outlineColor: "#26734d" },
+  input: { padding: 14, border: "1px solid #ddd", borderRadius: 10, fontSize: 16, outlineColor: "#26734d" },
   button: { border: 0, borderRadius: 10, padding: 15, background: "#174d36", color: "#fff", fontSize: 16, fontWeight: 700, cursor: "pointer", marginTop: 10 },
   error: { color: "#c62828", fontSize: 13 },
   footer: { textAlign: "center", color: "#666", fontSize: 14, marginTop: 24 },
