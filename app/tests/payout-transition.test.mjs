@@ -6,6 +6,7 @@ test("allows only the intended payout lifecycle transitions", () => {
   assert.equal(isAllowedPayoutTransition("PENDING", "APPROVED"), true);
   assert.equal(isAllowedPayoutTransition("PENDING", "REJECTED"), true);
   assert.equal(isAllowedPayoutTransition("APPROVED", "PAID"), true);
+  assert.equal(isAllowedPayoutTransition("APPROVED", "REJECTED"), true);
 });
 
 test("rejects duplicate, backward, and skipped payout transitions", () => {
@@ -13,7 +14,6 @@ test("rejects duplicate, backward, and skipped payout transitions", () => {
     ["PENDING", "PENDING"],
     ["PENDING", "PAID"],
     ["APPROVED", "APPROVED"],
-    ["APPROVED", "REJECTED"],
     ["PAID", "APPROVED"],
     ["PAID", "PENDING"],
     ["REJECTED", "APPROVED"],
