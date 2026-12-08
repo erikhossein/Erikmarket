@@ -106,37 +106,37 @@ export default function SellerOrdersPage() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900">
+    <main dir="rtl" aria-labelledby="seller-orders-heading" className="min-h-screen bg-slate-50 px-3 py-5 text-slate-900 sm:px-4 sm:py-8">
       <div className="mx-auto max-w-5xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <Link href="/account" className="text-sm text-emerald-700 hover:underline">← بازگشت به حساب کاربری</Link>
-            <h1 className="mt-3 text-xl font-black leading-8 sm:text-2xl">سفارش‌های فروشگاه من</h1>
+            <h1 id="seller-orders-heading" className="mt-3 text-xl font-black leading-8 sm:text-2xl">سفارش‌های فروشگاه من</h1>
             <p className="mt-2 text-sm text-slate-500">فقط اقلام سفارش‌هایی که متعلق به فروشگاه شما هستند نمایش داده می‌شوند.</p>
           </div>
-          <button onClick={() => void load()} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold">به‌روزرسانی</button>
+          <button type="button" onClick={() => void load()} aria-label="به‌روزرسانی سفارش‌های فروشگاه" className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold">به‌روزرسانی</button>
         </header>
 
         {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}
 
         {loading ? (
-          <div className="rounded-2xl border bg-white p-10 text-center text-slate-500">در حال دریافت سفارش‌ها...</div>
+          <div role="status" aria-live="polite" className="rounded-2xl border bg-white p-10 text-center text-slate-500">در حال دریافت سفارش‌ها...</div>
         ) : orders.length === 0 ? (
           <div className="rounded-2xl border bg-white p-10 text-center">
             <div className="text-lg font-bold">هنوز سفارشی برای فروشگاه شما ثبت نشده است.</div>
             <p className="mt-2 text-sm text-slate-500">پس از خرید محصولات شما، سفارش‌ها در این قسمت نمایش داده می‌شوند.</p>
           </div>
         ) : (
-          <section className="space-y-4">
+          <section aria-label="فهرست سفارش‌های فروشگاه" className="space-y-4">
             {orders.map((order) => {
               const paid = order.payments.some((payment) => payment.status === "SUCCESS");
               const total = order.items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0);
               const sellerTotal = order.items.reduce((sum, item) => sum + Number(item.sellerAmount), 0);
               return (
-                <article key={order.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <article key={order.id} aria-labelledby={`seller-order-${order.id}`} className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
                     <div>
-                      <h2 className="font-black">سفارش {order.orderNumber}</h2>
+                      <h2 id={`seller-order-${order.id}`} className="break-words font-black">سفارش {order.orderNumber}</h2>
                       <p className="mt-1 text-xs text-slate-500">{new Date(order.createdAt).toLocaleString("fa-IR")}</p>
                     </div>
                     <div className="flex flex-wrap gap-2 text-xs">
@@ -168,21 +168,21 @@ export default function SellerOrdersPage() {
                   {order.sellerCanManage ? (
                     <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 p-4">
                       {order.status === "CONFIRMED" && (
-                        <button disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "PROCESSING")} className="min-h-11 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                        <button type="button" disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "PROCESSING")} className="min-h-11 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
                           شروع آماده‌سازی سفارش
                         </button>
                       )}
                       {order.status === "PROCESSING" && (
                         <div className="grid w-full gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                          <label className="block text-xs font-semibold text-slate-600">
+                          <label htmlFor={`shipping-provider-${order.id}`} className="block text-xs font-semibold text-slate-600">
                             شرکت یا روش حمل
-                            <input value={shippingForms[order.id]?.provider ?? order.shippingProvider ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: event.target.value, trackingCode: current[order.id]?.trackingCode ?? order.trackingCode ?? "" } }))} maxLength={100} placeholder="مثلاً پست یا تیپاکس" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-emerald-600" />
+                            <input id={`shipping-provider-${order.id}`} name={`shipping-provider-${order.id}`} autoComplete="organization" value={shippingForms[order.id]?.provider ?? order.shippingProvider ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: event.target.value, trackingCode: current[order.id]?.trackingCode ?? order.trackingCode ?? "" } }))} maxLength={100} placeholder="مثلاً پست یا تیپاکس" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-emerald-600" />
                           </label>
-                          <label className="block text-xs font-semibold text-slate-600">
+                          <label htmlFor={`tracking-code-${order.id}`} className="block text-xs font-semibold text-slate-600">
                             کد رهگیری
-                            <input dir="ltr" value={shippingForms[order.id]?.trackingCode ?? order.trackingCode ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: current[order.id]?.provider ?? order.shippingProvider ?? "", trackingCode: event.target.value } }))} maxLength={100} placeholder="کد رهگیری مرسوله" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-emerald-600" />
+                            <input id={`tracking-code-${order.id}`} name={`tracking-code-${order.id}`} aria-label="کد رهگیری مرسوله" dir="ltr" value={shippingForms[order.id]?.trackingCode ?? order.trackingCode ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: current[order.id]?.provider ?? order.shippingProvider ?? "", trackingCode: event.target.value } }))} maxLength={100} placeholder="کد رهگیری مرسوله" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-emerald-600" />
                           </label>
-                          <button disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "SHIPPED")} className="min-h-11 w-full rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50 sm:w-auto">ثبت ارسال سفارش</button>
+                          <button type="button" disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "SHIPPED")} className="min-h-11 w-full rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50 sm:w-auto">ثبت ارسال سفارش</button>
                         </div>
                       )}
                       {busyOrder === order.id && <span className="text-xs text-slate-500">در حال ثبت تغییر...</span>}
