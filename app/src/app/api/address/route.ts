@@ -3,28 +3,34 @@ import { Prisma } from "@/generated/prisma/client";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-const model = Prisma.dmmf.datamodel.models.find(
-  (item) => item.name === "Address"
-);
+type AddressWriteData = {
+  title?: string | null;
+  recipient?: string;
+  phone?: string;
+  province?: string;
+  city?: string;
+  postalCode?: string | null;
+  addressLine?: string;
+  isDefault?: boolean;
+};
 
-const writableFields = model?.fields
-  .filter(
-    (field) =>
-      field.kind === "scalar" &&
-      !["id", "userId", "createdAt", "updatedAt"].includes(field.name)
-  )
-  .map((field) => field.name) ?? [];
-
-function cleanData(body: Record<string, unknown>) {
-  const data: Record<string, unknown> = {};
-
-  for (const key of writableFields) {
-    if (Object.prototype.hasOwnProperty.call(body, key)) {
-      data[key] = body[key];
-    }
-  }
-
+function cleanData(body: Record<string, unknown>): AddressWriteData {
+  const data: AddressWriteData = {};
+  if (typeof body.title === "string" || body.title === null) data.title = body.title;
+  if (typeof body.recipient === "string") data.recipient = body.recipient;
+  if (typeof body.phone === "string") data.phone = body.phone;
+  if (typeof body.province === "string") data.province = body.province;
+  if (typeof body.city === "string") data.city = body.city;
+  if (typeof body.postalCode === "string" || body.postalCode === null) data.postalCode = body.postalCode;
+  if (typeof body.addressLine === "string") data.addressLine = body.addressLine;
+  if (typeof body.isDefault === "boolean") data.isDefault = body.isDefault;
   return data;
+}
+
+function hasRequiredAddressFields(
+  data: AddressWriteData
+): data is AddressWriteData & Required<Pick<AddressWriteData, "recipient" | "phone" | "province" | "city" | "addressLine">> {
+  return Boolean(data.recipient && data.phone && data.province && data.city && data.addressLine);
 }
 
 export async function GET() {
@@ -38,7 +44,7 @@ export async function GET() {
       );
     }
 
-    const addresses = await (prisma.address as any).findMany({
+    const addresses = await prisma.address.findMany({
       where: { userId: session.userId },
     });
 
@@ -74,29 +80,28 @@ export async function POST(request: NextRequest) {
 
     const data = cleanData(body);
 
-    if (Object.keys(data).length === 0) {
+    if (!hasRequiredAddressFields(data)) {
       return NextResponse.json(
         { error: "اطلاعات آدرس وارد نشده است." },
         { status: 400 }
       );
     }
 
-    const defaultField = writableFields.includes("isDefault");
-    const makeDefault = defaultField && body.isDefault === true;
+    const makeDefault = data.isDefault === true;
 
     const address = await prisma.$transaction(async (tx) => {
       if (makeDefault) {
-        await (tx.address as any).updateMany({
+        await tx.address.updateMany({
           where: { userId: session.userId },
           data: { isDefault: false },
         });
       }
 
-      return (tx.address as any).create({
+      return tx.address.create({
         data: {
           ...data,
           userId: session.userId,
-          ...(defaultField && makeDefault ? { isDefault: true } : {}),
+          ...(makeDefault ? { isDefault: true } : {}),
         },
       });
     });
