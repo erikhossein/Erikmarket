@@ -41,15 +41,20 @@ export default function LoginPage() {
   }
 
   return (
-    <main dir="rtl" style={styles.page}>
+    <main dir="rtl" style={styles.page} aria-labelledby="login-heading">
       <section style={styles.card}>
         <Link href="/" style={styles.logo}>Eriksport</Link>
-        <h1 style={styles.heading}>خوش برگشتی!</h1>
+        <h1 id="login-heading" style={styles.heading}>خوش برگشتی!</h1>
         <p style={styles.subtitle}>برای ورود به حساب کاربری خود اطلاعاتت را وارد کن.</p>
 
         <form onSubmit={handleSubmit} style={styles.form}>
-          <label style={styles.label}>ایمیل یا شماره موبایل</label>
+          <label htmlFor="login-identifier" style={styles.label}>ایمیل یا شماره موبایل</label>
           <input
+            id="login-identifier"
+            name="identifier"
+            type="text"
+            inputMode="email"
+            aria-label="ایمیل یا شماره موبایل"
             style={styles.input}
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
@@ -58,8 +63,10 @@ export default function LoginPage() {
             required
           />
 
-          <label style={styles.label}>رمز عبور</label>
+          <label htmlFor="login-password" style={styles.label}>رمز عبور</label>
           <input
+            id="login-password"
+            name="password"
             style={styles.input}
             type="password"
             value={password}
@@ -69,9 +76,9 @@ export default function LoginPage() {
             required
           />
 
-          {error && <p style={styles.error}>{error}</p>}
+          {error && <p role="alert" aria-live="polite" style={styles.error}>{error}</p>}
 
-          <button style={styles.button} disabled={loading}>
+          <button type="submit" style={styles.button} disabled={loading} aria-busy={loading}>
             {loading ? "در حال ورود..." : "ورود به حساب"}
           </button>
         </form>
