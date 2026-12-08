@@ -54,28 +54,28 @@ export default function RegisterPage() {
   }
 
   return (
-    <main dir="rtl" style={styles.page}>
+    <main dir="rtl" style={styles.page} aria-labelledby="register-heading">
       <section style={styles.card}>
         <Link href="/" style={styles.logo}>Eriksport</Link>
-        <h1 style={styles.heading}>ساخت حساب کاربری</h1>
+        <h1 id="register-heading" style={styles.heading}>ساخت حساب کاربری</h1>
         <p style={styles.subtitle}>به خانواده اریک‌اسپورت خوش آمدی.</p>
 
         <form onSubmit={handleSubmit} style={styles.form}>
-          <label style={styles.label}>نام و نام خانوادگی</label>
-          <input style={styles.input} value={name} onChange={(e) => setName(e.target.value)} placeholder="نام کامل" required />
+          <label htmlFor="register-name" style={styles.label}>نام و نام خانوادگی</label>
+          <input id="register-name" name="name" autoComplete="name" style={styles.input} value={name} onChange={(e) => setName(e.target.value)} placeholder="نام کامل" required />
 
-          <label style={styles.label}>ایمیل</label>
-          <input style={styles.input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="example@email.com" />
+          <label htmlFor="register-email" style={styles.label}>ایمیل</label>
+          <input id="register-email" name="email" autoComplete="email" style={styles.input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="example@email.com" />
 
-          <label style={styles.label}>شماره موبایل</label>
-          <input style={styles.input} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="شماره موبایل (در صورت نداشتن ایمیل)" />
+          <label htmlFor="register-phone" style={styles.label}>شماره موبایل</label>
+          <input id="register-phone" name="phone" autoComplete="tel" style={styles.input} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="شماره موبایل (در صورت نداشتن ایمیل)" />
 
-          <label style={styles.label}>رمز عبور</label>
-          <input style={styles.input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="حداقل ۱۰ کاراکتر" minLength={10} required />
+          <label htmlFor="register-password" style={styles.label}>رمز عبور</label>
+          <input id="register-password" name="password" autoComplete="new-password" style={styles.input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="حداقل ۱۰ کاراکتر" minLength={10} required />
 
-          {error && <p style={styles.error}>{error}</p>}
+          {error && <p role="alert" aria-live="polite" style={styles.error}>{error}</p>}
 
-          <button style={styles.button} disabled={loading}>
+          <button type="submit" style={styles.button} disabled={loading} aria-busy={loading}>
             {loading ? "در حال ثبت‌نام..." : "ایجاد حساب"}
           </button>
         </form>
