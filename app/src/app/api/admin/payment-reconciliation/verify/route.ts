@@ -38,6 +38,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "این پرداخت شناسه پیگیری قابل استعلام ندارد." }, { status: 409 });
     }
 
+    if (!payment.amount.equals(payment.order.totalAmount)) {
+      return NextResponse.json({ success: false, error: "مبلغ پرداخت با مبلغ سفارش یکسان نیست؛ این مورد نیازمند بررسی دستی است." }, { status: 409 });
+    }
+
     const trackId = Number(payment.referenceId);
     if (!Number.isSafeInteger(trackId) || trackId <= 0) {
       return NextResponse.json({ success: false, error: "شناسه پیگیری ذخیره‌شده معتبر نیست." }, { status: 409 });
