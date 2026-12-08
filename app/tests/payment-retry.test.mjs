@@ -42,3 +42,15 @@ test("orders attempts by creation time instead of trusting input order", () => {
   const newerPending = { status: "PENDING", createdAt: "2026-01-02T00:00:00.000Z" };
   assert.equal(getPaymentRetryState("PENDING", [olderFailed, newerPending]).reason, "ATTEMPT_PENDING");
 });
+
+test("fails closed for malformed payment records", () => {
+  assert.equal(getPaymentRetryState("PENDING", [null]).reason, "INVALID_PAYMENT_DATA");
+  assert.equal(getPaymentRetryState("PENDING", [{}]).reason, "INVALID_PAYMENT_DATA");
+  assert.equal(getPaymentRetryState("PENDING", "FAILED").reason, "NO_PAYMENT_ATTEMPT");
+});
+
+test("treats invalid timestamps deterministically without allowing an unsafe retry", () => {
+  const olderFailed = { status: "FAILED", createdAt: "not-a-date" };
+  const newerRefunded = { status: "REFUNDED", createdAt: "2026-01-02T00:00:00.000Z" };
+  assert.equal(getPaymentRetryState("PENDING", [olderFailed, newerRefunded]).reason, "LATEST_ATTEMPT_NOT_FAILED");
+});
