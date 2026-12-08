@@ -61,27 +61,40 @@ export default function OrdersPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const controller = new AbortController();
+
     async function loadOrders() {
+      setLoading(true);
+      setError("");
       try {
         const response = await fetch("/api/account/orders", {
           credentials: "include",
           cache: "no-store",
+          signal: controller.signal,
         });
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         if (response.status === 401) {
           window.location.href = "/login";
           return;
         }
-        if (!response.ok) throw new Error(data.error || "دریافت سفارش‌ها ناموفق بود.");
-        setOrders(data.orders || []);
-        setItemsField(data.itemsField || "items");
+        if (!response.ok) {
+          throw new Error(typeof data.error === "string" ? data.error : "دریافت سفارش‌ها ناموفق بود.");
+        }
+        if (!Array.isArray(data.orders)) {
+          throw new Error("ساختار اطلاعات سفارش‌ها معتبر نیست.");
+        }
+        setOrders(data.orders);
+        setItemsField(typeof data.itemsField === "string" ? data.itemsField : "items");
       } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
         setError(err instanceof Error ? err.message : "خطا در دریافت سفارش‌ها");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
+
     loadOrders();
+    return () => controller.abort();
   }, []);
 
   return (
