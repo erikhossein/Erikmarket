@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       where: {
         status: "APPROVED",
         stock: { gt: 0 },
-        seller: { status: "APPROVED" },
+        seller: { status: "APPROVED", user: { status: "ACTIVE" } },
         category: { isActive: true },
       },
       select: {
@@ -30,11 +30,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       select: { slug: true, updatedAt: true, publishedAt: true },
     }),
     prisma.brand.findMany({
-      where: { isActive: true, products: { some: { status: "APPROVED", stock: { gt: 0 }, seller: { status: "APPROVED" }, category: { isActive: true } } } },
+      where: { isActive: true, products: { some: { status: "APPROVED", stock: { gt: 0 }, seller: { status: "APPROVED", user: { status: "ACTIVE" } }, category: { isActive: true } } } },
       select: { slug: true, updatedAt: true },
     }),
     prisma.category.findMany({
-      where: { isActive: true, products: { some: { status: "APPROVED", stock: { gt: 0 }, seller: { status: "APPROVED" } } } },
+      where: { isActive: true, products: { some: { status: "APPROVED", stock: { gt: 0 }, seller: { status: "APPROVED", user: { status: "ACTIVE" } } } } },
       select: { slug: true, updatedAt: true },
     }),
   ]);
