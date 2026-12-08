@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { tomanToRial, verifyZibalPayment } from "@/lib/zibal";
-import { getZibalVerificationDecision } from "@/lib/zibal-verification.mjs";
+import { inquireZibalPayment, tomanToRial, verifyZibalPayment } from "@/lib/zibal";
+import { getZibalInquiryDecision, getZibalVerificationDecision } from "@/lib/zibal-verification.mjs";
 
 function orderRedirect(orderId: string, result: "success" | "failed" | "review") {
   const appUrl = process.env.APP_URL;
@@ -53,7 +53,12 @@ export async function GET(request: Request) {
     // of its success parameter before changing any local payment state.
     const verified = await verifyZibalPayment(trackId);
     const expectedRial = tomanToRial(Number(payment.amount));
-    const decision = getZibalVerificationDecision(verified, expectedRial, payment.order.orderNumber);
+    let settlementEvidence = verified;
+    let decision = getZibalVerificationDecision(verified, expectedRial, payment.order.orderNumber);
+    if (verified.result === 201) {
+      settlementEvidence = await inquireZibalPayment(trackId);
+      decision = getZibalInquiryDecision(settlementEvidence, expectedRial, payment.order.orderNumber);
+    }
 
     if (decision === "FAILED") {
       await prisma.payment.updateMany({
@@ -86,8 +91,8 @@ export async function GET(request: Request) {
         where: { id: current.id, status: "PENDING", gateway: "ZIBAL", referenceId: String(trackId) },
         data: {
           status: "SUCCESS",
-          transactionId: verified.refNumber == null ? null : String(verified.refNumber),
-          paidAt: verified.paidAt ? new Date(verified.paidAt) : new Date(),
+          transactionId: settlementEvidence.refNumber == null ? null : String(settlementEvidence.refNumber),
+          paidAt: settlementEvidence.paidAt ? new Date(settlementEvidence.paidAt) : new Date(),
         },
       });
       if (updatedPayment.count !== 1) return false;
