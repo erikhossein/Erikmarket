@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { Prisma, StockMovementType } from "@prisma/client";
+import { Prisma, StockMovementType } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
