@@ -6,12 +6,12 @@ import { inquireZibalPayment, tomanToRial, verifyZibalPayment } from "@/lib/ziba
 import { getZibalInquiryDecision, getZibalVerificationDecision } from "@/lib/zibal-verification.mjs";
 
 
-async function readRequestBody(request: Request): Promise<any | null> {
+async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
   const raw = await request.text();
   if (new TextEncoder().encode(raw).byteLength > 16384) return null;
   try {
     const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
   } catch { return null; }
 }
 export async function POST(request: Request) {
