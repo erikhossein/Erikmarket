@@ -14,14 +14,7 @@ export async function generateMetadata({ searchParams }: ProductsPageProps): Pro
     description: "مشاهده و خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک در فروشگاه Eriksport.",
     alternates: { canonical: "/products" },
     ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
-    openGraph: {
-      type: "website",
-      url: "https://erikmarket.ir/products",
-      title: "فروشگاه Eriksport | خرید آرایشی، کفش و پوشاک",
-      description: "محصولات متنوع آرایشی و بهداشتی، کفش و پوشاک را در Eriksport ببینید.",
-      siteName: "Eriksport",
-      locale: "fa_IR",
-    },
+    openGraph: { type: "website", url: "https://erikmarket.ir/products", title: "فروشگاه Eriksport | خرید آرایشی، کفش و پوشاک", description: "محصولات متنوع آرایشی و بهداشتی، کفش و پوشاک را در Eriksport ببینید.", siteName: "Eriksport", locale: "fa_IR" },
   };
 }
 
@@ -31,80 +24,85 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const categoryId = params.categoryId || "";
   const brandId = params.brandId || "";
 
-  const products = await prisma.product.findMany({
-    where: {
-      status: "APPROVED",
-      stock: { gt: 0 },
-      seller: { status: "APPROVED", user: { status: "ACTIVE" } },
-      category: { isActive: true },
-      ...(categoryId ? { categoryId } : {}),
-      ...(brandId ? { brandId, brand: { isActive: true } } : {}),
-      ...(search ? {
-        OR: [
+  const [products, brands, categories] = await Promise.all([
+    prisma.product.findMany({
+      where: {
+        status: "APPROVED", stock: { gt: 0 },
+        seller: { status: "APPROVED", user: { status: "ACTIVE" } },
+        category: { isActive: true },
+        ...(categoryId ? { categoryId } : {}),
+        ...(brandId ? { brandId, brand: { isActive: true } } : {}),
+        ...(search ? { OR: [
           { name: { contains: search, mode: "insensitive" } },
           { description: { contains: search, mode: "insensitive" } },
           { sku: { contains: search, mode: "insensitive" } },
-        ],
-      } : {}),
-    },
-    include: { category: true, brand: true, images: { orderBy: { sortOrder: "asc" } } },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
-
-  const brands = await prisma.brand.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
-
-  const categories = await prisma.category.findMany({
-    where: { isActive: true },
-    orderBy: { sortOrder: "asc" },
-  });
+        ] } : {}),
+      },
+      include: { category: true, brand: true, images: { orderBy: { sortOrder: "asc" } } },
+      orderBy: { createdAt: "desc" }, take: 100,
+    }),
+    prisma.brand.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+    prisma.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
+  ]);
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#faf9f6] px-5 py-8 text-[#20251f]">
-      <div className="mx-auto max-w-7xl">
-        <Link href="/" className="text-sm text-gray-500">صفحه اصلی</Link>
-        <h1 className="my-6 text-3xl font-black">فروشگاه Eriksport</h1>
-        <form className="mb-6 flex gap-2">
-          {categoryId && <input type="hidden" name="categoryId" value={categoryId} />}
-          {brandId && <input type="hidden" name="brandId" value={brandId} />}
-          <input name="search" defaultValue={search} placeholder="جستجوی محصول..." className="w-full rounded-xl border bg-white px-4 py-3" />
-          <button className="rounded-xl bg-[var(--site-primary)] px-6 text-white">جستجو</button>
-        </form>
-        <div className="mb-8 flex flex-wrap gap-2">
-          <Link href="/products" className="rounded-full border bg-white px-4 py-2 text-sm">همه محصولات</Link>
-          {categories.map((category) => (
-            <Link key={category.id} href={`/products?categoryId=${category.id}${brandId ? `&brandId=${brandId}` : ""}`} className={`rounded-full border px-4 py-2 text-sm ${categoryId === category.id ? "bg-[#263c32] text-white" : "bg-white"}`}>
-              {category.name}
-            </Link>
-          ))}
+    <main dir="rtl" className="min-h-screen bg-[#faf9f6] text-[#20251f]">
+      <SiteNavigation />
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
+        <div className="mb-8 rounded-3xl bg-[#e8e4dc] px-6 py-8 sm:px-10 sm:py-11">
+          <p className="text-xs font-bold tracking-widest text-[#a36c58]">DISCOVER ERIKSPORT</p>
+          <h1 className="mt-3 text-3xl font-black text-[#26372c] sm:text-4xl">فروشگاه اریـک‌اسپورت</h1>
+          <p className="mt-3 max-w-xl text-sm leading-7 text-[#667168]">محصول موردنظرت را پیدا کن؛ از پوشاک و کفش تا محصولات آرایشی و بهداشتی.</p>
+          <form action="/products" className="mt-6 flex max-w-2xl gap-2 rounded-2xl bg-white p-2 shadow-sm">
+            {categoryId && <input type="hidden" name="categoryId" value={categoryId} />}
+            {brandId && <input type="hidden" name="brandId" value={brandId} />}
+            <input name="search" type="search" defaultValue={search} placeholder="نام محصول، برند یا کلمه کلیدی..." className="min-w-0 flex-1 rounded-xl bg-transparent px-4 py-3 text-sm outline-none" />
+            <button className="rounded-xl bg-[#26372c] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#354a3b]">جستجو</button>
+          </form>
         </div>
-        <div className="mb-6 flex flex-wrap gap-2">
-          <span className="py-2 text-sm font-bold">برندها:</span>
-          <Link href="/products" className={`rounded-full border px-3 py-2 text-sm ${!brandId ? "bg-[#263c32] text-white" : "bg-white"}`}>همه برندها</Link>
-          {brands.map(brand => <Link key={brand.id} href={`/products?${categoryId ? `categoryId=${categoryId}&` : ""}brandId=${brand.id}`} className={`rounded-full border px-3 py-2 text-sm ${brandId === brand.id ? "bg-[#263c32] text-white" : "bg-white"}`}>{brand.name}</Link>)}
-        </div>
-        <p className="mb-5 text-sm text-gray-500">{products.length} محصول</p>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          {products.map((product) => (
-            <Link key={product.id} href={`/products/${product.slug}`} className="overflow-hidden rounded-2xl border bg-white">
-              <div className="aspect-square bg-gray-100">
-                {product.images[0]?.url ? (
-                  <img src={product.images[0].url} alt={product.images[0].altText || product.name} className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-sm text-gray-400">بدون تصویر</div>
-                )}
+
+        <div className="grid gap-8 lg:grid-cols-[230px_1fr]">
+          <aside className="h-fit rounded-3xl border border-[#e9e7e1] bg-white p-5">
+            <div className="flex items-center justify-between"><h2 className="font-black">دسته‌بندی‌ها</h2><Link href="/products" className="text-[11px] font-bold text-[#a36c58]">پاک‌کردن</Link></div>
+            <div className="mt-4 space-y-1">
+              <Link href="/products" className={`block rounded-xl px-3 py-2.5 text-sm ${!categoryId ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>همه دسته‌ها</Link>
+              {categories.map(category => <Link key={category.id} href={`/products?categoryId=${category.id}${brandId ? `&brandId=${brandId}` : ""}`} className={`block rounded-xl px-3 py-2.5 text-sm ${categoryId === category.id ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>{category.name}</Link>)}
+            </div>
+            <div className="mt-7 border-t border-[#eeece6] pt-6">
+              <h2 className="font-black">برندها</h2>
+              <div className="mt-3 space-y-1">
+                <Link href={`/products${categoryId ? `?categoryId=${categoryId}` : ""}`} className={`block rounded-xl px-3 py-2.5 text-sm ${!brandId ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>همه برندها</Link>
+                {brands.map(brand => <Link key={brand.id} href={`/products?${categoryId ? `categoryId=${categoryId}&` : ""}brandId=${brand.id}`} className={`block rounded-xl px-3 py-2.5 text-sm ${brandId === brand.id ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>{brand.name}</Link>)}
               </div>
-              <div className="p-4">
-                <p className="text-xs text-gray-500">{product.category.name}</p>
-                {product.brand && <p className="mt-1 text-xs text-gray-500">برند: <span className="font-medium">{product.brand.name}</span></p>}
-                <h2 className="mt-2 font-bold">{product.name}</h2>
-                <p className="mt-4 font-black text-[var(--site-primary)]">{Number(product.price).toLocaleString("fa-IR")} تومان</p>
+            </div>
+          </aside>
+
+          <section>
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <div><h2 className="text-xl font-black">{search ? `نتایج «${search}»` : "همه محصولات"}</h2><p className="mt-1 text-xs text-[#858b83]">{products.length.toLocaleString("fa-IR")} محصول پیدا شد</p></div>
+              {(search || categoryId || brandId) ? <Link href="/products" className="text-xs font-bold text-[#a36c58]">حذف فیلترها</Link> : null}
+            </div>
+            {products.length ? (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 xl:grid-cols-4">
+                {products.map(product => (
+                  <Link key={product.id} href={`/products/${product.slug}`} className="product-card overflow-hidden rounded-3xl border border-[#e9e7e1] bg-white">
+                    <div className="relative aspect-[4/4.7] overflow-hidden bg-[#f0eee8]">
+                      {product.images[0]?.url ? <img src={product.images[0].url} alt={product.images[0].altText || product.name} className="h-full w-full object-cover transition duration-500 hover:scale-105" /> : <div className="flex h-full items-center justify-center text-xs text-[#9a9d96]">تصویر محصول</div>}
+                      {product.stock <= 3 ? <span className="absolute right-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-bold text-[#a36c58]">تعداد محدود</span> : null}
+                    </div>
+                    <div className="p-4 sm:p-5"><p className="text-[11px] text-[#969a93]">{product.category.name}</p>{product.brand ? <p className="mt-1 text-[11px] text-[#969a93]">{product.brand.name}</p> : null}<h3 className="mt-2 line-clamp-2 min-h-12 text-sm font-bold leading-6 text-[#29352c]">{product.name}</h3><p className="mt-3 text-sm font-black text-[#26372c]">{Number(product.price).toLocaleString("fa-IR")} <span className="text-[10px] font-medium text-[#8b9189]">تومان</span></p></div>
+                  </Link>
+                ))}
               </div>
-            </Link>
-          ))}
+            ) : (
+              <div className="rounded-3xl border border-dashed border-[#d9d9d0] bg-white px-6 py-16 text-center">
+                <span className="text-4xl text-[#aab2a8]">⌕</span><h3 className="mt-4 font-black">محصولی پیدا نشد</h3><p className="mt-2 text-sm text-[#858b83]">عبارت جستجو یا فیلترها را تغییر بده و دوباره امتحان کن.</p><Link href="/products" className="mt-5 inline-flex rounded-full bg-[#26372c] px-6 py-3 text-xs font-bold text-white">نمایش همه محصولات</Link>
+              </div>
+            )}
+          </section>
         </div>
-        {products.length === 0 && <p className="py-16 text-center text-gray-500">محصولی با این مشخصات پیدا نشد.</p>}
       </div>
+      <SiteFooter />
     </main>
   );
 }
