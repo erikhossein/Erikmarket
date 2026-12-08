@@ -127,18 +127,29 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const { id } = await context.params;
     const { imageId } = await request.json();
 
-    const image = await prisma.productImage.findFirst({
-      where: { id: imageId, productId: id },
-    });
-    if (!image) return NextResponse.json({ error: "تصویر پیدا نشد" }, { status: 404 });
+    const updated = await prisma.$transaction(async (tx) => {
+      const image = await tx.productImage.findFirst({
+        where: { id: imageId, productId: id },
+      });
+      if (!image) return false;
 
-    await prisma.$transaction([
-      prisma.productImage.updateMany({ where: { productId: id }, data: { isPrimary: false } }),
-      prisma.productImage.update({ where: { id: imageId }, data: { isPrimary: true } }),
-    ]);
+      await tx.productImage.updateMany({
+        where: { productId: id },
+        data: { isPrimary: false },
+      });
+      await tx.productImage.update({
+        where: { id: imageId },
+        data: { isPrimary: true },
+      });
+      return true;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
+    if (!updated) return NextResponse.json({ error: "تصویر پیدا نشد" }, { status: 404 });
     return NextResponse.json({ success: true });
-  } catch {
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return NextResponse.json({ error: "تغییر هم‌زمان دیگری انجام شد؛ دوباره تلاش کنید" }, { status: 409 });
+    }
     return NextResponse.json({ error: "خطا در انتخاب تصویر اصلی" }, { status: 500 });
   }
 }
@@ -149,31 +160,41 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
     const { id } = await context.params;
     const imageId = new URL(request.url).searchParams.get("imageId");
 
-    const image = await prisma.productImage.findFirst({
-      where: { id: imageId || "", productId: id },
-    });
-    if (!image) return NextResponse.json({ error: "تصویر پیدا نشد" }, { status: 404 });
+    const image = await prisma.$transaction(async (tx) => {
+      const current = await tx.productImage.findFirst({
+        where: { id: imageId || "", productId: id },
+      });
+      if (!current) return null;
 
-    await prisma.productImage.delete({ where: { id: image.id } });
+      await tx.productImage.delete({ where: { id: current.id } });
+
+      if (current.isPrimary) {
+        const next = await tx.productImage.findFirst({
+          where: { productId: id },
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        });
+        if (next) {
+          await tx.productImage.update({
+            where: { id: next.id },
+            data: { isPrimary: true },
+          });
+        }
+      }
+      return current;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    if (!image) return NextResponse.json({ error: "تصویر پیدا نشد" }, { status: 404 });
 
     const filename = path.basename(image.url);
     if (image.url === `/uploads/products/${filename}`) {
       await unlink(path.join(dir, filename)).catch(() => {});
     }
 
-    if (image.isPrimary) {
-      const next = await prisma.productImage.findFirst({
-        where: { productId: id },
-        orderBy: { sortOrder: "asc" },
-      });
-      if (next) await prisma.productImage.update({
-        where: { id: next.id },
-        data: { isPrimary: true },
-      });
-    }
-
     return NextResponse.json({ success: true });
-  } catch {
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return NextResponse.json({ error: "تغییر هم‌زمان دیگری انجام شد؛ دوباره تلاش کنید" }, { status: 409 });
+    }
     return NextResponse.json({ error: "خطا در حذف تصویر" }, { status: 500 });
   }
 }
