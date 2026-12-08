@@ -19,7 +19,7 @@ The official [Prisma 6 to 7 upgrade guide](https://www.prisma.io/docs/guides/upg
 1. Move from `prisma-client-js` to `prisma-client` and configure an explicit generated-client output directory.
 2. Update all imports that currently use `@prisma/client` to the generated client path.
 3. Add a PostgreSQL driver adapter (normally `@prisma/adapter-pg`) and the `pg` driver; update PrismaClient initialization.
-4. Add the standard `prisma.config.ts` for CLI datasource configuration and explicitly load environment variables with `dotenv/config`.
+4. For Prisma 7.10+, use `prisma7.config.ts` (the CLI discovers this name and it avoids colliding with the Prisma 8 `prisma.config.ts` format); explicitly load environment variables with `dotenv/config`.
 5. Review connection-pool defaults and transaction behavior. Configure finite PostgreSQL pool limits/timeouts explicitly rather than inheriting driver defaults.
 6. Keep `prisma` and `@prisma/client` on matching, exact versions during the migration.
 
@@ -49,7 +49,7 @@ The isolated working branch is `chore/prisma-7-migration`, created from the curr
 - The project currently uses `prisma-client-js` without an explicit output path.
 - The PostgreSQL datasource URL is currently declared in `schema.prisma`.
 - The shared Prisma singleton is in `src/lib/prisma.ts` and currently imports `PrismaClient` from `@prisma/client` with no driver adapter.
-- TypeScript is already configured for `module: "esnext"` and `moduleResolution: "bundler"`; verify compatibility with the generated client and Next.js build rather than changing the module system blindly.
+- TypeScript is already configured for `module: "esnext"` and `moduleResolution: "bundler"`; verify compatibility with the generated client and Next.js build. Prisma 7 also requires ESM package mode (`"type": "module"`), so audit any CommonJS config/scripts before enabling it.
 - `package.json` currently uses caret ranges for Prisma 6.19.3. The migration should use exact matching 7.10.1 versions for `prisma`, `@prisma/client`, and `@prisma/adapter-pg`.
 
 No schema migration, database command, dependency install, or production deployment has been run on this branch yet.
@@ -59,4 +59,16 @@ No schema migration, database command, dependency install, or production deploym
 
 The existing quality workflow originally ran on pushes only to `feature/technical-seo-foundation`, so commits on this migration branch would not have received push validation. The workflow trigger has been extended to include `chore/prisma-7-migration`; pull-request validation against `main` remains unchanged.
 
-The workflow uses Node.js 22, which meets Prisma 7's documented Node.js minimum. The existing TypeScript settings already use `module: "esnext"` and `moduleResolution: "bundler"`. The package manifest and lockfile still need to be updated together; changing only `package.json` would make `npm ci` fail.
+The workflow uses Node.js 22; Prisma 7 requires Node.js 20.19.0+ (Node 22 is recommended), so pin CI to a current Node 22 release and confirm the selected runner version. The existing TypeScript settings already use `module: "esnext"` and `moduleResolution: "bundler"`. The package manifest and lockfile still need to be updated together; changing only `package.json` would make `npm ci` fail.
+
+
+## Newly confirmed Prisma 7 prerequisites
+
+The current official upgrade guide confirms:
+- Node.js 20.19.0 minimum; Node.js 22.x recommended.
+- TypeScript 5.4 minimum; 5.9.x recommended.
+- ESM package mode is required. The app must be audited for CommonJS scripts/configs before setting `"type": "module"`.
+- The PostgreSQL adapter uses the underlying `pg` pool defaults, including a potentially unbounded connection timeout unless explicitly configured. Set finite pool limits/timeouts during initialization.
+- Prisma 7.10+ supports `prisma7.config.ts`; use that filename on this branch to keep Prisma 8's `prisma.config.ts` convention separate.
+
+This branch remains on Prisma 6.19.3 while this compatibility work is prepared. The generator and application imports have not been switched yet.
