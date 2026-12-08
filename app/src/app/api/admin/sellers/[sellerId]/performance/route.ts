@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 
@@ -20,7 +21,7 @@ export async function GET(_request: Request, context: RouteContext) {
       return NextResponse.json({ success: false, message: "فروشنده پیدا نشد" }, { status: 404 });
     }
 
-    const [items, payouts] = await Promise.all([
+    const [items, payouts, refunds] = await Promise.all([
       prisma.orderItem.findMany({
         where: {
           sellerId,
@@ -40,15 +41,26 @@ export async function GET(_request: Request, context: RouteContext) {
         where: { sellerId },
         _sum: { amount: true },
         _count: { _all: true }
+      }),
+      prisma.sellerRefund.aggregate({
+        where: { sellerId },
+        _sum: { amount: true }
       })
     ]);
 
     const uniqueOrders = new Set(items.map(item => item.orderId));
-    const grossSales = items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0);
-    const sellerEarnings = items.reduce((sum, item) => sum + Number(item.sellerAmount), 0);
-    const commissionTotal = items.reduce((sum, item) => {
-      return sum + Number(item.unitPrice) * item.quantity - Number(item.sellerAmount);
-    }, 0);
+    const zero = new Prisma.Decimal(0);
+    const grossSales = items.reduce(
+      (sum, item) => sum.add(new Prisma.Decimal(item.unitPrice.toString()).mul(item.quantity)),
+      zero
+    );
+    const sellerEarnings = items.reduce(
+      (sum, item) => sum.add(new Prisma.Decimal(item.sellerAmount.toString())),
+      zero
+    );
+    const sellerRefunded = refunds._sum.amount ?? zero;
+    const netSellerEarnings = sellerEarnings.sub(sellerRefunded);
+    const commissionTotal = grossSales.sub(sellerEarnings);
     const quantitySold = items.reduce((sum, item) => sum + item.quantity, 0);
     const orderStatuses = items.reduce<Record<string, number>>((acc, item) => {
       acc[item.order.status] = (acc[item.order.status] || 0) + 1;
@@ -67,10 +79,12 @@ export async function GET(_request: Request, context: RouteContext) {
         orderCount: uniqueOrders.size,
         itemCount: items.length,
         quantitySold,
-        grossSales,
-        commissionTotal,
-        sellerEarnings,
-        averageOrderValue: uniqueOrders.size ? grossSales / uniqueOrders.size : 0,
+        grossSales: grossSales.toString(),
+        commissionTotal: commissionTotal.toString(),
+        sellerEarnings: sellerEarnings.toString(),
+        sellerRefunded: sellerRefunded.toString(),
+        netSellerEarnings: netSellerEarnings.toString(),
+        averageOrderValue: uniqueOrders.size ? grossSales.div(uniqueOrders.size).toString() : "0",
         orderStatuses,
         payouts: payoutSummary
       }
