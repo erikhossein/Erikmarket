@@ -13,7 +13,8 @@
     "db:validate": "prisma --config prisma7.config.ts validate",
     "db:migrate:dev": "prisma --config prisma7.config.ts migrate dev",
     "db:migrate:deploy": "prisma --config prisma7.config.ts migrate deploy",
-    "db:studio": "prisma --config prisma7.config.ts studio"
+    "db:studio": "prisma --config prisma7.config.ts studio",
+    "postinstall": "prisma --config prisma7.config.ts generate"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
