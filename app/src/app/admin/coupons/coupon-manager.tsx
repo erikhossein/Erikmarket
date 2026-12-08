@@ -32,12 +32,17 @@ export default function CouponManager() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [busyCouponId, setBusyCouponId] = useState("");
 
   async function loadCoupons() {
     try {
       const response = await fetch("/api/admin/coupons");
       const data = await response.json();
-      if (data.success) setCoupons(data.coupons || []);
+      if (!response.ok || !data.success) {
+        setMessage(data.message || "دریافت کوپن‌ها ناموفق بود");
+        return;
+      }
+      setCoupons(data.coupons || []);
     } catch {
       setMessage("دریافت کوپن‌ها ناموفق بود");
     } finally {
@@ -109,35 +114,53 @@ export default function CouponManager() {
   }
 
   async function toggleCoupon(coupon: Coupon) {
-    const response = await fetch("/api/admin/coupons", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: coupon.id, isActive: !coupon.isActive })
-    });
-    const data = await response.json();
-    if (response.ok && data.success) {
-      await loadCoupons();
-    } else {
-      setMessage(data.message || "تغییر وضعیت ناموفق بود");
+    if (busyCouponId) return;
+    setBusyCouponId(coupon.id);
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/coupons", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: coupon.id, isActive: !coupon.isActive })
+      });
+      const data = await response.json();
+      if (response.ok && data.success) {
+        setMessage(coupon.isActive ? "کوپن غیرفعال شد" : "کوپن فعال شد");
+        await loadCoupons();
+      } else {
+        setMessage(data.message || "تغییر وضعیت ناموفق بود");
+      }
+    } catch {
+      setMessage("ارتباط با سرور برقرار نشد؛ وضعیت کوپن تغییر نکرد");
+    } finally {
+      setBusyCouponId("");
     }
   }
 
   async function deleteCoupon(coupon: Coupon) {
-    if (!window.confirm(`کوپن ${coupon.code} حذف شود؟`)) return;
+    if (busyCouponId || !window.confirm("کوپن " + coupon.code + " حذف شود؟")) return;
 
-    const response = await fetch("/api/admin/coupons", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: coupon.id })
-    });
-    const data = await response.json();
+    setBusyCouponId(coupon.id);
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/coupons", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: coupon.id })
+      });
+      const data = await response.json();
 
-    if (response.ok && data.success) {
-      setMessage("کوپن حذف شد");
-      if (editingId === coupon.id) resetForm();
-      await loadCoupons();
-    } else {
-      setMessage(data.message || "حذف کوپن ناموفق بود");
+      if (response.ok && data.success) {
+        setMessage("کوپن حذف شد");
+        if (editingId === coupon.id) resetForm();
+        await loadCoupons();
+      } else {
+        setMessage(data.message || "حذف کوپن ناموفق بود");
+      }
+    } catch {
+      setMessage("ارتباط با سرور برقرار نشد؛ کوپن حذف نشد");
+    } finally {
+      setBusyCouponId("");
     }
   }
 
@@ -150,7 +173,7 @@ export default function CouponManager() {
         </p>
       </div>
 
-      <form onSubmit={saveCoupon} className="space-y-4 rounded-xl border bg-white p-5 shadow-sm">
+      <form onSubmit={saveCoupon} aria-busy={saving} className="space-y-4 rounded-xl border bg-white p-5 shadow-sm">
         <h2 className="text-lg font-bold">
           {editingId ? "ویرایش کوپن" : "ساخت کوپن جدید"}
         </h2>
@@ -225,13 +248,13 @@ export default function CouponManager() {
       </form>
 
       {message && (
-        <div className="rounded-lg border bg-gray-50 p-3 text-sm">{message}</div>
+        <div role="status" aria-live="polite" className="rounded-lg border bg-gray-50 p-3 text-sm">{message}</div>
       )}
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">فهرست کوپن‌ها ({coupons.length})</h2>
 
-        {loading ? <p>در حال بارگذاری...</p> :
+        {loading ? <p role="status" aria-live="polite">در حال بارگذاری...</p> :
           coupons.length === 0 ? <p className="text-gray-500">هنوز کوپنی ساخته نشده است.</p> :
           coupons.map(coupon => (
             <div key={coupon.id} className="space-y-3 rounded-xl border bg-white p-4">
@@ -250,13 +273,13 @@ export default function CouponManager() {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <button onClick={() => editCoupon(coupon)}
+                <button type="button" disabled={!!busyCouponId} onClick={() => editCoupon(coupon)}
                   className="rounded-lg border px-3 py-2 text-sm">ویرایش</button>
-                <button onClick={() => toggleCoupon(coupon)}
+                <button type="button" disabled={!!busyCouponId} onClick={() => toggleCoupon(coupon)}
                   className="rounded-lg border px-3 py-2 text-sm">
                   {coupon.isActive ? "غیرفعال‌کردن" : "فعال‌کردن"}
                 </button>
-                <button onClick={() => deleteCoupon(coupon)}
+                <button type="button" disabled={!!busyCouponId} onClick={() => deleteCoupon(coupon)}
                   className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600">
                   حذف
                 </button>
