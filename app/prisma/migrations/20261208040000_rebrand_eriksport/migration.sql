@@ -15,3 +15,7 @@ SET
   END,
   "updatedAt" = NOW()
 WHERE "id" = 'main';
+
+-- Keep the database default aligned with the Prisma model after rebranding.
+ALTER TABLE "SiteAppearance"
+ALTER COLUMN "siteName" SET DEFAULT 'Eriksport';
