@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { blocksOrderCancellation } from "@/lib/order-payment-guards.mjs";
 
 export async function POST(
   _request: Request,
@@ -21,7 +22,7 @@ export async function POST(
       });
 
       if (!order) return { error: "سفارش پیدا نشد.", status: 404 };
-      if (order.status !== "PENDING" || order.payments.some((payment) => payment.status === "SUCCESS" || (payment.status === "PENDING" && (payment.gateway === "ZIBAL_REQUESTING" || (payment.gateway === "ZIBAL" && Boolean(payment.referenceId)))))) {
+      if (order.status !== "PENDING" || blocksOrderCancellation(order.payments)) {
         return { error: "این سفارش دیگر قابل لغو نیست.", status: 409 };
       }
 
@@ -54,7 +55,7 @@ export async function POST(
       }
 
       await tx.payment.updateMany({
-        where: { orderId: order.id, status: "PENDING" },
+        where: { orderId: order.id, status: "PENDING", gateway: null },
         data: { status: "FAILED" },
       });
 
