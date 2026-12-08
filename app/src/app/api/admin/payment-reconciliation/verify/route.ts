@@ -27,9 +27,8 @@ export async function POST(request: Request) {
 
     const action = (body as Record<string, unknown>).action;
     if (action === "MARK_FAILED_MANUAL") {
-      const evidence = typeof (body as Record<string, unknown>).evidence === "string"
-        ? (body as Record<string, unknown>).evidence.trim()
-        : "";
+      const evidenceValue = (body as Record<string, unknown>).evidence;
+      const evidence = typeof evidenceValue === "string" ? evidenceValue.trim() : "";
       if (evidence.length < 10 || evidence.length > 500) {
         return NextResponse.json({ success: false, error: "شرح بررسی پنل زیبال باید بین ۱۰ تا ۵۰۰ نویسه باشد." }, { status: 400 });
       }
