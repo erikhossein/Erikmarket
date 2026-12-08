@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
-import { tomanToRial, verifyZibalPayment } from "@/lib/zibal";
-import { getZibalVerificationDecision } from "@/lib/zibal-verification.mjs";
+import { inquireZibalPayment, tomanToRial, verifyZibalPayment } from "@/lib/zibal";
+import { getZibalInquiryDecision, getZibalVerificationDecision } from "@/lib/zibal-verification.mjs";
 
 export async function POST(request: Request) {
   try {
@@ -96,7 +96,12 @@ export async function POST(request: Request) {
 
     const verified = await verifyZibalPayment(trackId);
     const expectedAmountRial = tomanToRial(Number(payment.amount));
-    const decision = getZibalVerificationDecision(verified, expectedAmountRial, payment.order.orderNumber);
+    let settlementEvidence = verified;
+    let decision = getZibalVerificationDecision(verified, expectedAmountRial, payment.order.orderNumber);
+    if (verified.result === 201) {
+      settlementEvidence = await inquireZibalPayment(trackId);
+      decision = getZibalInquiryDecision(settlementEvidence, expectedAmountRial, payment.order.orderNumber);
+    }
     const finalStatus = await prisma.$transaction(async (tx) => {
       let status: "SUCCESS" | "FAILED" | "PENDING" = "PENDING";
       const current = await tx.payment.findUnique({
@@ -115,8 +120,8 @@ export async function POST(request: Request) {
             where: { id: current.id, status: "PENDING", gateway: "ZIBAL", referenceId: String(trackId) },
             data: {
               status: "SUCCESS",
-              transactionId: verified.refNumber == null ? null : String(verified.refNumber),
-              paidAt: verified.paidAt ? new Date(verified.paidAt) : new Date(),
+              transactionId: settlementEvidence.refNumber == null ? null : String(settlementEvidence.refNumber),
+              paidAt: settlementEvidence.paidAt ? new Date(settlementEvidence.paidAt) : new Date(),
             },
           });
           if (changed.count === 1) {
@@ -152,6 +157,10 @@ export async function POST(request: Request) {
             providerResult: verified.result ?? null,
             providerMessage: verified.message ?? null,
             providerAmountRial: verified.amount ?? null,
+            inquiryResult: settlementEvidence === verified ? null : settlementEvidence.result ?? null,
+            inquiryStatus: settlementEvidence === verified ? null : settlementEvidence.status ?? null,
+            inquiryAmountRial: settlementEvidence === verified ? null : settlementEvidence.amount ?? null,
+            inquiryOrderId: settlementEvidence === verified ? null : settlementEvidence.orderId ?? null,
             expectedAmountRial,
             refNumber: verified.refNumber == null ? null : String(verified.refNumber),
             performedAt: new Date().toISOString(),
