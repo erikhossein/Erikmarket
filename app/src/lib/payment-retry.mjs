@@ -7,6 +7,11 @@ export function getPaymentRetryState(orderStatus, payments) {
     return { eligible: false, reason: "NO_PAYMENT_ATTEMPT" };
   }
 
+  if (payments.some((payment) => !payment || typeof payment !== "object" ||
+      typeof payment.status !== "string")) {
+    return { eligible: false, reason: "INVALID_PAYMENT_DATA" };
+  }
+
   if (payments.some((payment) => payment.status === "SUCCESS")) {
     return { eligible: false, reason: "ALREADY_PAID" };
   }
@@ -18,7 +23,9 @@ export function getPaymentRetryState(orderStatus, payments) {
   const latestPayment = [...payments].sort((a, b) => {
     const aTime = new Date(a.createdAt ?? 0).getTime();
     const bTime = new Date(b.createdAt ?? 0).getTime();
-    return bTime - aTime;
+    const safeATime = Number.isFinite(aTime) ? aTime : 0;
+    const safeBTime = Number.isFinite(bTime) ? bTime : 0;
+    return safeBTime - safeATime;
   })[0];
 
   if (latestPayment?.status !== "FAILED") {
