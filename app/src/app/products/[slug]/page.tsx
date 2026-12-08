@@ -123,6 +123,7 @@ export default async function ProductPage({ params }: Props) {
           </section>
         </div>
       </div>
+      <SiteFooter />
     </main>
   );
 }
