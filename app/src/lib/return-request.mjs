@@ -10,6 +10,10 @@ export function validateReturnRequestInput(input) {
 
 export function canRequestReturn(order, existingRequests = []) {
   if (!order || order.status !== "DELIVERED") return false;
-  if (!Array.isArray(order.payments) || !order.payments.some((payment) => payment.status === "SUCCESS")) return false;
-  return !existingRequests.some((request) => ["PENDING", "APPROVED", "RECEIVED", "REFUNDED"].includes(request.status));
+  if (!Array.isArray(order.payments) ||
+      !order.payments.some((payment) => payment && payment.status === "SUCCESS")) return false;
+  if (!Array.isArray(existingRequests)) return false;
+
+  // A rejected request may be resubmitted. Any other or unknown state fails closed.
+  return existingRequests.every((request) => request && request.status === "REJECTED");
 }
