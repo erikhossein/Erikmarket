@@ -5,3 +5,9 @@ export function getZibalVerificationDecision(
   expectedAmountRial: number,
   expectedOrderId: string
 ): ZibalVerificationDecision;
+
+export function getZibalInquiryDecision(
+  inquiry: { result?: number; status?: number; amount?: number; orderId?: string } | null | undefined,
+  expectedAmountRial: number,
+  expectedOrderId: string
+): ZibalVerificationDecision;
