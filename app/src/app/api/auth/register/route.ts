@@ -29,11 +29,11 @@ export async function POST(request: Request) {
       (!email && !phone) ||
       !validEmail ||
       !validPhone ||
-      passwordBytes < 10 ||
+      password.length < 10 ||
       passwordBytes > 72
     ) {
       return NextResponse.json(
-        { error: "اطلاعات ثبت‌نام معتبر نیست. رمز عبور باید بین ۱۰ تا ۷۲ بایت باشد." },
+        { error: "اطلاعات ثبت‌نام معتبر نیست. رمز عبور باید حداقل ۱۰ نویسه و حداکثر ۷۲ بایت باشد." },
         { status: 400 }
       );
     }
