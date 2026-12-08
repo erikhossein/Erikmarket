@@ -72,6 +72,8 @@ jobs:
         run: npx prisma --config prisma7.config.ts migrate deploy
       - name: Verify migration history
         run: npx prisma --config prisma7.config.ts migrate status
+      - name: Check migrated database matches Prisma schema
+        run: npx prisma --config prisma7.config.ts migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
       - name: Run ESLint
         id: lint
         run: npm run lint
