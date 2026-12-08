@@ -81,8 +81,10 @@ jobs:
       - name: Run ESLint
         id: lint
         run: npm run lint
-      - name: Run unit tests
+      - name: Run unit and PostgreSQL integration tests
         id: tests
+        env:
+          PAYOUT_DB_INTEGRATION: "1"
         run: npm test
       - name: Run TypeScript checks
         id: typecheck
