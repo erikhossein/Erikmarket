@@ -3,13 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
 
-async function readCouponBody(request: Request): Promise<Record<string, unknown> | null> {
+async function readCouponBody(request: Request): Promise<any | null> {
   const raw = await request.text();
   if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
   try {
     const value: unknown = JSON.parse(raw);
     return value !== null && typeof value === "object" && !Array.isArray(value)
-      ? value as Record<string, unknown>
+      ? value as any
       : null;
   } catch {
     return null;
