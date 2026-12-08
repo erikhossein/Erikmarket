@@ -49,8 +49,17 @@ test("fails closed for malformed payment records", () => {
   assert.equal(getPaymentRetryState("PENDING", "FAILED").reason, "NO_PAYMENT_ATTEMPT");
 });
 
-test("treats invalid timestamps deterministically without allowing an unsafe retry", () => {
-  const olderFailed = { status: "FAILED", createdAt: "not-a-date" };
-  const newerRefunded = { status: "REFUNDED", createdAt: "2026-01-02T00:00:00.000Z" };
-  assert.equal(getPaymentRetryState("PENDING", [olderFailed, newerRefunded]).reason, "LATEST_ATTEMPT_NOT_FAILED");
+test("fails closed when any payment attempt has a missing or invalid timestamp", () => {
+  assert.equal(
+    getPaymentRetryState("PENDING", [{ status: "FAILED", createdAt: "not-a-date" }]).reason,
+    "INVALID_PAYMENT_DATA"
+  );
+  assert.equal(
+    getPaymentRetryState("PENDING", [{ status: "FAILED" }]).reason,
+    "INVALID_PAYMENT_DATA"
+  );
+  assert.equal(
+    getPaymentRetryState("PENDING", [failed, { status: "FAILED", createdAt: "invalid" }]).reason,
+    "INVALID_PAYMENT_DATA"
+  );
 });
