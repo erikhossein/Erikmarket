@@ -10,7 +10,7 @@
 
 ## Recommended target
 
-Plan a controlled migration to the latest stable Prisma ORM 7.x release (7.10.1 is the remediation identified by the current CI audit). Do not target Prisma 8 release candidates for this MVP migration.
+Plan a controlled migration to Prisma ORM 7.10.1, the exact remediation identified by the current CI audit and a published Prisma 7 patch release. Pin both Prisma packages to 7.10.1 (do not allow an unbounded major-version resolution). Do not target Prisma 8 for this MVP migration.
 
 ## Known breaking changes to account for
 
@@ -19,8 +19,8 @@ The official [Prisma 6 to 7 upgrade guide](https://www.prisma.io/docs/guides/upg
 1. Move from `prisma-client-js` to `prisma-client` and configure an explicit generated-client output directory.
 2. Update all imports that currently use `@prisma/client` to the generated client path.
 3. Add a PostgreSQL driver adapter (normally `@prisma/adapter-pg`) and the `pg` driver; update PrismaClient initialization.
-4. Add `prisma.config.ts` for CLI datasource configuration and explicitly load environment variables.
-5. Review connection-pool defaults, transaction behavior, and every raw SQL/query use.
+4. Add `prisma7.config.ts` for Prisma 7.10+ CLI datasource configuration (the current Prisma release-status guidance recommends this name to avoid collision with Prisma 8 config) and explicitly load environment variables.
+5. Review connection-pool defaults, transaction behavior, and every raw SQL/query use. Configure finite PostgreSQL pool limits/timeouts explicitly rather than inheriting driver defaults.
 6. Keep `prisma` and `@prisma/client` on matching, exact versions during the migration.
 
 ## Safe migration sequence
@@ -40,3 +40,16 @@ The official [Prisma 6 to 7 upgrade guide](https://www.prisma.io/docs/guides/upg
 - Never run `db push`, `migrate deploy`, or schema-changing commands against the production database during compatibility work.
 - Do not change the existing test domain, server configuration, or payment gateway credentials as part of this dependency upgrade.
 - The CI audit currently reports vulnerabilities but intentionally does not fail the build. Revisit whether security findings should become a release gate after the migration is complete.
+
+
+## Branch created
+
+The isolated working branch is `chore/prisma-7-migration`, created from the current feature branch. The initial inspection confirms:
+
+- The project currently uses `prisma-client-js` without an explicit output path.
+- The PostgreSQL datasource URL is currently declared in `schema.prisma`.
+- The shared Prisma singleton is in `src/lib/prisma.ts` and currently imports `PrismaClient` from `@prisma/client` with no driver adapter.
+- TypeScript is already configured for `module: "esnext"` and `moduleResolution: "bundler"`; verify compatibility with the generated client and Next.js build rather than changing the module system blindly.
+- `package.json` currently uses caret ranges for Prisma 6.19.3. The migration should use exact matching 7.10.1 versions for `prisma`, `@prisma/client`, and `@prisma/adapter-pg`.
+
+No schema migration, database command, dependency install, or production deployment has been run on this branch yet.
