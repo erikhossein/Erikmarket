@@ -109,7 +109,7 @@ export default function FavoritesPage() {
         fontFamily: "Tahoma, Arial, sans-serif",
       }}
     >
-      <div style={{ maxWidth: 1050, margin: "0 auto" }}>
+      <div style={{ maxWidth: 1050, minWidth: 0, margin: "0 auto" }}>
         <a
           href="/account"
           style={{ color: "#397765", textDecoration: "none" }}
@@ -118,7 +118,7 @@ export default function FavoritesPage() {
         </a>
 
         <header style={{ margin: "25px 0" }}>
-          <h1 style={{ fontSize: 27 }}>علاقه‌مندی‌های من ♥</h1>
+          <h1 style={{ fontSize: "clamp(22px, 5vw, 27px)", overflowWrap: "anywhere" }}>علاقه‌مندی‌های من ♥</h1>
           <p style={{ color: "#718078", fontSize: 14 }}>
             محصولاتی که برای خرید ذخیره کرده‌اید
           </p>
@@ -176,7 +176,7 @@ export default function FavoritesPage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 210px), 1fr))",
             gap: 18,
           }}
         >
@@ -192,6 +192,7 @@ export default function FavoritesPage() {
               <article
                 key={favorite.id}
                 style={{
+                  minWidth: 0,
                   background: "#fff",
                   borderRadius: 14,
                   overflow: "hidden",
@@ -221,12 +222,12 @@ export default function FavoritesPage() {
                   )}
                 </div>
 
-                <div style={{ padding: 15 }}>
-                  <h3 style={{ fontSize: 15, minHeight: 40 }}>
+                <div style={{ minWidth: 0, padding: "clamp(12px, 3vw, 15px)" }}>
+                  <h3 style={{ fontSize: 15, minHeight: 40, overflowWrap: "anywhere" }}>
                     {name}
                   </h3>
 
-                  <p style={{ fontWeight: 700, color: "#17633d" }}>
+                  <p style={{ fontWeight: 700, color: "#17633d", overflowWrap: "anywhere" }}>
                     {money(product.price)}
                   </p>
 
