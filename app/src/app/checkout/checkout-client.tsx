@@ -154,9 +154,9 @@ export default function CheckoutClient() {
           {addresses.length === 0 ? (
             <p className="text-sm text-gray-500">هنوز آدرسی ثبت نکرده‌اید.</p>
           ) : addresses.map((address) => (
-            <label key={address.id} className="mb-3 flex cursor-pointer gap-3 rounded-xl border p-4">
+            <label key={address.id} className="mb-3 flex cursor-pointer gap-3 rounded-xl border p-3 sm:p-4">
               <input type="radio" name="address" checked={addressId === address.id} onChange={() => setAddressId(address.id)} />
-              <span className="text-sm leading-7">
+              <span className="min-w-0 text-sm leading-7">
                 <strong>{address.title || address.recipient}</strong>
                 <br />{address.province}، {address.city}، {address.addressLine}
                 <br />{address.phone}
@@ -170,15 +170,15 @@ export default function CheckoutClient() {
           {shipping.length === 0 ? (
             <p className="text-sm text-gray-500">روش ارسالی در حال حاضر فعال نیست.</p>
           ) : shipping.map((method) => (
-            <label key={method.id} className="mb-3 flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4">
-              <span className="flex items-center gap-3">
+            <label key={method.id} className="mb-3 flex flex-wrap cursor-pointer items-center justify-between gap-3 rounded-xl border p-4">
+              <span className="flex min-w-0 flex-1 items-center gap-3">
                 <input type="radio" name="shipping" checked={shippingId === method.id} onChange={() => setShippingId(method.id)} />
                 <span>
                   <strong>{method.name}</strong>
                   <span className="block text-xs text-gray-500">حدود {method.estimatedDays} روز کاری</span>
                 </span>
               </span>
-              <strong>{method.price.toLocaleString("fa-IR")} تومان</strong>
+              <strong className="shrink-0 text-sm">{method.price.toLocaleString("fa-IR")} تومان</strong>
             </label>
           ))}
         </section>
