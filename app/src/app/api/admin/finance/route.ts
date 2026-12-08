@@ -270,6 +270,40 @@ export async function PATCH(request: Request) {
 
         if (!allowed) throw new Error("INVALID_PAYOUT_TRANSITION");
 
+        if (nextStatus === "PAID") {
+          // Recheck the seller's currently eligible earnings immediately before
+          // marking a bank transfer as paid. Exclude this payout because its
+          // APPROVED amount is already reserved, and count every other open/paid
+          // payout against the seller's balance.
+          const [earned, otherPayouts] = await Promise.all([
+            tx.orderItem.aggregate({
+              where: {
+                sellerId: current.sellerId,
+                order: {
+                  status: "DELIVERED",
+                  payments: { some: { status: "SUCCESS" } },
+                },
+              },
+              _sum: { sellerAmount: true },
+            }),
+            tx.sellerPayout.aggregate({
+              where: {
+                sellerId: current.sellerId,
+                id: { not: payoutId },
+                status: { in: ["PENDING", "APPROVED", "PAID"] },
+              },
+              _sum: { amount: true },
+            }),
+          ]);
+
+          const earnedAmount = earned._sum.sellerAmount ?? new Prisma.Decimal(0);
+          const alreadyCommitted = otherPayouts._sum.amount ?? new Prisma.Decimal(0);
+          const remainingBeforeThisPayout = earnedAmount.sub(alreadyCommitted);
+          if (remainingBeforeThisPayout.lessThan(current.amount)) {
+            throw new Error("PAYOUT_EXCEEDS_EARNED_BALANCE");
+          }
+        }
+
         // Compare-and-set prevents two administrators from processing the same
         // payout concurrently based on a stale status read.
         const changed = await tx.sellerPayout.updateMany({
@@ -332,6 +366,13 @@ export async function PATCH(request: Request) {
       if (error.message === "INVALID_PAYOUT_TRANSITION") {
         return NextResponse.json(
           { success: false, message: "این تسویه قبلاً تغییر کرده یا تغییر وضعیت مجاز نیست؛ اطلاعات را تازه‌سازی کنید" },
+          { status: 409 }
+        );
+      }
+
+      if (error.message === "PAYOUT_EXCEEDS_EARNED_BALANCE") {
+        return NextResponse.json(
+          { success: false, message: "مبلغ این تسویه از مانده قابل پرداخت فروشنده بیشتر است؛ وضعیت درآمد و تسویه‌های دیگر را بررسی کنید" },
           { status: 409 }
         );
       }
