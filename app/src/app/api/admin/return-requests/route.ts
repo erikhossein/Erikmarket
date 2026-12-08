@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, requirePermission } from "@/lib/permissions";
+import { normalizePayoutAmount } from "@/lib/payout-validation.mjs";
 
 const transitions: Record<string, string[]> = {
   PENDING: ["APPROVED", "REJECTED"],
@@ -54,12 +55,9 @@ export async function PATCH(request: Request) {
     const id = typeof data.id === "string" ? data.id.trim() : "";
     if (data.action === "SAVE_REFUND_DRAFT") {
       const admin = await requirePermission("finance.manage");
-      const rawAmount = data.refundDraftAmount;
-      const amountText = typeof rawAmount === "number" ? String(rawAmount) : typeof rawAmount === "string" ? rawAmount.trim() : "";
+      const amountText = normalizePayoutAmount(data.refundDraftAmount);
       const refundFinancialNote = typeof data.refundFinancialNote === "string" ? data.refundFinancialNote.trim() : "";
-      if (!/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(amountText) ||
-          Number(amountText) <= 0 || !Number.isFinite(Number(amountText)) ||
-          refundFinancialNote.length > 1000) {
+      if (!amountText || refundFinancialNote.length > 1000) {
         return NextResponse.json({ success: false, message: "مبلغ یا یادداشت مالی معتبر نیست" }, { status: 400 });
       }
       const result = await prisma.$transaction(async (tx) => {
