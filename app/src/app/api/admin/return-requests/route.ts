@@ -103,8 +103,19 @@ export async function PATCH(request: Request) {
           throw new Error("REFUND_AMOUNT_EXCEEDS_PAID");
         }
 
+        const totalSellerShare = current.order.items.reduce(
+          (sum, item) => sum.add(item.sellerAmount),
+          new Prisma.Decimal(0)
+        );
+        const proportionalSellerRefund = current.refundDraftAmount
+          .mul(totalSellerShare)
+          .div(current.order.totalAmount)
+          .toDecimalPlaces(2, 1);
+        const sellerRefundAmount = proportionalSellerRefund.greaterThan(totalSellerShare)
+          ? totalSellerShare
+          : proportionalSellerRefund;
         const allocations = allocateSellerRefund(
-          current.refundDraftAmount.toString(),
+          sellerRefundAmount.toString(),
           current.order.items.map((item) => ({
             sellerId: item.sellerId,
             amount: item.sellerAmount.toString(),
