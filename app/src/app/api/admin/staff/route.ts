@@ -20,7 +20,7 @@ export async function GET() {
       orderBy: { createdAt: "desc" }
     });
 
-    return NextResponse.json({ success: true, staff });
+    return NextResponse.json({ success: true, staff }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch {
     return NextResponse.json(
       { success: false, message: "دسترسی غیرمجاز" },
