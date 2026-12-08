@@ -166,6 +166,7 @@ export default function SellerManager() {
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || "دریافت گزارش ناموفق بود");
       setPerformance(old => ({ ...old, [seller.id]: result.metrics }));
+      setMessage("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "خطا در دریافت گزارش عملکرد");
     } finally { setPerformanceBusy(""); }
@@ -353,8 +354,9 @@ export default function SellerManager() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold">گزارش عملکرد فروشنده</h3>
                   <button type="button" disabled={!!performanceBusy}
+                    aria-busy={performanceBusy === seller.id}
                     onClick={() => loadPerformance(seller)}
-                    className={button + " bg-indigo-700 text-white"}>
+                    className={button + " bg-indigo-700 text-white disabled:cursor-not-allowed disabled:opacity-50"}>
                     {performanceBusy === seller.id ? "در حال دریافت..." : performance[seller.id] ? "به‌روزرسانی گزارش" : "مشاهده عملکرد"}
                   </button>
                 </div>
@@ -392,20 +394,20 @@ export default function SellerManager() {
                 <h3 className="text-sm font-bold">ویرایش اطلاعات فروشگاه</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="space-y-1 text-xs text-gray-600">نام فروشگاه
-                    <input maxLength={80}
+                    <input aria-label="نام فروشگاه" maxLength={80}
                       value={profileDrafts[seller.id]?.storeName ?? seller.storeName}
                       onChange={e => setProfileDrafts(old => ({ ...old, [seller.id]: { storeName: e.target.value, slug: old[seller.id]?.slug ?? seller.slug, description: old[seller.id]?.description ?? seller.description ?? "" } }))}
                       className="w-full rounded-lg border p-2 text-sm"/>
                   </label>
                   <label className="space-y-1 text-xs text-gray-600">نشانی انگلیسی فروشگاه
-                    <input maxLength={80} dir="ltr" placeholder="my-store"
+                    <input aria-label="نشانی انگلیسی فروشگاه" maxLength={80} dir="ltr" placeholder="my-store"
                       value={profileDrafts[seller.id]?.slug ?? seller.slug}
                       onChange={e => setProfileDrafts(old => ({ ...old, [seller.id]: { storeName: old[seller.id]?.storeName ?? seller.storeName, slug: e.target.value, description: old[seller.id]?.description ?? seller.description ?? "" } }))}
                       className="w-full rounded-lg border p-2 text-sm"/>
                   </label>
                 </div>
                 <label className="block space-y-1 text-xs text-gray-600">توضیحات فروشگاه
-                  <textarea maxLength={1000} rows={3}
+                  <textarea aria-label="توضیحات فروشگاه" maxLength={1000} rows={3}
                     value={profileDrafts[seller.id]?.description ?? seller.description ?? ""}
                     onChange={e => setProfileDrafts(old => ({ ...old, [seller.id]: { storeName: old[seller.id]?.storeName ?? seller.storeName, slug: old[seller.id]?.slug ?? seller.slug, description: e.target.value } }))}
                     className="w-full rounded-lg border p-2 text-sm"/>
@@ -420,7 +422,7 @@ export default function SellerManager() {
               <div className="mt-4 flex flex-wrap items-end gap-2 rounded-xl border border-dashed p-3">
                 <label className="min-w-36 flex-1 space-y-1 text-xs text-gray-600">
                   نرخ کمیسیون (درصد)
-                  <input type="number" min="0" max="100" step="0.01"
+                  <input aria-label="نرخ کمیسیون فروشنده به درصد" type="number" min="0" max="100" step="0.01"
                     value={commissionDrafts[seller.id] ?? String(seller.commissionRate)}
                     onChange={e => setCommissionDrafts(old => ({ ...old, [seller.id]: e.target.value }))}
                     className="w-full rounded-lg border p-2 text-sm"/>
