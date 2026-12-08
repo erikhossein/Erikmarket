@@ -246,6 +246,7 @@ model Address {
 model Order {
   id                String      @id @default(cuid())
   orderNumber       String      @unique
+  checkoutToken     String?     @unique
   userId            String
   shippingAddressId String?
   couponId          String?
