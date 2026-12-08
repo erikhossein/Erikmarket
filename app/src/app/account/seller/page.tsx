@@ -69,25 +69,25 @@ export default function SellerDashboardPage() {
   const delivered = orders.filter((order) => order.status === "DELIVERED").length;
 
   return (
-    <main dir="rtl" className="min-h-screen min-w-0 bg-[#f5f7f5] px-3 py-5 text-slate-900 sm:px-4 sm:py-7">
+    <main dir="rtl" aria-labelledby="seller-dashboard-heading" className="min-h-screen min-w-0 bg-[#f5f7f5] px-3 py-5 text-slate-900 sm:px-4 sm:py-7">
       <div className="mx-auto max-w-6xl space-y-6">
         <header className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-l from-[#123f30] to-[#28704f] p-4 text-white shadow-sm sm:p-8">
           <div className="min-w-0 flex-1">
             <Link href="/account" className="text-xs text-emerald-100 hover:underline">← حساب کاربری</Link>
             <div className="mt-4 text-xs font-semibold tracking-widest text-amber-200">ERIKSPORT SELLER</div>
-            <h1 className="mt-2 text-2xl font-black sm:text-3xl">داشبورد فروشنده</h1>
+            <h1 id="seller-dashboard-heading" className="mt-2 text-2xl font-black sm:text-3xl">داشبورد فروشنده</h1>
             <p className="mt-2 text-sm text-emerald-50">نمای کلی سفارش‌ها، درآمد و عملکرد فروشگاه شما</p>
           </div>
-          <button onClick={() => void load()} className="rounded-xl border border-white/30 bg-white/10 px-4 py-2 text-sm font-bold hover:bg-white/20">به‌روزرسانی اطلاعات</button>
+          <button type="button" onClick={() => void load()} aria-label="به‌روزرسانی اطلاعات پنل فروشنده" className="min-h-11 rounded-xl border border-white/30 bg-white/10 px-4 py-2 text-sm font-bold hover:bg-white/20">به‌روزرسانی اطلاعات</button>
         </header>
 
         {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}
 
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-slate-500">در حال دریافت اطلاعات فروشگاه...</div>
+          <div role="status" aria-live="polite" className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-slate-500">در حال دریافت اطلاعات فروشگاه...</div>
         ) : (
           <>
-            <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <section aria-label="خلاصه عملکرد فروشگاه" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="text-sm text-slate-500">کل سفارش‌های فروشگاه</div>
                 <div className="mt-3 text-3xl font-black text-slate-900">{orders.length.toLocaleString("fa-IR")}</div>
@@ -106,7 +106,7 @@ export default function SellerDashboardPage() {
               </article>
             </section>
 
-            <section className="grid gap-4 md:grid-cols-2">
+            <section aria-label="دسترسی‌های پنل فروشنده" className="grid gap-4 md:grid-cols-2">
               <Link href="/account/seller-orders" className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 sm:p-6">
                 <div className="text-2xl">📦</div>
                 <h2 className="mt-3 text-lg font-black">مدیریت سفارش‌ها</h2>
@@ -121,7 +121,7 @@ export default function SellerDashboardPage() {
               </Link>
             </section>
 
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <section aria-label="آخرین سفارش‌های فروشگاه" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 sm:p-5">
                 <div className="min-w-0 flex-1">
                   <h2 className="font-black">آخرین سفارش‌های فروشگاه</h2>
