@@ -14,13 +14,13 @@ Plan a controlled migration to Prisma ORM 7.10.1, the exact remediation identifi
 
 ## Known breaking changes to account for
 
-The official [Prisma 6 to 7 upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7) identifies changes that affect this codebase:
+The official [Prisma 6 to 7 upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7) identifies changes that affect this codebase. For the current PostgreSQL/Node deployment, the new generator, generated import path, driver adapter, config file, and connection-pool behavior are all material:
 
 1. Move from `prisma-client-js` to `prisma-client` and configure an explicit generated-client output directory.
 2. Update all imports that currently use `@prisma/client` to the generated client path.
 3. Add a PostgreSQL driver adapter (normally `@prisma/adapter-pg`) and the `pg` driver; update PrismaClient initialization.
-4. Add `prisma7.config.ts` for Prisma 7.10+ CLI datasource configuration (the current Prisma release-status guidance recommends this name to avoid collision with Prisma 8 config) and explicitly load environment variables.
-5. Review connection-pool defaults, transaction behavior, and every raw SQL/query use. Configure finite PostgreSQL pool limits/timeouts explicitly rather than inheriting driver defaults.
+4. Add the standard `prisma.config.ts` for CLI datasource configuration and explicitly load environment variables with `dotenv/config`.
+5. Review connection-pool defaults and transaction behavior. Configure finite PostgreSQL pool limits/timeouts explicitly rather than inheriting driver defaults.
 6. Keep `prisma` and `@prisma/client` on matching, exact versions during the migration.
 
 ## Safe migration sequence
@@ -53,3 +53,10 @@ The isolated working branch is `chore/prisma-7-migration`, created from the curr
 - `package.json` currently uses caret ranges for Prisma 6.19.3. The migration should use exact matching 7.10.1 versions for `prisma`, `@prisma/client`, and `@prisma/adapter-pg`.
 
 No schema migration, database command, dependency install, or production deployment has been run on this branch yet.
+
+
+## CI coverage for this branch
+
+The existing quality workflow originally ran on pushes only to `feature/technical-seo-foundation`, so commits on this migration branch would not have received push validation. The workflow trigger has been extended to include `chore/prisma-7-migration`; pull-request validation against `main` remains unchanged.
+
+The workflow uses Node.js 22, which meets Prisma 7's documented Node.js minimum. The existing TypeScript settings already use `module: "esnext"` and `moduleResolution: "bundler"`. The package manifest and lockfile still need to be updated together; changing only `package.json` would make `npm ci` fail.
