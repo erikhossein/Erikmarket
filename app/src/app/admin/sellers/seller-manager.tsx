@@ -215,7 +215,7 @@ export default function SellerManager() {
   const button = "rounded-xl px-3 py-2 text-sm font-bold disabled:opacity-50";
 
   if (loading && sellers.length === 0) {
-    return <div dir="rtl" className="p-8 text-center">در حال دریافت فروشندگان...</div>;
+    return <div dir="rtl" role="status" aria-live="polite" className="p-8 text-center">در حال دریافت فروشندگان...</div>;
   }
 
   return (
@@ -233,7 +233,10 @@ export default function SellerManager() {
           </div>
 
           <button
+            type="button"
             onClick={load}
+            disabled={loading}
+            aria-label="به‌روزرسانی فهرست فروشندگان"
             className={button + " bg-gray-900 text-white"}
           >
             بروزرسانی
@@ -241,7 +244,7 @@ export default function SellerManager() {
         </header>
 
         {message && (
-          <div className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
+          <div role="status" aria-live="polite" className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
             {message}
           </div>
         )}
@@ -260,15 +263,20 @@ export default function SellerManager() {
           ))}
         </div>
 
-        <section className={card + " space-y-3"}>
-          <input
+        <section aria-label="جست‌وجو و فیلتر فروشندگان" className={card + " space-y-3"}>
+          <label className="block">
+            <span className="sr-only">جست‌وجوی فروشندگان</span>
+            <input
+            type="search"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="جست‌وجوی فروشگاه، نام، ایمیل یا موبایل..."
             className="w-full rounded-xl border border-gray-300 p-3 text-sm outline-none focus:border-emerald-600"
           />
-
-          <select
+          </label>
+          <label className="block">
+            <span className="sr-only">فیلتر وضعیت فروشنده</span>
+            <select
             value={filter}
             onChange={e => setFilter(e.target.value)}
             className="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm"
@@ -279,6 +287,7 @@ export default function SellerManager() {
             <option value="REJECTED">رد شده</option>
             <option value="SUSPENDED">تعلیق شده</option>
           </select>
+          </label>
         </section>
 
         <section className="space-y-3">
