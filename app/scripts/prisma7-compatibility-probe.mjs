@@ -62,7 +62,7 @@ export default defineConfig({
     "pg",
     "dotenv",
   ]);
-  run(process.execPath, [path.join(tempRoot, "node_modules/prisma/build/index.js"), "validate"]);
+  run(process.execPath, [path.join(tempRoot, "node_modules/.bin/prisma"), "validate"]);
   run(process.execPath, [path.join(tempRoot, "node_modules/prisma/build/index.js"), "generate"]);
   console.log("Prisma 7.10.1 compatibility probe passed: schema validation and client generation succeeded.");
 } finally {
