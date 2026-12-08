@@ -53,7 +53,6 @@ export default function LoginPage() {
             id="login-identifier"
             name="identifier"
             type="text"
-            inputMode="email"
             aria-label="ایمیل یا شماره موبایل"
             style={styles.input}
             value={identifier}
