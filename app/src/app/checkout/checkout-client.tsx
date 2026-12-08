@@ -99,21 +99,44 @@ export default function CheckoutClient() {
         return;
       }
 
+      const checkoutItems = cart.map((item: { id: string; quantity: number }) => ({
+        productId: item.id,
+        quantity: item.quantity,
+      })).sort((a, b) => a.productId.localeCompare(b.productId));
+      const fingerprint = JSON.stringify({ addressId, shippingId, items: checkoutItems });
+      const tokenStorageKey = "eriksport_checkout_attempt";
+      let checkoutToken = "";
+      try {
+        const savedAttempt = JSON.parse(localStorage.getItem(tokenStorageKey) || "null") as
+          | { fingerprint?: string; token?: string }
+          | null;
+        if (savedAttempt?.fingerprint === fingerprint &&
+            typeof savedAttempt.token === "string" &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(savedAttempt.token)) {
+          checkoutToken = savedAttempt.token;
+        }
+      } catch {
+        // Replace malformed local attempt data with a fresh idempotency token.
+      }
+      if (!checkoutToken) {
+        checkoutToken = crypto.randomUUID();
+        localStorage.setItem(tokenStorageKey, JSON.stringify({ fingerprint, token: checkoutToken }));
+      }
+
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           addressId,
           shippingId,
-          items: cart.map((item: { id: string; quantity: number }) => ({
-            productId: item.id,
-            quantity: item.quantity,
-          })),
+          checkoutToken,
+          items: checkoutItems,
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "ثبت سفارش ناموفق بود.");
       localStorage.removeItem("erikmarket_cart");
+      localStorage.removeItem(tokenStorageKey);
       window.location.href = `/account/orders/${data.order.id}`;
     } catch (e) {
       setError(e instanceof Error ? e.message : "خطا در ثبت سفارش");
