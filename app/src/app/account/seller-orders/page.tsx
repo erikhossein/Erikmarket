@@ -46,8 +46,12 @@ const orderStatus: Record<string, string> = {
   REFUNDED: "مرجوع / بازپرداخت شده",
 };
 
-const money = (value: string | number) =>
-  `${Number(value).toLocaleString("fa-IR")} تومان`;
+const money = (value: string | number) => {
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue)
+    ? `${numericValue.toLocaleString("fa-IR")} تومان`
+    : "—";
+};
 
 export default function SellerOrdersPage() {
   const [orders, setOrders] = useState<SellerOrder[]>([]);
@@ -107,7 +111,7 @@ export default function SellerOrdersPage() {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <Link href="/account" className="text-sm text-emerald-700 hover:underline">← بازگشت به حساب کاربری</Link>
-            <h1 className="mt-3 text-2xl font-black">سفارش‌های فروشگاه من</h1>
+            <h1 className="mt-3 text-xl font-black leading-8 sm:text-2xl">سفارش‌های فروشگاه من</h1>
             <p className="mt-2 text-sm text-slate-500">فقط اقلام سفارش‌هایی که متعلق به فروشگاه شما هستند نمایش داده می‌شوند.</p>
           </div>
           <button onClick={() => void load()} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold">به‌روزرسانی</button>
@@ -164,7 +168,7 @@ export default function SellerOrdersPage() {
                   {order.sellerCanManage ? (
                     <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 p-4">
                       {order.status === "CONFIRMED" && (
-                        <button disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "PROCESSING")} className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                        <button disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "PROCESSING")} className="min-h-11 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
                           شروع آماده‌سازی سفارش
                         </button>
                       )}
@@ -172,13 +176,13 @@ export default function SellerOrdersPage() {
                         <div className="grid w-full gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                           <label className="block text-xs font-semibold text-slate-600">
                             شرکت یا روش حمل
-                            <input value={shippingForms[order.id]?.provider ?? order.shippingProvider ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: event.target.value, trackingCode: current[order.id]?.trackingCode ?? order.trackingCode ?? "" } }))} maxLength={100} placeholder="مثلاً پست یا تیپاکس" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-emerald-600" />
+                            <input value={shippingForms[order.id]?.provider ?? order.shippingProvider ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: event.target.value, trackingCode: current[order.id]?.trackingCode ?? order.trackingCode ?? "" } }))} maxLength={100} placeholder="مثلاً پست یا تیپاکس" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-emerald-600" />
                           </label>
                           <label className="block text-xs font-semibold text-slate-600">
                             کد رهگیری
                             <input dir="ltr" value={shippingForms[order.id]?.trackingCode ?? order.trackingCode ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: current[order.id]?.provider ?? order.shippingProvider ?? "", trackingCode: event.target.value } }))} maxLength={100} placeholder="کد رهگیری مرسوله" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-emerald-600" />
                           </label>
-                          <button disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "SHIPPED")} className="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">ثبت ارسال سفارش</button>
+                          <button disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "SHIPPED")} className="min-h-11 w-full rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50 sm:w-auto">ثبت ارسال سفارش</button>
                         </div>
                       )}
                       {busyOrder === order.id && <span className="text-xs text-slate-500">در حال ثبت تغییر...</span>}
@@ -195,7 +199,7 @@ export default function SellerOrdersPage() {
                       {order.shippingAddress ? (
                         <>
                           <div className="font-bold">{order.shippingAddress.recipient} — {order.shippingAddress.phone}</div>
-                          <div className="leading-7">{order.shippingAddress.province}، {order.shippingAddress.city}، {order.shippingAddress.addressLine}</div>
+                          <div className="break-words leading-7">{order.shippingAddress.province}، {order.shippingAddress.city}، {order.shippingAddress.addressLine}</div>
                           {order.shippingAddress.postalCode && <div className="text-xs text-slate-500">کد پستی: {order.shippingAddress.postalCode}</div>}
                         </>
                       ) : <div>نشانی ثبت نشده است.</div>}
@@ -203,7 +207,7 @@ export default function SellerOrdersPage() {
                     <div className="space-y-2 text-sm sm:text-left">
                       <div><span className="text-slate-500">روش ارسال: </span>{order.shippingMethod || "ثبت نشده"}</div>
                       {order.shippingProvider && <div><span className="text-slate-500">شرکت حمل: </span>{order.shippingProvider}</div>}
-                      {order.trackingCode && <div><span className="text-slate-500">کد رهگیری: </span><b dir="ltr">{order.trackingCode}</b></div>}
+                      {order.trackingCode && <div><span className="text-slate-500">کد رهگیری: </span><b dir="ltr" className="break-all">{order.trackingCode}</b></div>}
                       <div className="border-t border-slate-200 pt-2"><span className="text-slate-500">جمع اقلام فروشگاه: </span><b>{money(total)}</b></div>
                       <div><span className="text-slate-500">سهم فروشنده پس از کمیسیون: </span><b className="text-emerald-800">{money(sellerTotal)}</b></div>
                     </div>
