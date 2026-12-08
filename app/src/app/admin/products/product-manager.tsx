@@ -357,11 +357,11 @@ async function load() {
   const button = "rounded-xl px-3 py-2 text-sm font-bold disabled:opacity-50";
 
   if (loading && products.length === 0) {
-    return <div dir="rtl" className="p-8 text-center">در حال دریافت محصولات...</div>;
+    return <div dir="rtl" role="status" aria-live="polite" className="p-8 text-center">در حال دریافت محصولات...</div>;
   }
 
   return (
-    <main dir="rtl" className="min-h-screen min-w-0 bg-gray-50 p-3 sm:p-4 md:p-8">
+    <main dir="rtl" aria-labelledby="admin-products-heading" className="min-h-screen min-w-0 bg-gray-50 p-3 sm:p-4 md:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
 
   
@@ -460,7 +460,7 @@ async function load() {
 
       <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="break-words text-xl font-black text-gray-900 sm:text-2xl">
+            <h1 id="admin-products-heading" className="break-words text-xl font-black text-gray-900 sm:text-2xl">
               مدیریت محصولات
             </h1>
             <p className="mt-1 text-sm text-gray-500">
@@ -469,6 +469,7 @@ async function load() {
           </div>
 
           <button
+            type="button"
             onClick={load}
             className={button + " bg-gray-900 text-white"}
           >
@@ -477,7 +478,7 @@ async function load() {
         </header>
 
         {message && (
-          <div className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
+          <div role="status" aria-live="polite" className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
             {message}
           </div>
         )}
@@ -497,8 +498,10 @@ async function load() {
           ))}
         </div>
 
-        <section className={card + " space-y-3"}>
+        <section role="search" aria-label="جست‌وجو و فیلتر محصولات" className={card + " space-y-3"}>
           <input
+            type="search"
+            aria-label="جست‌وجوی محصول، فروشگاه یا دسته‌بندی"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="جست‌وجوی محصول، فروشگاه یا دسته‌بندی..."
@@ -506,6 +509,7 @@ async function load() {
           />
 
           <select
+            aria-label="فیلتر وضعیت محصول"
             value={filter}
             onChange={e => setFilter(e.target.value)}
             className="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm"
@@ -519,12 +523,12 @@ async function load() {
           </select>
         </section>
 
-        <section className="space-y-3">
+        <section aria-label="فهرست محصولات" className="space-y-3">
           {filtered.map(product => (
-            <article className={card} key={product.id}>
+            <article className={card} key={product.id} aria-labelledby={`admin-product-${product.id}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-black">{product.name}</h2>
+                  <h2 id={`admin-product-${product.id}`} className="break-words text-lg font-black">{product.name}</h2>
                   <p className="mt-1 text-sm text-gray-500">
                     فروشگاه: {product.seller?.storeName || "نامشخص"}
                   </p>
