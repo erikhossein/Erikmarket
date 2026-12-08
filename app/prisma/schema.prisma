@@ -126,6 +126,7 @@ model SellerProfile {
   products   Product[]
   orderItems OrderItem[]
   payouts    SellerPayout[]
+  refunds    SellerRefund[]
 }
 
 model Category {
@@ -318,11 +319,15 @@ model ReturnRequest {
   adminNote          String?
   refundDraftAmount  Decimal?            @db.Decimal(12, 2)
   refundFinancialNote String?
+  refundTransferReference String?
+  refundPaidAt        DateTime?
+  refundProcessedById String?
   createdAt          DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
 
   order Order @relation(fields: [orderId], references: [id])
   user  User  @relation(fields: [userId], references: [id])
+  sellerRefunds SellerRefund[]
 
   @@index([orderId, status])
   @@index([userId, createdAt])
@@ -341,6 +346,20 @@ model SellerPayout {
   seller SellerProfile @relation(fields: [sellerId], references: [id])
 
   @@index([sellerId, status])
+}
+
+model SellerRefund {
+  id              String   @id @default(cuid())
+  returnRequestId String
+  sellerId        String
+  amount          Decimal  @db.Decimal(12, 2)
+  createdAt       DateTime @default(now())
+
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id])
+  seller        SellerProfile @relation(fields: [sellerId], references: [id])
+
+  @@unique([returnRequestId, sellerId])
+  @@index([sellerId, createdAt])
 }
 
 model Coupon {
