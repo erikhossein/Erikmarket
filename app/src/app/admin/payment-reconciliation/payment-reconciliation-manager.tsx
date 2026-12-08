@@ -88,7 +88,7 @@ export default function PaymentReconciliationManager() {
     <main dir="rtl" className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black">تطبیق پرداخت‌های نامشخص</h1>
+          <h1 className="break-words text-xl font-black sm:text-2xl">تطبیق پرداخت‌های نامشخص</h1>
           <p className="mt-2 text-sm text-gray-500">تلاش‌های پرداختی که بیش از ده دقیقه در انتظار نتیجه مانده‌اند</p>
         </div>
         <button onClick={() => void load()} disabled={loading || verifyingId !== null} className="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-50">
@@ -109,18 +109,18 @@ export default function PaymentReconciliationManager() {
       ) : (
         <div className="space-y-3">
           {payments.map((payment) => (
-            <article key={payment.id} className="space-y-3 rounded-2xl border bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <strong>سفارش {payment.order.orderNumber}</strong>
+            <article key={payment.id} className="min-w-0 space-y-3 rounded-2xl border bg-white p-4 sm:p-5">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <strong className="min-w-0 break-words">سفارش {payment.order.orderNumber}</strong>
                 <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
                   {payment.reconciliationType === "REQUEST_RESULT_UNKNOWN" ? "نتیجه ایجاد درخواست نامشخص" : "در انتظار تأیید نهایی"}
                 </span>
               </div>
-              <div className="grid gap-2 text-sm sm:grid-cols-2">
+              <div className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
                 <p>مشتری: {payment.order.user.name}</p>
                 <p>مبلغ: {Number(payment.amount).toLocaleString("fa-IR")} تومان</p>
                 <p>وضعیت درگاه: {payment.gateway || "ثبت نشده"}</p>
-                <p>شناسه پیگیری: {payment.referenceId || "هنوز دریافت نشده"}</p>
+                <p className="break-all">شناسه پیگیری: {payment.referenceId || "هنوز دریافت نشده"}</p>
                 <p>مدت انتظار: {payment.ageMinutes.toLocaleString("fa-IR")} دقیقه</p>
                 <p>زمان ثبت: {new Date(payment.createdAt).toLocaleString("fa-IR")}</p>
               </div>
