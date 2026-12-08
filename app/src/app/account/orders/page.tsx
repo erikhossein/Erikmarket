@@ -98,7 +98,7 @@ export default function OrdersPage() {
           </p>
         </header>
 
-        {loading && <p className="rounded-xl bg-white p-5 text-sm text-slate-600" role="status">در حال دریافت سفارش‌ها...</p>}
+        {loading && <p className="rounded-xl bg-white p-5 text-sm text-slate-600" role="status" aria-live="polite">در حال دریافت سفارش‌ها...</p>}
 
         {error && (
           <div role="alert" className="mb-5 rounded-xl bg-[#fff0ef] p-4 text-sm leading-6 text-[#a52b25]">
@@ -117,7 +117,7 @@ export default function OrdersPage() {
           </section>
         )}
 
-        <div className="grid gap-4 sm:gap-5">
+        <div aria-label="فهرست سفارش‌های ثبت‌شده" className="grid gap-4 sm:gap-5">
           {orders.map((order, index) => {
             const number = findValue(order, ["orderNumber", "number", "code"], `#${index + 1}`);
             const status = findValue(order, ["status", "orderStatus"], "نامشخص");
@@ -127,7 +127,7 @@ export default function OrdersPage() {
             const items = Array.isArray(order[itemsField]) ? order[itemsField] : [];
 
             return (
-              <article key={String(order.id || index)} className="min-w-0 rounded-2xl border border-[#e8ece9] bg-white p-4 shadow-sm sm:p-5">
+              <article key={String(order.id || index)} aria-label={`سفارش ${number}`} className="min-w-0 rounded-2xl border border-[#e8ece9] bg-white p-4 shadow-sm sm:p-5">
                 <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <strong className="break-words text-sm sm:text-base">سفارش {number}</strong>
