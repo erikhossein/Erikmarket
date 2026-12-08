@@ -63,12 +63,30 @@ export async function PATCH(request: Request) {
       const result = await prisma.$transaction(async (tx) => {
         const current = await tx.returnRequest.findUnique({
           where: { id },
-          include: { order: { select: { orderNumber: true, totalAmount: true } } },
+          include: {
+            order: {
+              select: {
+                orderNumber: true,
+                totalAmount: true,
+                payments: {
+                  where: { status: "SUCCESS" },
+                  select: { amount: true },
+                },
+              },
+            },
+          },
         });
         if (!current) throw new Error("RETURN_REQUEST_NOT_FOUND");
         if (current.status !== "RECEIVED") throw new Error("RETURN_NOT_RECEIVED");
         const amount = new Prisma.Decimal(amountText);
-        if (amount.greaterThan(current.order.totalAmount)) throw new Error("REFUND_AMOUNT_EXCEEDS_ORDER");
+        const successfullyPaidAmount = current.order.payments.reduce(
+          (total, payment) => total.add(payment.amount),
+          new Prisma.Decimal(0)
+        );
+        const refundableCeiling = Prisma.Decimal.min(current.order.totalAmount, successfullyPaidAmount);
+        if (successfullyPaidAmount.lessThanOrEqualTo(0) || amount.greaterThan(refundableCeiling)) {
+          throw new Error("REFUND_AMOUNT_EXCEEDS_PAID");
+        }
         const updated = await tx.returnRequest.update({
           where: { id },
           data: { refundDraftAmount: amount, refundFinancialNote: refundFinancialNote || null },
@@ -150,8 +168,8 @@ export async function PATCH(request: Request) {
     if (error instanceof Error && error.message === "RETURN_NOT_RECEIVED") {
       return NextResponse.json({ success: false, message: "ثبت پیش‌نویس مالی فقط پس از دریافت کالا مجاز است" }, { status: 409 });
     }
-    if (error instanceof Error && error.message === "REFUND_AMOUNT_EXCEEDS_ORDER") {
-      return NextResponse.json({ success: false, message: "مبلغ پیش‌نویس نمی‌تواند از مبلغ کل سفارش بیشتر باشد" }, { status: 400 });
+    if (error instanceof Error && error.message === "REFUND_AMOUNT_EXCEEDS_PAID") {
+      return NextResponse.json({ success: false, message: "مبلغ بازپرداخت نمی‌تواند از مبلغ واقعاً پرداخت‌شده سفارش بیشتر باشد" }, { status: 400 });
     }
     if (error instanceof Error && error.message === "RETURN_REQUEST_NOT_FOUND") {
       return NextResponse.json({ success: false, message: "درخواست مرجوعی پیدا نشد" }, { status: 404 });
