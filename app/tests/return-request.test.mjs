@@ -28,3 +28,15 @@ test("prevents duplicate active return requests", () => {
   assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "REJECTED" }]), true);
   assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "REFUNDED" }]), false);
 });
+
+test("fails closed for malformed payment and return history records", () => {
+  assert.equal(canRequestReturn({ status: "DELIVERED", payments: [null] }), false);
+  assert.equal(canRequestReturn(deliveredPaidOrder, null), false);
+  assert.equal(canRequestReturn(deliveredPaidOrder, [null]), false);
+  assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "UNKNOWN" }]), false);
+  assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "REJECTED" }]), true);
+  assert.equal(canRequestReturn(deliveredPaidOrder, [
+    { status: "REJECTED" },
+    { status: "PENDING" },
+  ]), false);
+});
