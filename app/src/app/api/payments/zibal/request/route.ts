@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید." }, { status: 401 });
     }
 
-    const body: unknown = await readRequestBody(request);
+    const body = await readRequestBody(request);
     if (!body || typeof body.orderId !== "string") {
       return NextResponse.json({ error: "شناسه سفارش معتبر نیست." }, { status: 400 });
     }
