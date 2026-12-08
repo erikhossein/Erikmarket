@@ -76,6 +76,10 @@ test("never allocates more than an individual seller earned share", () => {
   );
 });
 
+test("returns no seller ledger entries when the proportional seller share rounds to zero", () => {
+  assert.deepEqual(allocateSellerRefund("0.00", [{ sellerId: "seller-a", amount: "10.00" }]), []);
+});
+
 test("rejects malformed or negative amounts", () => {
   assert.equal(allocateSellerRefund("-1.00", [{ sellerId: "a", amount: "2.00" }]), null);
   assert.equal(allocateSellerRefund("1.00", [{ sellerId: "", amount: "2.00" }]), null);
