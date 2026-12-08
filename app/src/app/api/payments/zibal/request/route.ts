@@ -5,6 +5,15 @@ import { getSession } from "@/lib/auth";
 import { requestZibalPayment, tomanToRial, ZibalRequestRejectedError } from "@/lib/zibal";
 import { parseZibalTrackId } from "@/lib/zibal-track-id.mjs";
 
+
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
 export async function POST(request: Request) {
   try {
     const session = await getSession();
@@ -12,7 +21,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید." }, { status: 401 });
     }
 
-    const body: unknown = await request.json();
+    const body: unknown = await readRequestBody(request);
     if (!body || typeof body !== "object" || Array.isArray(body) ||
       typeof (body as Record<string, unknown>).orderId !== "string") {
       return NextResponse.json({ error: "شناسه سفارش معتبر نیست." }, { status: 400 });

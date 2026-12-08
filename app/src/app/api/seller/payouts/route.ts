@@ -4,6 +4,15 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { normalizePayoutAmount } from "@/lib/payout-validation.mjs";
 
+
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
 async function getApprovedSeller() {
   const session = await getSession();
   if (!session?.userId) return null;
@@ -94,7 +103,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: "دسترسی فروشنده تأییدشده لازم است." }, { status: 403 });
     }
 
-    const body: unknown = await request.json();
+    const body: unknown = await readRequestBody(request);
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ success: false, message: "درخواست نامعتبر است." }, { status: 400 });
     }

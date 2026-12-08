@@ -3,6 +3,15 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 
+
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
 export async function GET() {
   try {
     const session = await getSession();
@@ -110,7 +119,7 @@ export async function PATCH(request: Request) {
     if (!session?.userId) return NextResponse.json({ success: false, message: "ابتدا وارد حساب کاربری شوید." }, { status: 401 });
     const seller = await prisma.sellerProfile.findFirst({ where: { userId: session.userId, status: "APPROVED", user: { status: "ACTIVE" } }, select: { id: true } });
     if (!seller) return NextResponse.json({ success: false, message: "دسترسی فروشنده تأییدشده لازم است." }, { status: 403 });
-    const body: unknown = await request.json();
+    const body: unknown = await readRequestBody(request);
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ success: false, message: "اطلاعات درخواست نامعتبر است." }, { status: 400 });
     const input = body as Record<string, unknown>;
     const orderId = typeof input.orderId === "string" ? input.orderId : "";

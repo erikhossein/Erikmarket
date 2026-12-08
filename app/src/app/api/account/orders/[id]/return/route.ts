@@ -4,6 +4,15 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { canRequestReturn, validateReturnRequestInput } from "@/lib/return-request.mjs";
 
+
+async function readRequestBody(request: Request): Promise<any | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
+  } catch { return null; }
+}
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -12,10 +21,8 @@ export async function POST(
     const session = await getSession();
     if (!session?.userId) return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید." }, { status: 401 });
 
-    let body: unknown;
-    try { body = await request.json(); } catch {
-      return NextResponse.json({ error: "بدنه درخواست معتبر نیست." }, { status: 400 });
-    }
+    const body = await readRequestBody(request);
+    if (!body) return NextResponse.json({ error: "بدنه درخواست معتبر نیست یا بیش از حد بزرگ است." }, { status: 400 });
     const input = validateReturnRequestInput(body);
     if (!input) return NextResponse.json({ error: "دلیل یا توضیحات درخواست مرجوعی معتبر نیست." }, { status: 400 });
 
