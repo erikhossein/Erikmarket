@@ -26,8 +26,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const identifier = String(body.identifier ?? "").trim().toLowerCase();
-    const password = String(body.password ?? "");
+    const input = body as Record<string, unknown>;
+
+    const identifier = String(input.identifier ?? "").trim().toLowerCase();
+    const password = String(input.password ?? "");
 
     if (
       !identifier ||
