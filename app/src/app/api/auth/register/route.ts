@@ -5,7 +5,21 @@ import { createSession } from "@/lib/auth";
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const contentLength = Number(request.headers.get("content-length") ?? 0);
+    if (Number.isFinite(contentLength) && contentLength > 16 * 1024) {
+      return NextResponse.json(
+        { error: "حجم درخواست بیش از حد مجاز است." },
+        { status: 413 }
+      );
+    }
+
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: "فرمت اطلاعات ثبت‌نام معتبر نیست." },
+        { status: 400 }
+      );
+    }
 
     const name = String(body.name ?? "").trim();
     const email = body.email
