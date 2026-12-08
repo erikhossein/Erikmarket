@@ -25,6 +25,54 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "شناسه پرداخت معتبر نیست." }, { status: 400 });
     }
 
+    const action = (body as Record<string, unknown>).action;
+    if (action === "MARK_FAILED_MANUAL") {
+      const evidence = typeof (body as Record<string, unknown>).evidence === "string"
+        ? (body as Record<string, unknown>).evidence.trim()
+        : "";
+      if (evidence.length < 10 || evidence.length > 500) {
+        return NextResponse.json({ success: false, error: "شرح بررسی پنل زیبال باید بین ۱۰ تا ۵۰۰ نویسه باشد." }, { status: 400 });
+      }
+
+      const result = await prisma.$transaction(async (tx) => {
+        const current = await tx.payment.findUnique({ where: { id: paymentId } });
+        if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
+        if (current.status !== "PENDING" || current.gateway !== "ZIBAL_REQUESTING" ||
+          current.referenceId !== null || Date.now() - current.createdAt.getTime() < 10 * 60 * 1000) {
+          throw new Error("MANUAL_FAILURE_NOT_ALLOWED");
+        }
+
+        const changed = await tx.payment.updateMany({
+          where: { id: paymentId, status: "PENDING", gateway: "ZIBAL_REQUESTING", referenceId: null },
+          data: { status: "FAILED", gateway: "ZIBAL" },
+        });
+        if (changed.count !== 1) throw new Error("MANUAL_FAILURE_NOT_ALLOWED");
+
+        await tx.adminLog.create({
+          data: {
+            actorId: admin.id,
+            action: "ZIBAL_PAYMENT_MANUALLY_MARKED_FAILED",
+            targetType: "Payment",
+            targetId: paymentId,
+            details: {
+              evidence,
+              confirmation: "Admin checked Zibal merchant panel and confirmed no payment was received",
+              previousGateway: "ZIBAL_REQUESTING",
+              newStatus: "FAILED",
+              performedAt: new Date().toISOString(),
+            },
+          },
+        });
+        return true;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+      return NextResponse.json({
+        success: result,
+        finalStatus: "FAILED",
+        message: "عدم دریافت وجه طبق بررسی مدیر در پنل زیبال ثبت شد؛ سفارش امکان تلاش مجدد پرداخت دارد.",
+      });
+    }
+
     const payment = await prisma.payment.findUnique({
       where: { id: paymentId },
       include: { order: { include: { payments: true } } },
@@ -129,6 +177,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "هم‌زمان وضعیت پرداخت تغییر کرده است؛ فهرست را تازه‌سازی کنید." }, { status: 409 });
     }
     const message = error instanceof Error ? error.message : "";
+    if (message === "MANUAL_FAILURE_NOT_ALLOWED") {
+      return NextResponse.json({ success: false, error: "این پرداخت شرایط ثبت عدم پرداخت دستی را ندارد یا قبلاً تغییر کرده است." }, { status: 409 });
+    }
     const status = message === "UNAUTHORIZED" ? 401 : message === "FORBIDDEN" ? 403 : 502;
     console.error("ADMIN_ZIBAL_RECONCILIATION_VERIFY:", error);
     return NextResponse.json({
