@@ -23,6 +23,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const search = params.search?.trim() || "";
   const categoryId = params.categoryId || "";
   const brandId = params.brandId || "";
+  const productsUrl = (nextCategoryId: string, nextBrandId: string) => {
+    const query = new URLSearchParams();
+    if (search) query.set("search", search);
+    if (nextCategoryId) query.set("categoryId", nextCategoryId);
+    if (nextBrandId) query.set("brandId", nextBrandId);
+    const value = query.toString();
+    return value ? `/products?${value}` : "/products";
+  };
 
   const [products, brands, categories] = await Promise.all([
     prisma.product.findMany({
@@ -66,14 +74,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           <aside className="h-fit max-h-72 overflow-y-auto rounded-3xl border border-[#e9e7e1] bg-white p-4 sm:p-5 lg:max-h-none lg:overflow-visible">
             <div className="flex items-center justify-between"><h2 className="font-black">دسته‌بندی‌ها</h2><Link href="/products" className="text-[11px] font-bold text-[#a36c58]">پاک‌کردن</Link></div>
             <div className="mt-4 space-y-1">
-              <Link href="/products" className={`block rounded-xl px-3 py-2.5 text-sm ${!categoryId ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>همه دسته‌ها</Link>
-              {categories.map(category => <Link key={category.id} href={`/products?categoryId=${category.id}${brandId ? `&brandId=${brandId}` : ""}`} className={`block rounded-xl px-3 py-2.5 text-sm ${categoryId === category.id ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>{category.name}</Link>)}
+              <Link href={productsUrl("", brandId)} className={`block rounded-xl px-3 py-2.5 text-sm ${!categoryId ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>همه دسته‌ها</Link>
+              {categories.map(category => <Link key={category.id} href={productsUrl(category.id, brandId)} className={`block rounded-xl px-3 py-2.5 text-sm ${categoryId === category.id ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>{category.name}</Link>)}
             </div>
             <div className="mt-7 border-t border-[#eeece6] pt-6">
               <h2 className="font-black">برندها</h2>
               <div className="mt-3 space-y-1">
-                <Link href={`/products${categoryId ? `?categoryId=${categoryId}` : ""}`} className={`block rounded-xl px-3 py-2.5 text-sm ${!brandId ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>همه برندها</Link>
-                {brands.map(brand => <Link key={brand.id} href={`/products?${categoryId ? `categoryId=${categoryId}&` : ""}brandId=${brand.id}`} className={`block rounded-xl px-3 py-2.5 text-sm ${brandId === brand.id ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>{brand.name}</Link>)}
+                <Link href={productsUrl(categoryId, "")} className={`block rounded-xl px-3 py-2.5 text-sm ${!brandId ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>همه برندها</Link>
+                {brands.map(brand => <Link key={brand.id} href={productsUrl(categoryId, brand.id)} className={`block rounded-xl px-3 py-2.5 text-sm ${brandId === brand.id ? "bg-[#edf0eb] font-bold text-[#26372c]" : "text-[#667168] hover:bg-[#f7f6f2]"}`}>{brand.name}</Link>)}
               </div>
             </div>
           </aside>
