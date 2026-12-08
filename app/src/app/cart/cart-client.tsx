@@ -43,6 +43,16 @@ export default function CartClient() {
               item.quantity >= 1 &&
               item.quantity <= 99
             );
+            const uniqueItems = new Map<string, CartItem>();
+            for (const item of validItems) {
+              const existing = uniqueItems.get(item.id);
+              if (existing) {
+                existing.quantity = Math.min(99, existing.quantity + item.quantity);
+              } else {
+                uniqueItems.set(item.id, { ...item });
+              }
+            }
+            validItems = Array.from(uniqueItems.values());
             if (validItems.length !== parsed.length) {
               localStorage.setItem("erikmarket_cart", JSON.stringify(validItems));
             }
