@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, requirePermission } from "@/lib/permissions";
 import { normalizePayoutAmount, normalizeTransferReference } from "@/lib/payout-validation.mjs";
+import { allocateSellerRefund } from "@/lib/seller-refund-allocation.mjs";
 
 const transitions: Record<string, string[]> = {
   PENDING: ["APPROVED", "REJECTED"],
@@ -102,29 +103,26 @@ export async function PATCH(request: Request) {
           throw new Error("REFUND_AMOUNT_EXCEEDS_PAID");
         }
 
-        const sellerTotals = new Map<string, Prisma.Decimal>();
-        let totalSellerShare = new Prisma.Decimal(0);
-        for (const item of current.order.items) {
-          const value = new Prisma.Decimal(item.sellerAmount.toString());
-          totalSellerShare = totalSellerShare.add(value);
-          sellerTotals.set(item.sellerId, (sellerTotals.get(item.sellerId) ?? new Prisma.Decimal(0)).add(value));
-        }
-        const sellerRefundTotal = current.refundDraftAmount.lessThan(totalSellerShare)
-          ? current.refundDraftAmount
-          : totalSellerShare;
-        const sellers = Array.from(sellerTotals.entries()).filter(([, value]) => value.gt(0)).sort(([a], [b]) => a.localeCompare(b));
-        let allocated = new Prisma.Decimal(0);
-        for (let index = 0; index < sellers.length; index++) {
-          const [sellerId, sellerEarned] = sellers[index];
-          const allocation = index === sellers.length - 1
-            ? sellerRefundTotal.sub(allocated)
-            : sellerRefundTotal.mul(sellerEarned).div(totalSellerShare).toDecimalPlaces(2, 1);
-          if (allocation.gt(0)) {
-            await tx.sellerRefund.create({
-              data: { returnRequestId: id, sellerId, amount: allocation },
-            });
-            allocated = allocated.add(allocation);
-          }
+        const allocations = allocateSellerRefund(
+          current.refundDraftAmount.toString(),
+          current.order.items.map((item) => ({
+            sellerId: item.sellerId,
+            amount: item.sellerAmount.toString(),
+          }))
+        );
+        if (!allocations) throw new Error("INVALID_SELLER_REFUND_ALLOCATION");
+        const sellerRefundTotal = allocations.reduce(
+          (sum, item) => sum.add(new Prisma.Decimal(item.amount)),
+          new Prisma.Decimal(0)
+        );
+        for (const allocation of allocations) {
+          await tx.sellerRefund.create({
+            data: {
+              returnRequestId: id,
+              sellerId: allocation.sellerId,
+              amount: new Prisma.Decimal(allocation.amount),
+            },
+          });
         }
 
         const changed = await tx.returnRequest.updateMany({
@@ -286,6 +284,9 @@ export async function PATCH(request: Request) {
     }
     if (error instanceof Error && error.message === "REFUND_DRAFT_REQUIRED") {
       return NextResponse.json({ success: false, message: "ابتدا مبلغ پیش‌نویس بازپرداخت را ثبت کنید" }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "INVALID_SELLER_REFUND_ALLOCATION") {
+      return NextResponse.json({ success: false, message: "محاسبه سهم فروشندگان برای این بازپرداخت معتبر نیست" }, { status: 409 });
     }
     if (error instanceof Error && error.message === "REFUND_AMOUNT_EXCEEDS_PAID") {
       return NextResponse.json({ success: false, message: "مبلغ بازپرداخت نمی‌تواند از مبلغ واقعاً پرداخت‌شده سفارش بیشتر باشد" }, { status: 400 });
