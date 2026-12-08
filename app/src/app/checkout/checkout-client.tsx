@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { isValidCheckoutCart } from "@/lib/checkout-validation.mjs";
+import Link from "next/link";
 
 type Address = {
   id: string;
@@ -148,11 +149,15 @@ export default function CheckoutClient() {
   return (
     <main dir="rtl" className="min-h-screen bg-[#faf9f6] px-5 py-10">
       <div className="mx-auto max-w-3xl">
-        <h1 className="mb-8 text-3xl font-black">تسویه‌حساب و ثبت سفارش</h1>
+        <Link href="/cart" className="inline-flex min-h-10 items-center text-sm font-semibold text-gray-500 hover:text-gray-900">← بازگشت به سبد خرید</Link>
+        <h1 className="mb-8 mt-5 text-2xl font-black sm:text-3xl">تسویه‌حساب و ثبت سفارش</h1>
         <section className="mb-6 rounded-2xl border bg-white p-5">
           <h2 className="mb-4 text-lg font-bold">انتخاب آدرس تحویل</h2>
           {addresses.length === 0 ? (
-            <p className="text-sm text-gray-500">هنوز آدرسی ثبت نکرده‌اید.</p>
+            <div className="rounded-xl bg-amber-50 p-4">
+              <p className="text-sm leading-7 text-amber-900">برای ثبت سفارش ابتدا باید نشانی تحویل را در حساب کاربری خود ثبت کنید.</p>
+              <Link href="/account/addresses" className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-[#263c32] px-4 py-2 text-sm font-bold text-white">ثبت نشانی جدید</Link>
+            </div>
           ) : addresses.map((address) => (
             <label key={address.id} className="mb-3 flex cursor-pointer gap-3 rounded-xl border p-3 sm:p-4">
               <input type="radio" name="address" checked={addressId === address.id} onChange={() => setAddressId(address.id)} />
@@ -168,7 +173,7 @@ export default function CheckoutClient() {
         <section className="mb-6 rounded-2xl border bg-white p-5">
           <h2 className="mb-4 text-lg font-bold">روش ارسال</h2>
           {shipping.length === 0 ? (
-            <p className="text-sm text-gray-500">روش ارسالی در حال حاضر فعال نیست.</p>
+            <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm leading-7 text-amber-900">در حال حاضر روش ارسالی برای ثبت سفارش فعال نیست. لطفاً بعداً دوباره مراجعه کنید.</p>
           ) : shipping.map((method) => (
             <label key={method.id} className="mb-3 flex flex-wrap cursor-pointer items-center justify-between gap-3 rounded-xl border p-4">
               <span className="flex min-w-0 flex-1 items-center gap-3">
@@ -183,12 +188,12 @@ export default function CheckoutClient() {
           ))}
         </section>
 
-        {error && <p className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" aria-live="assertive" className="mb-4 rounded-xl bg-red-50 p-4 text-sm leading-7 text-red-700">{error}</p>}
 
         <button
           onClick={submitOrder}
           disabled={!addresses.length || !shipping.length || submitting}
-          className="w-full rounded-xl bg-[#263c32] px-6 py-4 font-bold text-white disabled:opacity-50"
+          className="min-h-12 w-full rounded-xl bg-[#263c32] px-6 py-4 font-bold text-white transition hover:bg-[#1d3027] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263c32] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {submitting ? "در حال ثبت سفارش..." : "ثبت سفارش"}
         </button>
