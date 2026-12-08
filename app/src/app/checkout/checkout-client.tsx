@@ -70,7 +70,7 @@ export default function CheckoutClient() {
     loadCheckoutOptions();
   }, []);
 
-  if (loading) return <p className="p-10 text-center">در حال دریافت اطلاعات...</p>;
+  if (loading) return <p role="status" aria-live="polite" className="p-10 text-center">در حال دریافت اطلاعات...</p>;
 
   async function submitOrder() {
     if (submittingRef.current) return;
@@ -147,12 +147,12 @@ export default function CheckoutClient() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#faf9f6] px-5 py-10">
+    <main dir="rtl" aria-labelledby="checkout-heading" className="min-h-screen bg-[#faf9f6] px-3 py-6 sm:px-5 sm:py-10">
       <div className="mx-auto max-w-3xl">
         <Link href="/cart" className="inline-flex min-h-10 items-center text-sm font-semibold text-gray-500 hover:text-gray-900">← بازگشت به سبد خرید</Link>
-        <h1 className="mb-8 mt-5 text-2xl font-black sm:text-3xl">تسویه‌حساب و ثبت سفارش</h1>
-        <section className="mb-6 rounded-2xl border bg-white p-5">
-          <h2 className="mb-4 text-lg font-bold">انتخاب آدرس تحویل</h2>
+        <h1 id="checkout-heading" className="mb-8 mt-5 text-2xl font-black sm:text-3xl">تسویه‌حساب و ثبت سفارش</h1>
+        <section aria-labelledby="checkout-address-heading" className="mb-6 rounded-2xl border bg-white p-4 sm:p-5">
+          <h2 id="checkout-address-heading" className="mb-4 text-lg font-bold">انتخاب آدرس تحویل</h2>
           {addresses.length === 0 ? (
             <div className="rounded-xl bg-amber-50 p-4">
               <p className="text-sm leading-7 text-amber-900">برای ثبت سفارش ابتدا باید نشانی تحویل را در حساب کاربری خود ثبت کنید.</p>
@@ -170,8 +170,8 @@ export default function CheckoutClient() {
           ))}
         </section>
 
-        <section className="mb-6 rounded-2xl border bg-white p-5">
-          <h2 className="mb-4 text-lg font-bold">روش ارسال</h2>
+        <section aria-labelledby="checkout-shipping-heading" className="mb-6 rounded-2xl border bg-white p-4 sm:p-5">
+          <h2 id="checkout-shipping-heading" className="mb-4 text-lg font-bold">روش ارسال</h2>
           {shipping.length === 0 ? (
             <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm leading-7 text-amber-900">در حال حاضر روش ارسالی برای ثبت سفارش فعال نیست. لطفاً بعداً دوباره مراجعه کنید.</p>
           ) : shipping.map((method) => (
@@ -191,7 +191,9 @@ export default function CheckoutClient() {
         {error && <p role="alert" aria-live="assertive" className="mb-4 rounded-xl bg-red-50 p-4 text-sm leading-7 text-red-700">{error}</p>}
 
         <button
+          type="button"
           onClick={submitOrder}
+          aria-busy={submitting}
           disabled={!addresses.length || !shipping.length || submitting}
           className="min-h-12 w-full rounded-xl bg-[#263c32] px-6 py-4 font-bold text-white transition hover:bg-[#1d3027] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263c32] disabled:cursor-not-allowed disabled:opacity-50"
         >
