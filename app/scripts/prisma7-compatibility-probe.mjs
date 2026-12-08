@@ -61,10 +61,29 @@ export default defineConfig({
     "@prisma/adapter-pg@7.10.1",
     "pg",
     "dotenv",
+    "tsx",
   ]);
   run(process.execPath, [path.join(tempRoot, "node_modules/.bin/prisma"), "validate"]);
   run(process.execPath, [path.join(tempRoot, "node_modules/prisma/build/index.js"), "generate"]);
-  console.log("Prisma 7.10.1 compatibility probe passed: schema validation and client generation succeeded.");
+  await writeFile(path.join(tempRoot, "client-smoke-test.ts"), `import { PrismaClient } from "./generated/prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 2,
+  connectionTimeoutMillis: 5_000,
+  idleTimeoutMillis: 10_000,
+});
+const adapter = new PrismaPg(pool);
+const prisma = new PrismaClient({ adapter });
+
+await prisma.$disconnect();
+await pool.end();
+console.log("Prisma 7 PostgreSQL adapter/client initialization passed without connecting to a database.");
+`);
+  run(process.execPath, [path.join(tempRoot, "node_modules/.bin/tsx"), "client-smoke-test.ts"]);
+  console.log("Prisma 7.10.1 compatibility probe passed: schema validation, client generation, and adapter/client initialization succeeded.");
 } finally {
   await rm(tempRoot, { recursive: true, force: true });
 }
