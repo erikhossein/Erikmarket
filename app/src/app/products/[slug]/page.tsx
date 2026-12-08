@@ -74,11 +74,11 @@ export default async function ProductPage({ params }: Props) {
   if (!product) notFound();
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#faf9f6] px-5 py-8 text-[#20251f]">
-      <div className="mx-auto max-w-6xl">
-        <Link href="/products" className="text-sm text-gray-500">بازگشت به فروشگاه</Link>
-        <div className="mt-8 grid gap-8 md:grid-cols-2">
-          <div className="overflow-hidden rounded-2xl bg-white">
+    <main dir="rtl" className="min-h-screen bg-[#faf9f6] text-[#20251f]">\n      <SiteNavigation />\n      <div className="px-4 py-8 sm:px-6 sm:py-12">
+      <div className="mx-auto max-w-7xl">
+        <Link href="/products" className="inline-flex rounded-full border border-[#e9e7e1] bg-white px-4 py-2 text-xs font-bold text-[#59645b]">← بازگشت به فروشگاه</Link>
+        <div className="mt-7 grid gap-8 rounded-[2rem] border border-[#e9e7e1] bg-white p-4 sm:p-7 md:grid-cols-2">
+          <div className="overflow-hidden rounded-3xl bg-[#f0eee8]">
             {product.images.length > 0 ? (
               <div className="grid grid-cols-2 gap-2 p-2">
                 {product.images.map((image) => (
@@ -92,12 +92,12 @@ export default async function ProductPage({ params }: Props) {
           <section>
             <p className="text-sm text-gray-500">{product.category.name}</p>
             {product.brand && <p className="mt-1 text-sm text-gray-500">برند: <Link href={`/brands/${product.brand.slug}`} className="font-medium text-[var(--site-primary)] hover:underline">{product.brand.name}</Link></p>}
-            <h1 className="mt-3 text-3xl font-black">{product.name}</h1>
-            <p className="mt-4 text-2xl font-black text-[var(--site-primary)]">
+            <h1 className="mt-3 text-3xl font-black leading-relaxed text-[#26372c] sm:text-4xl">{product.name}</h1>
+            <p className="mt-5 text-2xl font-black text-[#26372c]">
               {Number(product.price).toLocaleString("fa-IR")} تومان
             </p>
-            <p className="mt-3 text-sm text-gray-600">موجودی: {product.stock} عدد</p>
-            <p className="mt-2 text-sm text-gray-600">فروشنده: {product.seller.storeName}</p>
+            <div className="mt-5 flex flex-wrap gap-3 text-xs text-[#667168]"><span className="rounded-full bg-[#edf0eb] px-4 py-2">موجود در انبار: {product.stock} عدد</span><span className="rounded-full bg-[#edf0eb] px-4 py-2">فروشنده: {product.seller.storeName}</span></div>
+            
             {product.description && (
               <div className="mt-8 border-t pt-6 leading-8">
                 <h2 className="mb-3 text-lg font-bold">توضیحات محصول</h2>
