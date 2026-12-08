@@ -33,7 +33,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       sellers
-    });
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_SELLERS_GET:", error);
     return NextResponse.json(
