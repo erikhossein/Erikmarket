@@ -17,7 +17,7 @@
 }
 
 html { scroll-behavior: smooth; font-family: var(--site-font-family), sans-serif; }
-body { margin: 0; background: var(--site-secondary); color: var(--foreground); font-family: var(--site-font-family), "Tahoma", Arial, sans-serif; }
+body { margin: 0; min-width: 320px; background: var(--site-secondary); color: var(--foreground); font-family: var(--site-font-family), "Tahoma", Arial, sans-serif; overflow-x: clip; }\n\nimg, video, canvas, svg { max-width: 100%; }\n\ninput, select, textarea { max-width: 100%; }\n\nbutton, a { touch-action: manipulation; }\n\n:where(p, h1, h2, h3, h4, td, th, label, a) { overflow-wrap: anywhere; }\n\n:where(button, input, select, textarea) { min-height: 40px; }
 ::selection { background: var(--site-accent); color: white; }
 a { -webkit-tap-highlight-color: transparent; }
 button, input { font: inherit; }
@@ -37,3 +37,4 @@ button, input { font: inherit; }
   .hero-shape-one { width: 130px; height: 180px; top: 16%; left: 28%; }
   .hero-shape-two { width: 105px; height: 145px; top: 32%; left: 54%; }
 }
+\n\n@media (max-width: 640px) {\n  html { scroll-padding-top: 5rem; }\n  main { max-width: 100%; }\n  .product-card:hover { transform: none; }\n}\n
