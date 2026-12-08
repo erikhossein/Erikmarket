@@ -32,7 +32,7 @@ async function getCategory(slug: string) {
         categoryId: { in: categoryIds },
         status: "APPROVED",
         stock: { gt: 0 },
-        seller: { status: "APPROVED" },
+        seller: { status: "APPROVED", user: { status: "ACTIVE" } },
         category: { isActive: true },
       },
       include: { category: { select: { name: true } }, brand: true, images: { orderBy: { sortOrder: "asc" } } },
