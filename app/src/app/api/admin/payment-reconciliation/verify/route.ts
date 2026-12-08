@@ -96,7 +96,7 @@ export async function POST(request: Request) {
 
     const verified = await verifyZibalPayment(trackId);
     const expectedAmountRial = tomanToRial(Number(payment.amount));
-    const decision = getZibalVerificationDecision(verified, expectedAmountRial);
+    const decision = getZibalVerificationDecision(verified, expectedAmountRial, payment.order.orderNumber);
     const finalStatus = await prisma.$transaction(async (tx) => {
       let status: "SUCCESS" | "FAILED" | "PENDING" = "PENDING";
       const current = await tx.payment.findUnique({
