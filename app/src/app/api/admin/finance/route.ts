@@ -339,7 +339,7 @@ export async function PATCH(request: Request) {
         });
 
         return updated;
-      });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
       return NextResponse.json({
         success: true,
@@ -376,6 +376,19 @@ export async function PATCH(request: Request) {
           { status: 409 }
         );
       }
+      if (error.message === "PAYOUT_EXCEEDS_EARNED_BALANCE") {
+        return NextResponse.json(
+          { success: false, message: "مبلغ این تسویه از مانده قابل پرداخت فروشنده بیشتر است؛ وضعیت درآمد و تسویه‌های دیگر را بررسی کنید" },
+          { status: 409 }
+        );
+      }
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return NextResponse.json(
+        { success: false, message: "اطلاعات مالی هم‌زمان تغییر کرده است؛ صفحه را تازه‌سازی و دوباره تلاش کنید" },
+        { status: 409 }
+      );
     }
 
     return NextResponse.json(
