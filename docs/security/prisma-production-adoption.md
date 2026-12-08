@@ -51,11 +51,11 @@ To compare a database that is believed to contain only the original schema, use 
 Choose a path only after the inspection and backup:
 
 1. **Empty database:** use `prisma migrate deploy`; CI has verified this path on PostgreSQL 16.
-2. **Existing database already matches the final `schema.prisma`:** after a verified backup and a reviewed zero-diff result, reconcile migration history deliberately. If there is no migration history, mark each existing migration as applied in chronological order using `migrate resolve --applied "<migration-directory-name>"`. Do not run the baseline SQL against existing tables.
+2. **Existing database already matches the final `schema.prisma`:** a zero schema diff is not enough to mark every migration applied. Review every migration for data changes as well as DDL. In this history, `20261208030000_add_return_refund_drafts` inserts two finance permissions, and `20261208040000_rebrand_eriksport` updates the `SiteAppearance` row. Verify those data effects explicitly and apply any missing data changes through a reviewed, tested reconciliation step. Only after both schema and data effects are confirmed should migration history be reconciled with `migrate resolve --applied "<migration-directory-name>"` in chronological order. Do not run the baseline SQL against existing tables.
 3. **Existing database matches the baseline only:** after a verified backup and a reviewed zero-diff result against `baseline.prisma`, mark only `0_init` as applied, then apply the remaining migrations with `migrate deploy`.
 4. **Existing database is intermediate or has drift:** stop. Prepare a database-specific reconciliation migration and test it against a restored copy first.
 
-Never mark a migration as applied merely to silence an error. A migration may be marked applied only when its resulting schema is already present and verified.
+Never mark a migration as applied merely to silence an error. A migration may be marked applied only when its resulting schema **and any data effects** are already present and verified.
 
 ## Release checklist
 
