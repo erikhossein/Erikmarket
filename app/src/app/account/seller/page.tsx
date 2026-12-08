@@ -69,10 +69,10 @@ export default function SellerDashboardPage() {
   const delivered = orders.filter((order) => order.status === "DELIVERED").length;
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#f5f7f5] px-4 py-7 text-slate-900">
+    <main dir="rtl" className="min-h-screen min-w-0 bg-[#f5f7f5] px-3 py-5 text-slate-900 sm:px-4 sm:py-7">
       <div className="mx-auto max-w-6xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-l from-[#123f30] to-[#28704f] p-6 text-white shadow-sm sm:p-8">
-          <div>
+        <header className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-l from-[#123f30] to-[#28704f] p-4 text-white shadow-sm sm:p-8">
+          <div className="min-w-0 flex-1">
             <Link href="/account" className="text-xs text-emerald-100 hover:underline">← حساب کاربری</Link>
             <div className="mt-4 text-xs font-semibold tracking-widest text-amber-200">ERIKSPORT SELLER</div>
             <h1 className="mt-2 text-2xl font-black sm:text-3xl">داشبورد فروشنده</h1>
@@ -107,13 +107,13 @@ export default function SellerDashboardPage() {
             </section>
 
             <section className="grid gap-4 md:grid-cols-2">
-              <Link href="/account/seller-orders" className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300">
+              <Link href="/account/seller-orders" className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 sm:p-6">
                 <div className="text-2xl">📦</div>
                 <h2 className="mt-3 text-lg font-black">مدیریت سفارش‌ها</h2>
                 <p className="mt-2 text-sm leading-7 text-slate-500">بررسی سفارش‌ها، آماده‌سازی و ثبت اطلاعات ارسال</p>
                 <span className="mt-4 inline-block text-sm font-bold text-emerald-700">ورود به سفارش‌ها ←</span>
               </Link>
-              <Link href="/account/seller-finance" className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300">
+              <Link href="/account/seller-finance" className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 sm:p-6">
                 <div className="text-2xl">💳</div>
                 <h2 className="mt-3 text-lg font-black">مالی و تسویه‌حساب</h2>
                 <p className="mt-2 text-sm leading-7 text-slate-500">مشاهده درآمد، موجودی قابل تسویه و تاریخچه درخواست‌ها</p>
@@ -122,8 +122,8 @@ export default function SellerDashboardPage() {
             </section>
 
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex items-center justify-between gap-3 border-b border-slate-100 p-5">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 sm:p-5">
+                <div className="min-w-0 flex-1">
                   <h2 className="font-black">آخرین سفارش‌های فروشگاه</h2>
                   <p className="mt-1 text-xs text-slate-500">آخرین سفارش‌هایی که شامل محصولات شما هستند</p>
                 </div>
@@ -135,8 +135,8 @@ export default function SellerDashboardPage() {
                 <div className="divide-y divide-slate-100">
                   {orders.slice(0, 5).map((order) => (
                     <div key={order.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
-                      <div>
-                        <div className="font-bold">{order.orderNumber}</div>
+                      <div className="min-w-0 flex-1">
+                        <div className="break-words font-bold">{order.orderNumber}</div>
                         <div className="mt-1 text-xs text-slate-500">{new Date(order.createdAt).toLocaleDateString("fa-IR")} · {order.items.length.toLocaleString("fa-IR")} قلم</div>
                       </div>
                       <span className="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold">{labels[order.status] || order.status}</span>
