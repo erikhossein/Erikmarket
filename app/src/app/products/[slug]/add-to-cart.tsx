@@ -12,7 +12,7 @@ type CartEntry = {
 };
 
 export default function AddToCart({ product }: {
-  product: { id: string; name: string; slug: string; price: number; image: string };
+  product: { id: string; name: string; slug: string; price: number; image: string; stock: number };
 }) {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error">("success");
@@ -40,14 +40,19 @@ export default function AddToCart({ product }: {
 
       const existing = cart.find((item) => item.id === product.id);
       if (existing) {
-        if (existing.quantity >= 99) {
+        if (existing.quantity >= Math.min(99, product.stock)) {
           setMessageType("error");
-          setMessage("حداکثر تعداد قابل افزودن برای هر محصول ۹۹ عدد است.");
+          setMessage(product.stock < 99 ? `حداکثر موجودی قابل سفارش ${product.stock} عدد است.` : "حداکثر تعداد قابل افزودن برای هر محصول ۹۹ عدد است.");
           return;
         }
         existing.quantity += 1;
       } else {
-        cart.push({ ...product, quantity: 1 });
+        if (product.stock < 1) {
+          setMessageType("error");
+          setMessage("این محصول در حال حاضر ناموجود است.");
+          return;
+        }
+        cart.push({ id: product.id, name: product.name, slug: product.slug, price: product.price, image: product.image, quantity: 1 });
       }
 
       localStorage.setItem("erikmarket_cart", JSON.stringify(cart));
