@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/technical-seo-foundation
+      - chore/prisma-7-migration
   pull_request:
     branches:
       - main
