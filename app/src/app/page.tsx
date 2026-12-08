@@ -21,7 +21,7 @@ export default async function Home() {
   const [categories, products, appearance] = await Promise.all([
     prisma.category.findMany({ where: { isActive: true, parentId: null }, orderBy: { sortOrder: "asc" }, take: 12 }),
     prisma.product.findMany({
-      where: { status: "APPROVED", stock: { gt: 0 }, seller: { status: "APPROVED" }, category: { isActive: true } },
+      where: { status: "APPROVED", stock: { gt: 0 }, seller: { status: "APPROVED", user: { status: "ACTIVE" } }, category: { isActive: true } },
       include: { category: true, images: { orderBy: { sortOrder: "asc" } } },
       orderBy: { createdAt: "desc" }, take: 12,
     }),
