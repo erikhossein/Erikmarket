@@ -146,7 +146,7 @@ export default function FavoritesPage() {
             style={{
               background: "#fff",
               borderRadius: 15,
-              padding: 40,
+              padding: "clamp(22px, 6vw, 40px)",
               textAlign: "center",
               color: "#718078",
             }}
@@ -201,7 +201,7 @@ export default function FavoritesPage() {
               >
                 <div
                   style={{
-                    height: 190,
+                    height: "clamp(145px, 48vw, 210px)",
                     background: "#f0f3f0",
                     display: "grid",
                     placeItems: "center",
@@ -240,6 +240,7 @@ export default function FavoritesPage() {
                         background: "#174c3d",
                         color: "#fff",
                         padding: 10,
+                        minHeight: 44,
                         borderRadius: 8,
                         textDecoration: "none",
                         marginBottom: 8,
@@ -254,6 +255,7 @@ export default function FavoritesPage() {
                     disabled={removing === favorite.productId}
                     style={{
                       width: "100%",
+                      minHeight: 44,
                       border: "1px solid #e7b9b9",
                       color: "#a52b25",
                       background: "#fff",
