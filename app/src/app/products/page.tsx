@@ -39,7 +39,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       category: { isActive: true },
       ...(categoryId ? { categoryId } : {}),
       ...(brandId ? { brandId, brand: { isActive: true } } : {}),
-      ...(search ? { name: { contains: search, mode: "insensitive" } } : {}),
+      ...(search ? { OR: [\n        { name: { contains: search, mode: "insensitive" } },\n        { description: { contains: search, mode: "insensitive" } },\n        { sku: { contains: search, mode: "insensitive" } },\n      ] } : {}),
     },
     include: { category: true, brand: true, images: { orderBy: { sortOrder: "asc" } } },
     orderBy: { createdAt: "desc" },
