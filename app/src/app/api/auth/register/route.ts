@@ -26,14 +26,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const name = String(body.name ?? "").trim();
-    const email = body.email
-      ? String(body.email).trim().toLowerCase()
+    const input = body as Record<string, unknown>;
+
+    const name = String(input.name ?? "").trim();
+    const email = input.email
+      ? String(input.email).trim().toLowerCase()
       : null;
-    const phone = body.phone
-      ? String(body.phone).trim()
+    const phone = input.phone
+      ? String(input.phone).trim()
       : null;
-    const password = String(body.password ?? "");
+    const password = String(input.password ?? "");
 
     const passwordBytes = Buffer.byteLength(password, "utf8");
     const validEmail = !email || (
