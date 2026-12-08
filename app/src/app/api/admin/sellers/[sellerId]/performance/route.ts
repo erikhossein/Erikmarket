@@ -88,7 +88,7 @@ export async function GET(_request: Request, context: RouteContext) {
         orderStatuses,
         payouts: payoutSummary
       }
-    });
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_SELLER_PERFORMANCE_GET:", error);
     return NextResponse.json({ success: false, message: "دریافت عملکرد فروشنده ناموفق بود" }, { status: 403 });
