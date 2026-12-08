@@ -19,7 +19,36 @@ export function getZibalVerificationDecision(verified, expectedAmountRial, expec
       ? "SETTLE"
       : "REVIEW";
   }
-  // 201 means already verified and does not reliably include amount details.
-  // Other provider errors are also ambiguous from the shop's perspective.
+  // 201 means already verified; its verify response does not reliably include amount details.
   return "REVIEW";
+}
+
+/**
+ * Resolves result 201 using the separate inquiry endpoint.
+ * Only a verified payment with the exact order identity and rial amount can settle.
+ */
+export function getZibalInquiryDecision(inquiry, expectedAmountRial, expectedOrderId) {
+  if (inquiry?.result !== 100) return "REVIEW";
+
+  if ([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].includes(inquiry.status)) {
+    return "FAILED";
+  }
+
+  const amountsAreValid =
+    Number.isSafeInteger(expectedAmountRial) &&
+    expectedAmountRial > 0 &&
+    Number.isSafeInteger(inquiry.amount) &&
+    inquiry.amount > 0;
+  const orderIdentityMatches =
+    typeof expectedOrderId === "string" &&
+    expectedOrderId.length > 0 &&
+    typeof inquiry.orderId === "string" &&
+    inquiry.orderId === expectedOrderId;
+
+  return inquiry.status === 1 &&
+    amountsAreValid &&
+    inquiry.amount === expectedAmountRial &&
+    orderIdentityMatches
+    ? "SETTLE"
+    : "REVIEW";
 }
