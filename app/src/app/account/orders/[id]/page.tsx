@@ -60,9 +60,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <h2 className="mb-5 text-lg font-bold">محصولات سفارش</h2>
           <div className="space-y-4">
             {order.items.map((item) => (
-              <div key={item.id} className="flex justify-between gap-4 border-b pb-4">
+              <div key={item.id} className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
                 <div>
-                  <p className="font-bold">{item.productName}</p>
+                  <p className="break-words font-bold">{item.productName}</p>
                   <p className="mt-2 text-sm text-gray-500">تعداد: {item.quantity}</p>
                 </div>
                 <p className="font-bold">
