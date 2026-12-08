@@ -10,7 +10,7 @@ export async function GET() {
       include: { _count: { select: { orders: true } } },
       orderBy: { createdAt: "desc" }
     });
-    return NextResponse.json({ success: true, coupons });
+    return NextResponse.json({ success: true, coupons }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch {
     return NextResponse.json({ success: false }, { status: 403 });
   }
