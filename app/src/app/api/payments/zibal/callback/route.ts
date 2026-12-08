@@ -53,7 +53,7 @@ export async function GET(request: Request) {
     // of its success parameter before changing any local payment state.
     const verified = await verifyZibalPayment(trackId);
     const expectedRial = tomanToRial(Number(payment.amount));
-    const decision = getZibalVerificationDecision(verified, expectedRial);
+    const decision = getZibalVerificationDecision(verified, expectedRial, payment.order.orderNumber);
 
     if (decision === "FAILED") {
       await prisma.payment.updateMany({
