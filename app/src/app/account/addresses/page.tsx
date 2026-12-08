@@ -196,6 +196,8 @@ export default function AddressesPage() {
     cursor: "pointer",
     fontWeight: 700,
     fontSize: "13px",
+    minHeight: "44px",
+    touchAction: "manipulation" as const,
   };
 
   return (
@@ -414,7 +416,7 @@ export default function AddressesPage() {
                       ? "1px solid #36866b"
                       : "1px solid #e8ece9",
                     borderRadius: "14px",
-                    padding: "19px",
+                    padding: "clamp(14px, 3vw, 19px)",
                   }}
                 >
                   <div
@@ -441,7 +443,7 @@ export default function AddressesPage() {
                     )}
                   </div>
 
-                  <p style={{ lineHeight: 2, fontSize: "14px" }}>
+                  <p style={{ lineHeight: 2, fontSize: "14px", overflowWrap: "anywhere" }}>
                     {item.recipient} {item.phone && ` | ${item.phone}`}
                     <br />
                     {item.province}، {item.city}
