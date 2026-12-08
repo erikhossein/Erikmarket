@@ -2,6 +2,19 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 
+async function readAdminProductBody(request: Request): Promise<Record<string, any> | null> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 64 * 1024) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, any>
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request: Request) {
   try {
     await requirePermission("products.view");
@@ -70,7 +83,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
-    const body = await request.json();
+    const body = await readAdminProductBody(request);
+    if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
 
     const sellerId = String(body.sellerId || "");
     const categoryId = String(body.categoryId || "");
@@ -162,7 +176,8 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
-    const body = await request.json();
+    const body = await readAdminProductBody(request);
+    if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
 
     const productId = String(body.productId || "");
     const action = String(body.action || "");
