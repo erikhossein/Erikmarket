@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { requestZibalPayment, tomanToRial, ZibalRequestRejectedError } from "@/lib/zibal";
+import { parseZibalTrackId } from "@/lib/zibal-track-id.mjs";
 
 export async function POST(request: Request) {
   try {
@@ -49,12 +50,16 @@ export async function POST(request: Request) {
       if (pending && !pending.amount.equals(order.totalAmount)) {
         return { error: "مبلغ تلاش پرداخت با مبلغ سفارش یکسان نیست؛ برای بررسی با پشتیبانی تماس بگیرید.", status: 409 as const };
       }
-      if (pending?.gateway === "ZIBAL" && pending.referenceId) {
+      if (pending?.gateway === "ZIBAL") {
+        const existingTrackId = parseZibalTrackId(pending.referenceId);
+        if (!existingTrackId) {
+          return { error: "شناسه پیگیری ذخیره‌شده معتبر نیست؛ این پرداخت باید دستی بررسی شود.", status: 409 as const };
+        }
         return {
           paymentId: pending.id,
           orderNumber: order.orderNumber,
           amountRial: tomanToRial(Number(pending.amount)),
-          trackId: Number(pending.referenceId),
+          trackId: existingTrackId,
         };
       }
       if (pending?.gateway === "ZIBAL_REQUESTING") {
