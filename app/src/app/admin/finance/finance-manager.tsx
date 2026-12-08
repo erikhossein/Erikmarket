@@ -58,13 +58,13 @@ export default function FinanceManager() {
         cache: "no-store",
         credentials: "include"
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) {
         throw new Error(result.message || "دریافت اطلاعات ناموفق بود");
       }
       setData(result);
-    } catch (error: any) {
-      setMessage(error.message || "خطا در دریافت اطلاعات");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "خطا در دریافت اطلاعات");
     } finally {
       setLoading(false);
     }
@@ -75,6 +75,7 @@ export default function FinanceManager() {
   }, []);
 
   async function update(payload: any, key: string) {
+    if (busy) return;
     setBusy(key);
     setMessage("");
     try {
@@ -84,14 +85,14 @@ export default function FinanceManager() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) {
         throw new Error(result.message || "عملیات ناموفق بود");
       }
       setMessage(result.message || "عملیات با موفقیت انجام شد");
       await load();
-    } catch (error: any) {
-      setMessage(error.message || "خطا در انجام عملیات");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "خطا در انجام عملیات");
     } finally {
       setBusy("");
     }
@@ -135,7 +136,7 @@ export default function FinanceManager() {
   }
 
   return (
-    <main dir="rtl" aria-labelledby="admin-finance-heading" className="min-h-screen bg-gray-50 p-3 sm:p-4 md:p-8">
+    <main dir="rtl" aria-labelledby="admin-finance-heading" aria-busy={loading || !!busy} className="min-h-screen bg-gray-50 p-3 sm:p-4 md:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -147,7 +148,8 @@ export default function FinanceManager() {
           <button
             type="button"
             onClick={load}
-            className={button + " bg-gray-900 text-white"}
+            disabled={loading || !!busy}
+            className={button + " min-h-11 bg-gray-900 text-white disabled:opacity-50"}
           >
             بروزرسانی اطلاعات
           </button>
