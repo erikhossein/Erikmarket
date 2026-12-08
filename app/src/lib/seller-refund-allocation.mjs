@@ -12,7 +12,8 @@ function fromCents(value) {
 
 export function allocateSellerRefund(refundAmount, sellerAmounts) {
   const refundCents = toCents(refundAmount);
-  if (refundCents === null || refundCents <= 0n || !Array.isArray(sellerAmounts)) return null;
+  if (refundCents === null || refundCents < 0n || !Array.isArray(sellerAmounts)) return null;
+  if (refundCents === 0n) return [];
 
   // Aggregate multiple order lines belonging to the same seller before allocation.
   const totals = new Map();
