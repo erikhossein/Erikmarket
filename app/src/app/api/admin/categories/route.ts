@@ -50,7 +50,7 @@ export async function GET() {
       },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }]
     });
-    return NextResponse.json({ success: true, categories });
+    return NextResponse.json({ success: true, categories }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_CATEGORIES_GET:", error);
     return NextResponse.json({ success: false, error: "دریافت دسته‌بندی‌ها ناموفق بود" }, { status: 403 });
