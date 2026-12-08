@@ -10,6 +10,8 @@ type ReturnRequest = {
   adminNote: string | null;
   refundDraftAmount: string | null;
   refundFinancialNote: string | null;
+  refundTransferReference: string | null;
+  refundPaidAt: string | null;
   createdAt: string;
   user: { name: string; phone: string | null; email: string | null };
   order: { orderNumber: string; status: string; totalAmount: string | number };
@@ -38,6 +40,7 @@ export default function ReturnRequestsAdmin() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [canManageRefundDraft, setCanManageRefundDraft] = useState(false);
+  const [canProcessRefund, setCanProcessRefund] = useState(false);
   const [refundAmounts, setRefundAmounts] = useState<Record<string, string>>({});
   const [refundNotes, setRefundNotes] = useState<Record<string, string>>({});
 
@@ -50,6 +53,7 @@ export default function ReturnRequestsAdmin() {
       if (!response.ok || !data.success) throw new Error(data.message || "دریافت درخواست‌ها ناموفق بود");
       setItems(data.returnRequests);
       setCanManageRefundDraft(Boolean(data.canManageRefundDraft));
+      setCanProcessRefund(Boolean(data.canProcessRefund));
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطای دریافت اطلاعات");
     } finally {
@@ -73,6 +77,28 @@ export default function ReturnRequestsAdmin() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطای ثبت تغییرات");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function processRefund(id: string) {
+    const transferReference = window.prompt("شماره پیگیری انتقال وجه انجام‌شده را وارد کنید:");
+    if (!transferReference?.trim()) return;
+    if (!window.confirm("آیا انتقال وجه بازپرداخت واقعاً انجام شده است؟ فقط پس از انتقال واقعی تأیید کنید.")) return;
+    setBusy(id);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/return-requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, action: "PROCESS_REFUND", transferReference }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || "ثبت بازپرداخت ناموفق بود");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "خطای ثبت بازپرداخت");
     } finally {
       setBusy("");
     }
@@ -183,12 +209,26 @@ export default function ReturnRequestsAdmin() {
                   )}
                   {item.refundDraftAmount && <p className="mt-2 text-sm font-bold">مبلغ ثبت‌شده: {Number(item.refundDraftAmount).toLocaleString("fa-IR")} تومان</p>}
                   {item.refundFinancialNote && <p className="mt-1 text-sm">یادداشت مالی: {item.refundFinancialNote}</p>}
+                  {canProcessRefund && item.refundDraftAmount && (
+                    <button
+                      disabled={busy === item.id}
+                      onClick={() => void processRefund(item.id)}
+                      className="mt-3 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+                    >ثبت انتقال انجام‌شده و کسر سهم فروشنده</button>
+                  )}
+                </div>
+              )}
+              {item.status === "REFUNDED" && (
+                <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm">
+                  <p className="font-bold">بازپرداخت ثبت‌شده: {Number(item.refundDraftAmount || 0).toLocaleString("fa-IR")} تومان</p>
+                  {item.refundTransferReference && <p className="mt-1 break-all">شناسه انتقال: {item.refundTransferReference}</p>}
+                  {item.refundPaidAt && <p className="mt-1">تاریخ ثبت: {new Date(item.refundPaidAt).toLocaleString("fa-IR")}</p>}
                 </div>
               )}
             </article>
           ))}
         </div>}
-      <p className="text-xs text-slate-500">تغییر وضعیت به «بازپرداخت شده» در این صفحه فعال نیست؛ ثبت بازپرداخت واقعی تا تکمیل فرآیند مالی و اتصال درگاه انجام نمی‌شود.</p>
+      <p className="text-xs text-slate-500">ثبت بازپرداخت در این پنل فقط پس از انتقال واقعی وجه و با شماره پیگیری انجام می‌شود؛ این عملیات به‌تنهایی وجهی منتقل نمی‌کند.</p>
     </div>
   );
 }
