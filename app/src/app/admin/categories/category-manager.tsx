@@ -104,25 +104,31 @@ export default function CategoryManager() {
 
     [group[index], group[next]] = [group[next], group[index]];
 
-    const results = await Promise.all(group.map((c: any, i: number) =>
-      fetch("/api/admin/categories", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: c.id, name: c.name, slug: c.slug,
-          parentId: c.parentId, image: c.image,
-          isActive: c.isActive, sortOrder: i
+    try {
+      const results = await Promise.all(group.map((c: any, i: number) =>
+        fetch("/api/admin/categories", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: c.id, name: c.name, slug: c.slug,
+            parentId: c.parentId, image: c.image,
+            isActive: c.isActive, sortOrder: i
+          })
         })
-      })
-    ));
+      ));
 
-    if (results.some(r => !r.ok)) {
-      setMessage("ذخیره ترتیب انجام نشد");
-      return;
+      if (results.some(r => !r.ok)) {
+        setMessage("ذخیره ترتیب انجام نشد؛ دوباره تلاش کنید");
+        await load();
+        return;
+      }
+
+      setMessage("ترتیب دسته‌ها ذخیره شد");
+      await load();
+    } catch {
+      setMessage("ارتباط با سرور هنگام مرتب‌سازی دسته‌ها قطع شد");
+      await load();
     }
-
-    setMessage("ترتیب دسته‌ها ذخیره شد");
-    await load();
   }
 
 
@@ -136,30 +142,36 @@ export default function CategoryManager() {
 
     [group[index], group[next]] = [group[next], group[index]];
 
-    const results = await Promise.all(group.map((a: any, i: number) =>
-      fetch("/api/admin/categories", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "UPDATE_ATTRIBUTE",
-          id: a.id,
-          name: a.name,
-          slug: a.slug,
-          type: a.type,
-          isRequired: a.isRequired,
-          options: a.options,
-          sortOrder: i
+    try {
+      const results = await Promise.all(group.map((a: any, i: number) =>
+        fetch("/api/admin/categories", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "UPDATE_ATTRIBUTE",
+            id: a.id,
+            name: a.name,
+            slug: a.slug,
+            type: a.type,
+            isRequired: a.isRequired,
+            options: a.options,
+            sortOrder: i
+          })
         })
-      })
-    ));
+      ));
 
-    if (results.some(r => !r.ok)) {
-      setMessage("ذخیره ترتیب ویژگی‌ها انجام نشد");
-      return;
+      if (results.some(r => !r.ok)) {
+        setMessage("ذخیره ترتیب ویژگی‌ها انجام نشد؛ دوباره تلاش کنید");
+        await load();
+        return;
+      }
+
+      setMessage("ترتیب ویژگی‌ها ذخیره شد");
+      await load();
+    } catch {
+      setMessage("ارتباط با سرور هنگام مرتب‌سازی ویژگی‌ها قطع شد");
+      await load();
     }
-
-    setMessage("ترتیب ویژگی‌ها ذخیره شد");
-    await load();
   }
 
   const field = "w-full rounded-xl border p-3";
@@ -174,11 +186,11 @@ export default function CategoryManager() {
 
         <form onSubmit={addCategory} className="rounded-2xl bg-white p-5 space-y-3">
           <h2 className="text-lg font-bold">ایجاد دسته یا زیردسته</h2>
-          <input className={field} placeholder="نام دسته‌بندی" value={name}
+          <input aria-label="نام دسته‌بندی" className={field} placeholder="نام دسته‌بندی" value={name}
             onChange={e => setName(e.target.value)} required />
-          <input className={field} placeholder="نامک انگلیسی، مانند shoes" value={slug}
+          <input aria-label="نامک انگلیسی دسته‌بندی" className={field} placeholder="نامک انگلیسی، مانند shoes" value={slug}
             onChange={e => setSlug(e.target.value)} required />
-          <select className={field} value={parentId} onChange={e => setParentId(e.target.value)}>
+          <select aria-label="دسته والد" className={field} value={parentId} onChange={e => setParentId(e.target.value)}>
             <option value="">دسته اصلی</option>
             {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
@@ -187,22 +199,22 @@ export default function CategoryManager() {
 
         <form onSubmit={addAttribute} className="rounded-2xl bg-white p-5 space-y-3">
           <h2 className="text-lg font-bold">تعریف ویژگی اختصاصی</h2>
-          <select className={field} value={selected} onChange={e => setSelected(e.target.value)} required>
+          <select aria-label="دسته‌بندی ویژگی" className={field} value={selected} onChange={e => setSelected(e.target.value)} required>
             <option value="">انتخاب دسته‌بندی</option>
             {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <input className={field} placeholder="نام ویژگی؛ مثلاً رنگ یا سایز"
+          <input aria-label="نام ویژگی" className={field} placeholder="نام ویژگی؛ مثلاً رنگ یا سایز"
             value={attrName} onChange={e => setAttrName(e.target.value)} required />
-          <input className={field} placeholder="نامک انگلیسی؛ مثلاً color"
+          <input aria-label="نامک انگلیسی ویژگی" className={field} placeholder="نامک انگلیسی؛ مثلاً color"
             value={attrSlug} onChange={e => setAttrSlug(e.target.value)} required />
-          <select className={field} value={type} onChange={e => setType(e.target.value)}>
+          <select aria-label="نوع ویژگی" className={field} value={type} onChange={e => setType(e.target.value)}>
             <option value="TEXT">متن</option>
             <option value="NUMBER">عدد</option>
             <option value="SELECT">انتخاب از گزینه‌ها</option>
             <option value="COLOR">رنگ</option>
             <option value="BOOLEAN">بله / خیر</option>
           </select>
-          <input className={field} placeholder="گزینه‌ها با کاما جدا شوند؛ مثل قرمز، آبی، مشکی"
+          <input aria-label="گزینه‌های ویژگی" className={field} placeholder="گزینه‌ها با کاما جدا شوند؛ مثل قرمز، آبی، مشکی"
             value={options} onChange={e => setOptions(e.target.value)} />
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={required} onChange={e => setRequired(e.target.checked)} />
