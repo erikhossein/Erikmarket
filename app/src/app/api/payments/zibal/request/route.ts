@@ -46,6 +46,9 @@ export async function POST(request: Request) {
       }
 
       const pending = order.payments.find((payment) => payment.status === "PENDING");
+      if (pending && !pending.amount.equals(order.totalAmount)) {
+        return { error: "مبلغ تلاش پرداخت با مبلغ سفارش یکسان نیست؛ برای بررسی با پشتیبانی تماس بگیرید.", status: 409 as const };
+      }
       if (pending?.gateway === "ZIBAL" && pending.referenceId) {
         return {
           paymentId: pending.id,
