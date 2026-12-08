@@ -44,6 +44,15 @@ export default async function Home() {
 
   return (
     <main dir="rtl" className="min-h-screen overflow-hidden bg-[#faf9f6] text-[#20251f]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        name: siteName,
+        url: "https://erikmarket.ir/",
+        description: "خرید آنلاین پوشاک، کفش و محصولات آرایشی و بهداشتی از Eriksport",
+        inLanguage: "fa-IR",
+        potentialAction: { "@type": "SearchAction", target: "https://erikmarket.ir/products?search={search_term_string}", "query-input": "required name=search_term_string" },
+      }).replace(/</g, "\\u003c") }} />
       {header.showAnnouncement !== false ? (
         <div className="bg-[#202c25] px-4 py-2.5 text-center text-xs font-medium text-white">
           {header.announcementText || "به اریـک‌اسپورت خوش آمدید؛ انتخاب‌های تازه برای استایل تازه"}
@@ -76,12 +85,13 @@ export default async function Home() {
             <div className="hero-art relative min-h-[280px] overflow-hidden md:min-h-full">
               {products[0]?.images[0]?.url ? (
                 <div className="absolute inset-5 overflow-hidden rounded-[1.5rem] border border-white/50 shadow-2xl sm:inset-8">
-                  <img src={products[0].images[0].url} alt={products[0].images[0].altText || products[0].name} className="h-full w-full object-cover" />
+                  <img src={products[0].images[0].url} alt={products[0].images[0].altText || products[0].name} fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#18251d]/65 via-transparent to-transparent" />
                   <div className="absolute bottom-5 right-5 left-5 rounded-2xl border border-white/30 bg-white/80 p-4 shadow-xl backdrop-blur-md sm:bottom-7 sm:right-7 sm:left-7">
                     <p className="text-[10px] font-bold tracking-[.18em] text-[#8a7667]">SELECTED FOR YOU</p>
                     <p className="mt-1 line-clamp-1 text-base font-black text-[#26372c] sm:text-lg">{products[0].name}</p>
                     <p className="mt-1 text-sm font-bold text-[#526456]">{Number(products[0].price).toLocaleString("fa-IR")} تومان</p>
+                    <Link href={`/products/${products[0].slug}`} className="mt-3 inline-flex rounded-full bg-[#26372c] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#354a3b]">مشاهده محصول ←</Link>
                   </div>
                 </div>
               ) : (
