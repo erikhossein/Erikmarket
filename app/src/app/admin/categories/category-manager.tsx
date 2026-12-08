@@ -16,36 +16,54 @@ export default function CategoryManager() {
   const [editingAttribute, setEditingAttribute] = useState<any>(null);
   const [editAttr, setEditAttr] = useState<any>({});
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
 
   async function load() {
-    const r = await fetch("/api/admin/categories");
-    const d = await r.json();
-    if (r.ok) setCategories(d.categories || []);
-    else setMessage(d.error || "خطا در دریافت اطلاعات");
+    try {
+      const r = await fetch("/api/admin/categories");
+      const d = await r.json();
+      if (!r.ok) {
+        setMessage(d.error || "خطا در دریافت اطلاعات");
+        return false;
+      }
+      setCategories(d.categories || []);
+      return true;
+    } catch {
+      setMessage("ارتباط با سرور برای دریافت دسته‌بندی‌ها برقرار نشد");
+      return false;
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => { load(); }, []);
 
   async function send(method: string, body: any) {
-    const r = await fetch("/api/admin/categories", {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    const d = await r.json();
-    setMessage(d.error || (r.ok ? "عملیات با موفقیت انجام شد" : "خطا"));
-    if (r.ok) load();
+    try {
+      const r = await fetch("/api/admin/categories", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const d = await r.json();
+      setMessage(d.error || (r.ok ? "عملیات با موفقیت انجام شد" : "خطا"));
+      if (r.ok) await load();
+      return r.ok;
+    } catch {
+      setMessage("ارتباط با سرور برقرار نشد؛ عملیات انجام نشد");
+      return false;
+    }
   }
 
   async function addCategory(e: any) {
     e.preventDefault();
-    await send("POST", { name, slug, parentId: parentId || null });
-    setName(""); setSlug(""); setParentId("");
+    const saved = await send("POST", { name, slug, parentId: parentId || null });
+    if (saved) { setName(""); setSlug(""); setParentId(""); }
   }
 
   async function addAttribute(e: any) {
     e.preventDefault();
-    await send("POST", {
+    const saved = await send("POST", {
       action: "CREATE_ATTRIBUTE",
       categoryId: selected,
       name: attrName,
@@ -54,7 +72,7 @@ export default function CategoryManager() {
       isRequired: required,
       options: options ? options.split(",").map(x => x.trim()).filter(Boolean) : undefined
     });
-    setAttrName(""); setAttrSlug(""); setOptions("");
+    if (saved) { setAttrName(""); setAttrSlug(""); setOptions(""); }
   }
 
   async function saveAttribute(e: any) {
@@ -151,7 +169,8 @@ export default function CategoryManager() {
     <main dir="rtl" className="min-h-screen bg-gray-50 p-4 md:p-8">
       <div className="mx-auto max-w-6xl space-y-6">
         <h1 className="text-2xl font-black">مدیریت دسته‌بندی و ویژگی‌ها</h1>
-        {message && <p className="rounded-xl bg-blue-50 p-3">{message}</p>}
+        {message && <p role="status" aria-live="polite" className="rounded-xl bg-blue-50 p-3">{message}</p>}
+        {loading && <p role="status" aria-live="polite" className="rounded-xl bg-white p-3 text-sm text-gray-500">در حال دریافت دسته‌بندی‌ها...</p>}
 
         <form onSubmit={addCategory} className="rounded-2xl bg-white p-5 space-y-3">
           <h2 className="text-lg font-bold">ایجاد دسته یا زیردسته</h2>
@@ -163,7 +182,7 @@ export default function CategoryManager() {
             <option value="">دسته اصلی</option>
             {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <button className={btn}>ثبت دسته‌بندی</button>
+          <button type="submit" disabled={loading} className={btn + " min-h-11 disabled:cursor-not-allowed disabled:opacity-50"}>ثبت دسته‌بندی</button>
         </form>
 
         <form onSubmit={addAttribute} className="rounded-2xl bg-white p-5 space-y-3">
@@ -189,12 +208,12 @@ export default function CategoryManager() {
             <input type="checkbox" checked={required} onChange={e => setRequired(e.target.checked)} />
             این ویژگی اجباری باشد
           </label>
-          <button className={btn}>ثبت ویژگی</button>
+          <button type="submit" disabled={loading || !selected} className={btn + " min-h-11 disabled:cursor-not-allowed disabled:opacity-50"}>ثبت ویژگی</button>
         </form>
 
         <section className="space-y-3">
           <h2 className="text-xl font-black">دسته‌بندی‌های موجود</h2>
-          {categories.map(c => (
+          {!loading && categories.map(c => (
             <div key={c.id} className="rounded-2xl bg-white p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -295,7 +314,7 @@ export default function CategoryManager() {
       ))}
           </div>
     ))}
-    {categories.length === 0 && <p className="text-gray-500">هنوز دسته‌ای ثبت نشده است.</p>}
+    {!loading && categories.length === 0 && <p className="text-gray-500">هنوز دسته‌ای ثبت نشده است.</p>}
         </section>
       </div>
     </main>
