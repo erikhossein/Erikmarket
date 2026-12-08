@@ -17,6 +17,11 @@ export default function RegisterPage() {
     e.preventDefault();
     setError("");
 
+    if (!email.trim() && !phone.trim()) {
+      setError("برای ثبت‌نام، ایمیل یا شماره موبایل را وارد کن.");
+      return;
+    }
+
     if (password.length < 10) {
       setError("رمز عبور باید حداقل ۱۰ کاراکتر باشد.");
       return;
@@ -53,17 +58,17 @@ export default function RegisterPage() {
       <section style={styles.card}>
         <Link href="/" style={styles.logo}>Eriksport</Link>
         <h1 style={styles.heading}>ساخت حساب کاربری</h1>
-        <p style={styles.subtitle}>به خانواده اریک‌مارکت خوش آمدی.</p>
+        <p style={styles.subtitle}>به خانواده اریک‌اسپورت خوش آمدی.</p>
 
         <form onSubmit={handleSubmit} style={styles.form}>
           <label style={styles.label}>نام و نام خانوادگی</label>
           <input style={styles.input} value={name} onChange={(e) => setName(e.target.value)} placeholder="نام کامل" required />
 
           <label style={styles.label}>ایمیل</label>
-          <input style={styles.input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="example@email.com" required />
+          <input style={styles.input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="example@email.com" />
 
           <label style={styles.label}>شماره موبایل</label>
-          <input style={styles.input} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="شماره موبایل" />
+          <input style={styles.input} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="شماره موبایل (در صورت نداشتن ایمیل)" />
 
           <label style={styles.label}>رمز عبور</label>
           <input style={styles.input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="حداقل ۱۰ کاراکتر" minLength={10} required />
