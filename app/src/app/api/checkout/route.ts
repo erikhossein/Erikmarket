@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { parseCheckoutItems } from "@/lib/checkout-validation.mjs";
 import { normalizeCheckoutToken } from "@/lib/checkout-idempotency.mjs";
 
