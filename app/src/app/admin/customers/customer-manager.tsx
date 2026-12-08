@@ -37,16 +37,16 @@ export default function CustomerManager() {
         credentials: "include",
         cache: "no-store"
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
 
       if (!response.ok || !result.success) {
         throw new Error(result.message || "دریافت مشتریان ناموفق بود");
       }
 
-      setCustomers(result.customers || []);
+      setCustomers(Array.isArray(result.customers) ? result.customers : []);
       setMessage("");
-    } catch (error: any) {
-      setMessage(error.message || "خطا در دریافت اطلاعات");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "خطا در دریافت اطلاعات");
     } finally {
       setLoading(false);
     }
@@ -87,8 +87,8 @@ export default function CustomerManager() {
 
       setMessage(result.message);
       await load();
-    } catch (error: any) {
-      setMessage(error.message || "خطا در تغییر وضعیت");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "خطا در تغییر وضعیت");
     } finally {
       setBusy("");
     }
@@ -117,7 +117,7 @@ export default function CustomerManager() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-gray-50 p-4 md:p-8">
+    <main dir="rtl" aria-busy={loading || !!busy} className="min-h-screen bg-gray-50 p-4 md:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
 
         <header className="flex flex-wrap items-center justify-between gap-3">
@@ -137,7 +137,7 @@ export default function CustomerManager() {
             aria-label="به‌روزرسانی فهرست مشتریان"
             className={button + " bg-gray-900 text-white"}
           >
-            بروزرسانی
+            {loading ? "در حال بروزرسانی..." : "بروزرسانی"}
           </button>
         </header>
 
