@@ -65,7 +65,7 @@ export async function requestZibalPayment(input: {
     // A structured provider rejection is definitive: no payment session was created.
     throw new ZibalRequestRejectedError(data.message || undefined);
   }
-  if (data.result !== 100 || !Number.isSafeInteger(data.trackId) || !data.trackId) {
+  if (data.result !== 100 || !Number.isSafeInteger(data.trackId) || !data.trackId || data.trackId <= 0) {
     // Malformed or incomplete responses are ambiguous; the caller must not retry blindly.
     throw new Error("پاسخ زیبال برای درخواست پرداخت کامل نبود.");
   }
