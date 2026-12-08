@@ -14,7 +14,7 @@ async function getBrand(slug: string) {
         where: {
           status: "APPROVED",
           stock: { gt: 0 },
-          seller: { status: "APPROVED" },
+          seller: { status: "APPROVED", user: { status: "ACTIVE" } },
           category: { isActive: true },
         },
         include: { category: true, images: { orderBy: { sortOrder: "asc" } } },
