@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@/generated/prisma/client";
 import type { ProductImage } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
@@ -13,7 +14,7 @@ const maxSize = 5 * 1024 * 1024;
 function validImage(buffer: Buffer) {
   return (
     (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ||
-    (buffer[0] === 0x89 && buffer.toString("ascii", 1, 4) === "PNG") ||
+    (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) ||
     (buffer.toString("ascii", 0, 4) === "RIFF" &&
      buffer.toString("ascii", 8, 12) === "WEBP")
   );
@@ -46,6 +47,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
     const product = await prisma.product.findUnique({ where: { id } });
     if (!product) return NextResponse.json({ error: "محصول پیدا نشد" }, { status: 404 });
+
+    const contentLength = Number(request.headers.get("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > 52 * 1024 * 1024) {
+      return NextResponse.json({ error: "حجم درخواست آپلود بیش از حد مجاز است" }, { status: 413 });
+    }
 
     const form = await request.formData();
     const files = [...form.getAll("files"), ...form.getAll("file")].filter(
@@ -106,6 +112,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     await Promise.all(writtenFiles.map((filePath) => unlink(filePath).catch(() => {})));
     if (error instanceof Error && error.message === "PRODUCT_IMAGE_LIMIT") {
       return NextResponse.json({ error: "حداکثر ۲۰ تصویر برای هر محصول مجاز است" }, { status: 409 });
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return NextResponse.json({ error: "آپلود هم‌زمان دیگری در حال انجام است؛ دوباره تلاش کنید" }, { status: 409 });
     }
     console.error("PRODUCT_IMAGE_UPLOAD:", error);
     return NextResponse.json({ error: "خطا در آپلود تصاویر" }, { status: 500 });
