@@ -15,9 +15,9 @@ type User = {
 
 const menu = [
   { id: "overview", icon: "⌂", title: "داشبورد" },
-  { id: "orders", icon: "▣", title: "سفارش‌های من" },
-  { id: "addresses", icon: "⌖", title: "آدرس‌های من" },
-  { id: "favorites", icon: "♡", title: "علاقه‌مندی‌ها" },
+  { id: "orders", icon: "▣", title: "سفارش‌های من", href: "/account/orders" },
+  { id: "addresses", icon: "⌖", title: "آدرس‌های من", href: "/account/addresses" },
+  { id: "favorites", icon: "♡", title: "علاقه‌مندی‌ها", href: "/account/favorites" },
   { id: "profile", icon: "♙", title: "اطلاعات حساب" },
 ];
 
@@ -27,6 +27,10 @@ export default function AccountPage() {
   const [active, setActive] = useState("overview");
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [orderCount, setOrderCount] = useState<number | null>(null);
+  const [addressCount, setAddressCount] = useState<number | null>(null);
+  const [favoriteCount, setFavoriteCount] = useState<number | null>(null);
+  const [recentOrders, setRecentOrders] = useState<Array<{ id: string; orderNumber?: string; status: string; totalAmount: number | string; createdAt: string }>>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,6 +77,35 @@ export default function AccountPage() {
     }
   }
 
+  useEffect(() => {
+    let cancelled = false;
+    async function loadSummary() {
+      const requests = await Promise.allSettled([
+        fetch("/api/account/orders", { credentials: "include", cache: "no-store" }),
+        fetch("/api/address", { credentials: "include", cache: "no-store" }),
+        fetch("/api/favorites", { credentials: "include", cache: "no-store" }),
+      ]);
+      const [ordersResult, addressesResult, favoritesResult] = requests;
+      if (cancelled) return;
+      if (ordersResult.status === "fulfilled" && ordersResult.value.ok) {
+        const data = await ordersResult.value.json();
+        const orders = Array.isArray(data.orders) ? data.orders : [];
+        setOrderCount(orders.length);
+        setRecentOrders(orders.slice(0, 3));
+      }
+      if (addressesResult.status === "fulfilled" && addressesResult.value.ok) {
+        const data = await addressesResult.value.json();
+        setAddressCount(Array.isArray(data.addresses) ? data.addresses.length : 0);
+      }
+      if (favoritesResult.status === "fulfilled" && favoritesResult.value.ok) {
+        const data = await favoritesResult.value.json();
+        setFavoriteCount(Array.isArray(data.favorites) ? data.favorites.length : 0);
+      }
+    }
+    loadSummary();
+    return () => { cancelled = true; };
+  }, []);
+
   const activeTitle = menu.find((item) => item.id === active)?.title;
 
   if (loading) {
@@ -111,7 +144,7 @@ export default function AccountPage() {
   return (
     <main className="account" dir="rtl">
       <header className="topbar">
-        <Link className="brand" href="/">ERIK<span>MARKET</span></Link>
+        <Link className="brand" href="/">ERIK<span>SPORT</span></Link>
         <Link href="/" className="back">بازگشت به فروشگاه ←</Link>
       </header>
 
@@ -172,17 +205,17 @@ export default function AccountPage() {
               <div className="stats">
                 <div className="stat">
                   <span className="stat-icon">▣</span>
-                  <strong>۰</strong>
+                  <strong>{orderCount === null ? "—" : orderCount.toLocaleString("fa-IR")}</strong>
                   <span>سفارش‌های من</span>
                 </div>
                 <div className="stat">
                   <span className="stat-icon">♡</span>
-                  <strong>۰</strong>
+                  <strong>{favoriteCount === null ? "—" : favoriteCount.toLocaleString("fa-IR")}</strong>
                   <span>علاقه‌مندی‌ها</span>
                 </div>
                 <div className="stat">
                   <span className="stat-icon">⌖</span>
-                  <strong>۰</strong>
+                  <strong>{addressCount === null ? "—" : addressCount.toLocaleString("fa-IR")}</strong>
                   <span>آدرس‌های ذخیره‌شده</span>
                 </div>
               </div>
@@ -203,7 +236,13 @@ export default function AccountPage() {
                       </Link>
                     </>
                   )}
-                  {menu.slice(1).map((item) => (
+                  {menu.slice(1).map((item) => item.href ? (
+                    <Link key={item.id} href={item.href} className="quick-item">
+                      <span>{item.icon}</span>
+                      <strong>{item.title}</strong>
+                      <small>مشاهده و مدیریت ←</small>
+                    </Link>
+                  ) : (
                     <button key={item.id} onClick={() => setActive(item.id)} className="quick-item">
                       <span>{item.icon}</span>
                       <strong>{item.title}</strong>
@@ -218,12 +257,30 @@ export default function AccountPage() {
                   <h2>آخرین سفارش‌ها</h2>
                   <button onClick={() => setActive("orders")}>مشاهده همه</button>
                 </div>
-                <div className="empty">
-                  <div className="empty-icon">▣</div>
-                  <strong>هنوز سفارشی ثبت نکرده‌اید</strong>
-                  <p>بعد از خرید، وضعیت سفارش‌هایتان در این قسمت نمایش داده می‌شود.</p>
-                  <Link href="/">رفتن به فروشگاه</Link>
-                </div>
+                {recentOrders.length ? (
+                  <div className="recent-orders">
+                    {recentOrders.map((order) => (
+                      <div key={order.id} className="recent-order">
+                        <div>
+                          <strong>{order.orderNumber || "سفارش"}</strong>
+                          <small>{new Date(order.createdAt).toLocaleDateString("fa-IR")}</small>
+                        </div>
+                        <div className="recent-order-total">
+                          <strong>{Number(order.totalAmount).toLocaleString("fa-IR")} تومان</strong>
+                          <small>{order.status === "PENDING" ? "در انتظار تأیید" : order.status === "CONFIRMED" ? "تأییدشده" : order.status === "PROCESSING" ? "در حال آماده‌سازی" : order.status === "SHIPPED" ? "ارسال‌شده" : order.status === "DELIVERED" ? "تحویل‌شده" : order.status}</small>
+                        </div>
+                      </div>
+                    ))}
+                    <Link href="/account/orders" className="all-orders">مشاهده همه سفارش‌ها ←</Link>
+                  </div>
+                ) : (
+                  <div className="empty">
+                    <div className="empty-icon">▣</div>
+                    <strong>{orderCount === null ? "در حال دریافت سفارش‌ها..." : "هنوز سفارشی ثبت نکرده‌اید"}</strong>
+                    <p>بعد از خرید، وضعیت سفارش‌هایتان در این قسمت نمایش داده می‌شود.</p>
+                    <Link href="/products">رفتن به فروشگاه</Link>
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -379,6 +436,13 @@ export default function AccountPage() {
         .quick-item > span { color: #b58d4c; font-size: 23px; }
         .quick-item strong { font-size: 12px; }
         .quick-item small { color: #87958c; font-size: 10px; }
+        .recent-orders { display: grid; gap: 0; }
+        .recent-order { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 15px 4px; border-bottom: 1px solid #edf1ed; }
+        .recent-order > div { display: grid; gap: 6px; }
+        .recent-order strong { font-size: 12px; }
+        .recent-order small { color: #87958c; font-size: 10px; }
+        .recent-order-total { text-align: left; }
+        .all-orders { display: inline-block; margin-top: 15px; color: #26714e; font-size: 11px; font-weight: bold; text-decoration: none; }
         .empty { text-align: center; padding: 30px 12px; }
         .empty-icon { font-size: 38px; color: #b9c9bd; margin-bottom: 12px; }
         .empty strong { display: block; font-size: 13px; }
@@ -413,6 +477,7 @@ export default function AccountPage() {
           .stat strong { font-size: 19px; }
           .stat span:last-child { font-size: 9px; }
           .section-card { padding: 16px; }
+          .recent-order { align-items: flex-start; }
           .quick-grid { gap: 8px; }
           .quick-item { padding: 12px; }
           .profile-grid { grid-template-columns: 1fr; }
