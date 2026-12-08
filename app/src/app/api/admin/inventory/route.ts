@@ -40,7 +40,7 @@ export async function GET() {
         lowStock: products.filter(p => p.stock > 0 && p.stock <= 5).length,
         totalStock: products.reduce((sum, p) => sum + p.stock, 0)
       }
-    });
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch {
     return NextResponse.json({ success: false }, { status: 403 });
   }
