@@ -97,8 +97,8 @@ export default async function ProductPage({ params }: Props) {
             <span aria-current="page" className="font-bold text-[#435348]">{product.name}</span>
           </nav>
           <Link href="/products" className="inline-flex rounded-full border border-[#e9e7e1] bg-white px-4 py-2 text-xs font-bold text-[#59645b]">← بازگشت به فروشگاه</Link>
-          <div className="mt-7 grid gap-8 rounded-[2rem] border border-[#e9e7e1] bg-white p-4 sm:p-7 md:grid-cols-2">
-            <div className="overflow-hidden rounded-3xl bg-[#f0eee8]">
+          <div className="mt-7 grid min-w-0 gap-6 overflow-hidden rounded-[2rem] border border-[#e9e7e1] bg-white p-3 sm:gap-8 sm:p-7 md:grid-cols-2">
+            <div className="min-w-0 overflow-hidden rounded-3xl bg-[#f0eee8]">
               {product.images.length > 0 ? (
                 <div className="grid grid-cols-2 gap-2 p-2">
                   {product.images.map((image) => (
@@ -112,7 +112,7 @@ export default async function ProductPage({ params }: Props) {
             <section>
               <p className="text-sm text-gray-500">{product.category.name}</p>
               {product.brand && <p className="mt-1 text-sm text-gray-500">برند: <Link href={`/brands/${product.brand.slug}`} className="font-medium text-[var(--site-primary)] hover:underline">{product.brand.name}</Link></p>}
-              <h1 className="mt-3 text-3xl font-black leading-relaxed text-[#26372c] sm:text-4xl">{product.name}</h1>
+              <h1 className="mt-3 break-words text-2xl font-black leading-relaxed text-[#26372c] sm:text-4xl">{product.name}</h1>
               <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <p className="text-2xl font-black text-[#26372c]">
                   {Number(product.price).toLocaleString("fa-IR")} تومان
@@ -142,9 +142,9 @@ export default async function ProductPage({ params }: Props) {
                   <h2 className="mb-3 font-bold">مشخصات محصول</h2>
                   <div className="space-y-2">
                     {product.attributeValues.map((item) => (
-                      <div key={item.id} className="flex justify-between rounded-lg bg-white p-3 text-sm">
+                      <div key={item.id} className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1 rounded-lg bg-white p-3 text-sm">
                         <span className="text-gray-500">{item.attribute.name}</span>
-                        <span className="font-medium">{item.value}</span>
+                        <span className="min-w-0 max-w-full break-words text-left font-medium">{item.value}</span>
                       </div>
                     ))}
                   </div>
