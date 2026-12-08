@@ -36,6 +36,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           { name: { contains: search, mode: "insensitive" } },
           { description: { contains: search, mode: "insensitive" } },
           { sku: { contains: search, mode: "insensitive" } },
+          { brand: { is: { name: { contains: search, mode: "insensitive" } } } },
         ] } : {}),
       },
       include: { category: true, brand: true, images: { orderBy: { sortOrder: "asc" } } },
@@ -89,8 +90,9 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                     <div className="relative aspect-[4/4.7] overflow-hidden bg-[#f0eee8]">
                       {product.images[0]?.url ? <img src={product.images[0].url} alt={product.images[0].altText || product.name} className="h-full w-full object-cover transition duration-500 hover:scale-105" /> : <div className="flex h-full items-center justify-center text-xs text-[#9a9d96]">تصویر محصول</div>}
                       {product.stock <= 3 ? <span className="absolute right-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-bold text-[#a36c58]">تعداد محدود</span> : null}
+                      {product.compareAtPrice && Number(product.compareAtPrice) > Number(product.price) ? <span className="absolute left-3 top-3 rounded-full bg-[#a65343] px-3 py-1.5 text-[10px] font-bold text-white">پیشنهاد ویژه</span> : null}
                     </div>
-                    <div className="p-4 sm:p-5"><p className="text-[11px] text-[#969a93]">{product.category.name}</p>{product.brand ? <p className="mt-1 text-[11px] text-[#969a93]">{product.brand.name}</p> : null}<h3 className="mt-2 line-clamp-2 min-h-12 text-sm font-bold leading-6 text-[#29352c]">{product.name}</h3><p className="mt-3 text-sm font-black text-[#26372c]">{Number(product.price).toLocaleString("fa-IR")} <span className="text-[10px] font-medium text-[#8b9189]">تومان</span></p></div>
+                    <div className="p-4 sm:p-5"><p className="text-[11px] text-[#969a93]">{product.category.name}</p>{product.brand ? <p className="mt-1 text-[11px] text-[#969a93]">{product.brand.name}</p> : null}<h3 className="mt-2 line-clamp-2 min-h-12 text-sm font-bold leading-6 text-[#29352c]">{product.name}</h3><div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1"><p className="text-sm font-black text-[#26372c]">{Number(product.price).toLocaleString("fa-IR")} <span className="text-[10px] font-medium text-[#8b9189]">تومان</span></p>{product.compareAtPrice && Number(product.compareAtPrice) > Number(product.price) ? <del className="text-[11px] text-[#a0a49d]">{Number(product.compareAtPrice).toLocaleString("fa-IR")}</del> : null}</div></div>
                   </Link>
                 ))}
               </div>
