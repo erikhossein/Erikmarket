@@ -13,6 +13,7 @@ export type ZibalApiResponse = {
   trackId?: number;
   refNumber?: string | number;
   amount?: number;
+  orderId?: string;
   paidAt?: string;
 };
 
