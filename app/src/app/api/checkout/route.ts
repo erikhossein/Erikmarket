@@ -23,10 +23,29 @@ export async function POST(request: Request) {
     const shippingId = typeof input.shippingId === "string" ? input.shippingId : "";
     const checkoutToken = normalizeCheckoutToken(input.checkoutToken);
 
-    if (!addressId || !shippingId || !checkoutToken) {
-      return NextResponse.json({ error: "اطلاعات سفارش یا شناسه یکتای ثبت معتبر نیست." }, { status: 400 });
+    if (!checkoutToken) {
+      return NextResponse.json({ error: "شناسه یکتای ثبت سفارش معتبر نیست." }, { status: 400 });
     }
     idempotencyContext = { userId: session.userId, checkoutToken };
+
+    // Resolve a previously committed attempt before validating mutable checkout
+    // options or cart contents. A retry must return its original order even if
+    // an address or shipping method has since changed or been deactivated.
+    const previousOrder = await prisma.order.findFirst({
+      where: { userId: session.userId, checkoutToken },
+      select: { id: true, orderNumber: true, totalAmount: true },
+    });
+    if (previousOrder) {
+      return NextResponse.json({
+        success: true,
+        message: "این سفارش قبلاً ثبت شده است.",
+        order: previousOrder,
+      });
+    }
+
+    if (!addressId || !shippingId) {
+      return NextResponse.json({ error: "آدرس و روش ارسال را انتخاب کنید." }, { status: 400 });
+    }
 
     const quantities = parseCheckoutItems(input.items);
     if (!quantities) {
