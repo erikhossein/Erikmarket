@@ -376,12 +376,7 @@ export async function PATCH(request: Request) {
           { status: 409 }
         );
       }
-      if (error.message === "PAYOUT_EXCEEDS_EARNED_BALANCE") {
-        return NextResponse.json(
-          { success: false, message: "مبلغ این تسویه از مانده قابل پرداخت فروشنده بیشتر است؛ وضعیت درآمد و تسویه‌های دیگر را بررسی کنید" },
-          { status: 409 }
-        );
-      }
+
     }
 
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
