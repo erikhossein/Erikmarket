@@ -16,7 +16,7 @@ export async function GET() {
       configured: Boolean(process.env.ZIBAL_MERCHANT?.trim()),
       provider: "Zibal",
       integrationStatus: "NOT_CONNECTED",
-    });
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: message === "UNAUTHORIZED" ? 401 : 403 });
