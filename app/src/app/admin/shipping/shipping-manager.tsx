@@ -123,12 +123,16 @@ export default function ShippingManager() {
       </div>
 
       {(error || message) && (
-        <div className={`rounded-xl p-3 text-sm ${error ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>
+        <div
+          role={error ? "alert" : "status"}
+          aria-live={error ? "assertive" : "polite"}
+          className={`rounded-xl p-3 text-sm ${error ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}
+        >
           {error || message}
         </div>
       )}
 
-      <form onSubmit={save} className="space-y-4 rounded-2xl border bg-white p-5 shadow-sm">
+      <form onSubmit={save} aria-busy={saving} className="space-y-4 rounded-2xl border bg-white p-4 sm:p-5 shadow-sm">
         <h2 className="font-bold">{editing ? "ویرایش روش ارسال" : "افزودن روش ارسال جدید"}</h2>
 
         <div className="grid gap-4 md:grid-cols-2">
@@ -157,14 +161,14 @@ export default function ShippingManager() {
             <input type="number" value={form.sortOrder} onChange={e => setForm({ ...form, sortOrder: e.target.value })} className="w-full rounded-lg border p-3" />
           </label>
 
-          <label className="flex items-center gap-2 pt-6 text-sm">
+          <label className="flex min-h-11 items-center gap-2 text-sm md:pt-6">
             <input type="checkbox" checked={form.isActive} onChange={e => setForm({ ...form, isActive: e.target.checked })} />
             فعال باشد
           </label>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button disabled={saving} className="rounded-lg bg-gray-900 px-6 py-3 text-white disabled:opacity-50">
+          <button type="submit" disabled={saving} className="min-h-11 rounded-lg bg-gray-900 px-6 py-3 text-white disabled:cursor-not-allowed disabled:opacity-50">
             {saving ? "در حال ذخیره..." : editing ? "ذخیره تغییرات" : "افزودن روش ارسال"}
           </button>
           {editing && <button type="button" onClick={reset} className="rounded-lg border px-5 py-3">انصراف</button>}
@@ -174,20 +178,21 @@ export default function ShippingManager() {
       <div className="overflow-hidden rounded-2xl border bg-white shadow-sm">
         <div className="border-b p-5 font-bold">روش‌های ارسال ثبت‌شده</div>
         {loading ? (
-          <p className="p-6 text-center text-gray-500">در حال بارگذاری...</p>
+          <p role="status" aria-live="polite" className="p-6 text-center text-gray-500">در حال بارگذاری...</p>
         ) : methods.length === 0 ? (
           <p className="p-6 text-center text-gray-500">هنوز روش ارسالی ثبت نشده است.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-right text-sm">
+              <caption className="sr-only">فهرست روش‌های ارسال و عملیات مدیریتی</caption>
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="p-4">نام روش</th>
-                  <th className="p-4">کد</th>
-                  <th className="p-4">هزینه (تومان)</th>
-                  <th className="p-4">زمان تحویل</th>
-                  <th className="p-4">وضعیت</th>
-                  <th className="p-4">عملیات</th>
+                  <th scope="col" className="p-4">نام روش</th>
+                  <th scope="col" className="p-4">کد</th>
+                  <th scope="col" className="p-4">هزینه (تومان)</th>
+                  <th scope="col" className="p-4">زمان تحویل</th>
+                  <th scope="col" className="p-4">وضعیت</th>
+                  <th scope="col" className="p-4">عملیات</th>
                 </tr>
               </thead>
               <tbody>
@@ -203,8 +208,8 @@ export default function ShippingManager() {
                       </span>
                     </td>
                     <td className="whitespace-nowrap p-4">
-                      <button onClick={() => edit(method)} className="ml-3 text-blue-600">ویرایش</button>
-                      <button onClick={() => remove(method.id)} className="text-red-600">حذف</button>
+                      <button type="button" onClick={() => edit(method)} aria-label={`ویرایش روش ارسال ${method.name}`} className="ml-3 min-h-10 px-2 text-blue-600">ویرایش</button>
+                      <button type="button" onClick={() => remove(method.id)} aria-label={`حذف روش ارسال ${method.name}`} className="min-h-10 px-2 text-red-600">حذف</button>
                     </td>
                   </tr>
                 ))}
