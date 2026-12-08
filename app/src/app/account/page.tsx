@@ -160,6 +160,9 @@ export default function AccountPage() {
           <nav className="navigation">
             {user.role === "SELLER" && (
               <>
+                <Link href="/account/seller" className="nav-item">
+                  <span className="nav-icon">▦</span> داشبورد فروشنده
+                </Link>
                 <Link href="/account/seller-orders" className="nav-item">
                   <span className="nav-icon">📦</span> سفارش‌های فروشگاه
                 </Link>
@@ -233,6 +236,9 @@ export default function AccountPage() {
                 <div className="quick-grid">
                   {user.role === "SELLER" && (
                     <>
+                      <Link href="/account/seller" className="quick-item">
+                        <span>▦</span><strong>داشبورد فروشنده</strong><small>نمای کلی فروشگاه و عملکرد ←</small>
+                      </Link>
                       <Link href="/account/seller-orders" className="quick-item">
                         <span>📦</span><strong>سفارش‌های فروشگاه من</strong><small>مشاهده سفارش‌های مشتریان ←</small>
                       </Link>
