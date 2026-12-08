@@ -6,10 +6,12 @@ type SellerPerformance = {
   orderCount: number;
   itemCount: number;
   quantitySold: number;
-  grossSales: number;
-  commissionTotal: number;
-  sellerEarnings: number;
-  averageOrderValue: number;
+  grossSales: string | number;
+  commissionTotal: string | number;
+  sellerEarnings: string | number;
+  sellerRefunded: string | number;
+  netSellerEarnings: string | number;
+  averageOrderValue: string | number;
   orderStatuses: Record<string, number>;
   payouts: Array<{ status: string; amount: number; count: number }>;
 };
@@ -353,10 +355,12 @@ export default function SellerManager() {
                       ["تعداد سفارش", performance[seller.id].orderCount],
                       ["تعداد اقلام", performance[seller.id].itemCount],
                       ["تعداد واحد فروخته‌شده", performance[seller.id].quantitySold],
-                      ["فروش ناخالص", performance[seller.id].grossSales.toLocaleString("fa-IR")],
-                      ["کمیسیون محاسبه‌شده", performance[seller.id].commissionTotal.toLocaleString("fa-IR")],
-                      ["سهم فروشنده", performance[seller.id].sellerEarnings.toLocaleString("fa-IR")],
-                      ["میانگین ارزش سفارش", Math.round(performance[seller.id].averageOrderValue).toLocaleString("fa-IR")]
+                      ["فروش ناخالص", Number(performance[seller.id].grossSales).toLocaleString("fa-IR")],
+                      ["کمیسیون محاسبه‌شده", Number(performance[seller.id].commissionTotal).toLocaleString("fa-IR")],
+                      ["سهم ناخالص فروشنده", Number(performance[seller.id].sellerEarnings).toLocaleString("fa-IR")],
+                      ["بازپرداخت کسرشده", Number(performance[seller.id].sellerRefunded).toLocaleString("fa-IR")],
+                      ["سهم خالص فروشنده", Number(performance[seller.id].netSellerEarnings).toLocaleString("fa-IR")],
+                      ["میانگین ارزش سفارش", Math.round(Number(performance[seller.id].averageOrderValue)).toLocaleString("fa-IR")]
                     ].map(([label, value]) => (
                       <div key={String(label)} className="rounded-lg bg-gray-50 p-2">
                         <p className="text-xs text-gray-500">{label}</p>
