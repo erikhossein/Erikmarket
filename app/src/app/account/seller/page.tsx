@@ -7,6 +7,7 @@ type SellerOrder = {
   id: string;
   orderNumber: string;
   status: string;
+  sellerCanManage: boolean;
   createdAt: string;
   items: Array<{ productName: string; quantity: number; sellerAmount: string | number }>;
 };
@@ -64,7 +65,7 @@ export default function SellerDashboardPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const needsAction = orders.filter((order) => ["CONFIRMED", "PROCESSING"].includes(order.status)).length;
+  const needsAction = orders.filter((order) => order.sellerCanManage && ["CONFIRMED", "PROCESSING"].includes(order.status)).length;
   const delivered = orders.filter((order) => order.status === "DELIVERED").length;
 
   return (
