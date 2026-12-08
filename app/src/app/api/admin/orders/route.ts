@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
-import { blocksOrderCancellation } from "@/lib/order-payment-guards.mjs";
+import { blocksOrderCancellation, blocksOrderConfirmation } from "@/lib/order-payment-guards.mjs";
 
 const orderStatuses =
   Prisma.dmmf.datamodel.enums
@@ -122,6 +122,10 @@ export async function PATCH(request: Request) {
         throw new Error("PAYMENT_REQUIRES_RECONCILIATION");
       }
 
+      if (newStatus === "CONFIRMED" && blocksOrderConfirmation(current.payments)) {
+        throw new Error("PAYMENT_REQUIRES_RECONCILIATION");
+      }
+
       const changed = await tx.order.updateMany({
         where: { id: orderId, status: current.status },
         data: {
@@ -235,7 +239,7 @@ export async function PATCH(request: Request) {
 
     if (error instanceof Error && error.message === "PAYMENT_REQUIRES_RECONCILIATION") {
       return NextResponse.json(
-        { success: false, message: "این سفارش پرداخت موفق یا درگاه نامشخص دارد؛ ابتدا وضعیت مالی آن باید تطبیق داده شود." },
+        { success: false, message: "وضعیت پرداخت سفارش هنوز قطعی نیست؛ ابتدا پرداخت را تطبیق دهید و سپس سفارش را تأیید یا لغو کنید." },
         { status: 409 }
       );
     }
