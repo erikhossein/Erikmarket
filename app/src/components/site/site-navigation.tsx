@@ -16,30 +16,52 @@ export default async function SiteNavigation() {
     { id: "home-categories", label: "دسته‌بندی‌ها", url: "/#categories", target: "_self", children: [] },
     { id: "home-new", label: "تازه‌ها", url: "/#products", target: "_self", children: [] },
   ];
+
   return (
-    <nav dir="rtl" aria-label="منوی اصلی" className="sticky top-0 z-40 w-full border-b border-[#e9e7e1] bg-[#faf9f6]/95 px-4 py-3 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-3">
-        <Link href="/" className="flex min-w-0 max-w-[48vw] shrink items-center gap-2 text-base font-black tracking-tight text-[#26372c] sm:max-w-none sm:gap-3 sm:text-xl">
-          {logoUrl ? <img src={logoUrl} alt={siteName} className="h-10 w-auto max-w-36 object-contain" /> : <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#26372c] text-lg text-white">E</span>}
-          <span className="truncate">{siteName}</span>
-        </Link>
-        <div className="order-3 flex w-full min-w-0 items-center justify-start gap-5 overflow-x-auto overscroll-x-contain whitespace-nowrap pb-2 sm:order-2 sm:w-auto sm:justify-center sm:pb-0">
+    <header dir="rtl" className="sticky top-0 z-40 w-full border-b border-neutral-200/80 bg-white/95 shadow-[0_4px_24px_rgba(0,0,0,0.035)] backdrop-blur-xl">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="flex min-h-[76px] items-center gap-3 sm:gap-6">
+          <Link href="/" className="flex shrink-0 items-center gap-2.5 text-lg font-black tracking-tight text-neutral-950 sm:text-xl">
+            {logoUrl ? <img src={logoUrl} alt={siteName} className="h-10 w-auto max-w-32 object-contain" /> : <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-neutral-950 text-lg font-black text-white"><span className="text-[#e11d48]">E</span></span>}
+            <span className="hidden min-[380px]:inline">{siteName}</span>
+          </Link>
+
+          <form action="/products" role="search" aria-label="جستجوی محصولات" className="hidden min-w-0 flex-1 items-center rounded-full border border-neutral-200 bg-neutral-50 p-1.5 transition focus-within:border-neutral-400 focus-within:bg-white md:flex">
+            <span className="px-3 text-lg text-neutral-400" aria-hidden>⌕</span>
+            <input name="search" type="search" placeholder="دنبال چه چیزی می‌گردی؟ نام محصول یا برند..." className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-neutral-800 outline-none placeholder:text-neutral-400" />
+            <button className="rounded-full bg-neutral-950 px-6 py-2.5 text-xs font-bold text-white transition hover:bg-[#e11d48]">جستجو</button>
+          </form>
+
+          <div className="mr-auto flex shrink-0 items-center gap-2">
+            <Link href="/account" aria-label="حساب کاربری" className="flex h-10 items-center gap-2 rounded-full border border-neutral-200 px-3 text-xs font-bold text-neutral-700 transition hover:border-neutral-950 hover:text-neutral-950">
+              <span className="text-base" aria-hidden>♙</span><span className="hidden sm:inline">حساب من</span>
+            </Link>
+            <Link href="/cart" aria-label="سبد خرید" className="flex h-10 items-center gap-2 rounded-full bg-neutral-950 px-3.5 text-xs font-bold text-white transition hover:bg-[#e11d48] sm:px-4">
+              <span className="text-base" aria-hidden>▢</span><span>سبد خرید</span>
+            </Link>
+          </div>
+        </div>
+
+        <form action="/products" role="search" aria-label="جستجوی محصولات" className="mb-3 flex items-center rounded-full border border-neutral-200 bg-neutral-50 p-1 md:hidden">
+          <span className="px-3 text-lg text-neutral-400" aria-hidden>⌕</span>
+          <input name="search" type="search" placeholder="جستجوی محصول یا برند..." className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-xs outline-none placeholder:text-neutral-400" />
+          <button className="rounded-full bg-neutral-950 px-4 py-2.5 text-[11px] font-bold text-white">جستجو</button>
+        </form>
+
+        <nav aria-label="منوی اصلی" className="hidden min-h-11 items-center gap-8 border-t border-neutral-100 md:flex">
           {items.map(item => (
-            <div key={item.id} className="group relative">
-              <Link href={item.url} target={item.target} rel={item.target === "_blank" ? "noopener noreferrer" : undefined} className="text-xs font-bold text-[#59645b] transition hover:text-[#a36c58] sm:text-sm">{item.label}</Link>
+            <div key={item.id} className="group relative flex h-11 items-center">
+              <Link href={item.url} target={item.target} rel={item.target === "_blank" ? "noopener noreferrer" : undefined} className="text-xs font-bold text-neutral-600 transition hover:text-[#e11d48]">{item.label}</Link>
               {item.children.length > 0 ? (
-                <div className="absolute right-0 top-full z-50 hidden min-w-44 rounded-2xl border border-[#e9e7e1] bg-white p-3 shadow-xl group-hover:block group-focus-within:block">
-                  {item.children.map(child => <Link key={child.id} href={child.url} target={child.target} rel={child.target === "_blank" ? "noopener noreferrer" : undefined} className="block rounded-lg px-3 py-2 text-sm text-[#59645b] hover:bg-[#f5f4ef]">{child.label}</Link>)}
+                <div className="absolute right-0 top-full z-50 hidden min-w-48 rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl group-hover:block group-focus-within:block">
+                  {item.children.map(child => <Link key={child.id} href={child.url} target={child.target} rel={child.target === "_blank" ? "noopener noreferrer" : undefined} className="block rounded-xl px-3 py-2.5 text-xs text-neutral-600 transition hover:bg-neutral-50 hover:text-[#e11d48]">{child.label}</Link>)}
                 </div>
               ) : null}
             </div>
           ))}
-        </div>
-        <div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-3 sm:gap-2">
-          <Link href="/account" aria-label="حساب کاربری" className="flex h-10 items-center gap-1.5 rounded-full border border-[#e3e2da] px-2.5 text-[11px] font-bold text-[#435348] transition hover:bg-white sm:gap-2 sm:px-3 sm:text-xs"><span className="text-base">♙</span><span className="hidden sm:inline">حساب من</span></Link>
-          <Link href="/cart" aria-label="سبد خرید" className="flex h-10 items-center gap-1.5 rounded-full bg-[#26372c] px-3 text-[11px] font-bold text-white transition hover:bg-[#354a3b] sm:gap-2 sm:px-4 sm:text-xs"><span className="text-base">▢</span><span>سبد خرید</span></Link>
-        </div>
+          <span className="mr-auto text-[11px] font-medium text-neutral-400">انتخاب متفاوت، خرید مطمئن</span>
+        </nav>
       </div>
-    </nav>
+    </header>
   );
 }
