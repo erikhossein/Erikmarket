@@ -48,6 +48,12 @@ export default async function SiteNavigation() {
           <button className="rounded-full bg-neutral-950 px-4 py-2.5 text-[11px] font-bold text-white">جستجو</button>
         </form>
 
+        <nav aria-label="منوی اصلی موبایل" className="-mx-4 flex min-h-11 items-center gap-6 overflow-x-auto border-t border-neutral-100 px-4 md:hidden">
+          {items.map(item => (
+            <Link key={item.id} href={item.url} target={item.target} rel={item.target === "_blank" ? "noopener noreferrer" : undefined} className="shrink-0 py-3 text-xs font-bold text-neutral-600 transition hover:text-[#e11d48]">{item.label}</Link>
+          ))}
+        </nav>
+
         <nav aria-label="منوی اصلی" className="hidden min-h-11 items-center gap-8 border-t border-neutral-100 md:flex">
           {items.map(item => (
             <div key={item.id} className="group relative flex h-11 items-center">
