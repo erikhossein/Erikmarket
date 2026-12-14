@@ -90,7 +90,7 @@ export default function RegisterPage() {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: { minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "#f8fafc", fontFamily: "Arial, sans-serif" },
+  page: { minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "#f8fafc", fontFamily: "var(--font-vazirmatn), Tahoma, Arial, sans-serif" },
   card: { width: "100%", maxWidth: 430, background: "#fff", padding: "clamp(20px, 6vw, 32px)", borderRadius: 20, boxShadow: "0 12px 45px #172b1712" },
   logo: { display: "block", textAlign: "center", color: "#111827", fontSize: 28, fontWeight: 900, textDecoration: "none" },
   heading: { textAlign: "center", color: "#111827", marginTop: 28 },
