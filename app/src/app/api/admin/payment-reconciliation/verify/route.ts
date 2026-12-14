@@ -99,7 +99,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: "مبلغ پرداخت ترب‌پی با مبلغ سفارش یکسان نیست؛ بررسی دستی لازم است." }, { status: 409 });
       }
       const verified = await verifyTorobPayPayment(payment.referenceId);
-      if (getTorobPayVerificationDecision(verified, Number(payment.amount) * 10, payment.order.orderNumber) !== "SETTLE") {
+      if (getTorobPayVerificationDecision(verified, Number(payment.amount) * 10, payment.transactionId || "") !== "SETTLE") {
         return NextResponse.json({ success: true, finalStatus: "PENDING", message: "پاسخ تأیید ترب‌پی با سفارش تطبیق ندارد؛ پرداخت برای بررسی دستی باقی ماند." });
       }
       const settled = await settleTorobPayPayment(payment.referenceId);
@@ -111,18 +111,18 @@ export async function POST(request: Request) {
         const current = await tx.payment.findUnique({ where: { id: payment.id }, include: { order: { include: { payments: true } } } });
         if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
         if (current.status === "SUCCESS") return "SUCCESS" as const;
-        if (current.status !== "PENDING" || current.gateway !== "TOROBPAY" || current.referenceId !== payment.referenceId ||
+        if (current.status !== "PENDING" || current.gateway !== "TOROBPAY" || current.referenceId !== payment.referenceId || current.transactionId !== payment.transactionId ||
           current.order.status !== "PENDING" || current.order.payments.some((item) => item.id !== current.id && item.status === "SUCCESS")) return "PENDING" as const;
         const changed = await tx.payment.updateMany({
-          where: { id: current.id, status: "PENDING", gateway: "TOROBPAY", referenceId: payment.referenceId },
-          data: { status: "SUCCESS", transactionId: providerTransactionId == null ? null : String(providerTransactionId), paidAt: new Date() },
+          where: { id: current.id, status: "PENDING", gateway: "TOROBPAY", referenceId: payment.referenceId, transactionId: payment.transactionId },
+          data: { status: "SUCCESS", paidAt: new Date() },
         });
         if (changed.count !== 1) return "PENDING" as const;
         const orderChanged = await tx.order.updateMany({ where: { id: current.orderId, status: "PENDING" }, data: { status: "CONFIRMED" } });
         if (orderChanged.count !== 1) throw new Error("ORDER_STATUS_CHANGED_DURING_TOROBPAY_RECONCILIATION");
         await tx.adminLog.create({
           data: { actorId: admin.id, action: "TOROBPAY_PAYMENT_RECONCILED", targetType: "Payment", targetId: payment.id,
-            details: { orderNumber: payment.order.orderNumber, finalStatus: "SUCCESS", performedAt: new Date().toISOString() } },
+            details: { orderNumber: payment.order.orderNumber, providerTransactionId: providerTransactionId == null ? null : String(providerTransactionId), finalStatus: "SUCCESS", performedAt: new Date().toISOString() } },
         });
         return "SUCCESS" as const;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
