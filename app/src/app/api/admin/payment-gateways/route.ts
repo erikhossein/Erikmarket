@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     }
     const gateway = await prisma.paymentGateway.upsert({
       where: { code },
-      create: { name: PROVIDERS[code].name, code, isActive: true, isTest: true },
+      create: { name: PROVIDERS[code].name, code, isActive: true, isTest: code === "ZIBAL" },
       update: { name: PROVIDERS[code].name, isActive: true },
       select: { id: true, name: true, code: true, isActive: true, isTest: true },
     });
