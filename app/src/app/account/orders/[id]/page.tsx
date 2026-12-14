@@ -125,7 +125,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                       </div>
                       <p className="mt-2">مبلغ: {Number(payment.amount).toLocaleString("fa-IR")} تومان</p>
                       {payment.gateway && <p className="mt-1">درگاه: {payment.gateway}</p>}
-                      {payment.referenceId && <p className="mt-1">شماره پیگیری درگاه: {payment.referenceId}</p>}
+                      {payment.referenceId && payment.gateway !== "TOROBPAY" && <p className="mt-1">شماره پیگیری درگاه: {payment.referenceId}</p>}
                       {payment.transactionId && <p className="mt-1">شناسه تراکنش: {payment.transactionId}</p>}
                       {payment.paidAt && <p className="mt-1">زمان پرداخت: {new Date(payment.paidAt).toLocaleString("fa-IR")}</p>}
                     </div>
