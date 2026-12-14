@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isValidCheckoutCart } from "@/lib/checkout-validation.mjs";
 import Link from "next/link";
+import CheckoutOrderSummary from "./checkout-order-summary";
 
 type Address = {
   id: string;
@@ -187,6 +188,8 @@ export default function CheckoutClient() {
             </label>
           ))}
         </section>
+
+        <CheckoutOrderSummary shippingPrice={shipping.find((method) => method.id === shippingId)?.price ?? 0} />
 
         {error && <p role="alert" aria-live="assertive" className="mb-4 rounded-xl bg-red-50 p-4 text-sm leading-7 text-red-700">{error}</p>}
 
