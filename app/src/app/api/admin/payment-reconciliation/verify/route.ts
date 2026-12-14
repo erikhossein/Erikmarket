@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/permissions";
 import { inquireZibalPayment, tomanToRial, verifyZibalPayment } from "@/lib/zibal";
 import { getZibalInquiryDecision, getZibalVerificationDecision } from "@/lib/zibal-verification.mjs";
 import { settleTorobPayPayment, verifyTorobPayPayment } from "@/lib/torobpay";
+import { getTorobPaySettlementDecision, getTorobPayVerificationDecision } from "@/lib/torobpay-verification.mjs";
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -98,21 +99,14 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: "مبلغ پرداخت ترب‌پی با مبلغ سفارش یکسان نیست؛ بررسی دستی لازم است." }, { status: 409 });
       }
       const verified = await verifyTorobPayPayment(payment.referenceId);
-      if (verified.successful !== true) return NextResponse.json({ success: true, finalStatus: "PENDING", message: "ترب‌پی هنوز تأیید قطعی پرداخت را اعلام نکرده است." });
-      const verifiedOrderId = verified.response?.transactionId;
-      if (verifiedOrderId !== undefined && String(verifiedOrderId) !== payment.order.orderNumber) {
-        return NextResponse.json({ success: true, finalStatus: "PENDING", message: "شناسه سفارش در پاسخ ترب‌پی مطابقت ندارد؛ پرداخت برای بررسی دستی باقی ماند." });
-      }
-      const verifiedAmount = verified.response?.amount;
-      if (verifiedAmount !== undefined && Number(verifiedAmount) !== Number(payment.amount) * 10) {
-        return NextResponse.json({ success: true, finalStatus: "PENDING", message: "مبلغ اعلام‌شده توسط ترب‌پی مطابقت ندارد؛ پرداخت برای بررسی دستی باقی ماند." });
+      if (getTorobPayVerificationDecision(verified, Number(payment.amount) * 10, payment.order.orderNumber) !== "SETTLE") {
+        return NextResponse.json({ success: true, finalStatus: "PENDING", message: "پاسخ تأیید ترب‌پی با سفارش تطبیق ندارد؛ پرداخت برای بررسی دستی باقی ماند." });
       }
       const settled = await settleTorobPayPayment(payment.referenceId);
-      if (settled.successful !== true) return NextResponse.json({ success: true, finalStatus: "PENDING", message: "تأیید اولیه انجام شد اما تسویه ترب‌پی قطعی نیست؛ وضعیت پرداخت تغییر نکرد." });
-      const providerTransactionId = settled.response?.transactionId;
-      if (providerTransactionId !== undefined && String(providerTransactionId).trim().length > 128) {
-        return NextResponse.json({ success: true, finalStatus: "PENDING", message: "شناسه تراکنش ترب‌پی معتبر نیست؛ بررسی دستی لازم است." });
+      if (getTorobPaySettlementDecision(settled) !== "SETTLE") {
+        return NextResponse.json({ success: true, finalStatus: "PENDING", message: "تأیید اولیه انجام شد اما تسویه ترب‌پی قطعی نیست؛ وضعیت پرداخت تغییر نکرد." });
       }
+      const providerTransactionId = settled.response?.transactionId;
       const finalStatus = await prisma.$transaction(async (tx) => {
         const current = await tx.payment.findUnique({ where: { id: payment.id }, include: { order: { include: { payments: true } } } });
         if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
