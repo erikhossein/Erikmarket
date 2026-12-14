@@ -26,7 +26,6 @@ const defaults: Settings = {
 
 const presets = [
   { name: "Eriksport", primary: "#111827", secondary: "#ffffff", accent: "#e11d48" },
-  { name: "Eriksport روشن", primary: "#ffffff", secondary: "#111827", accent: "#e11d48" },
 ];
 
 export default function AppearanceManager() {
