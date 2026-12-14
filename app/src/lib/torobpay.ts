@@ -67,6 +67,7 @@ export function tomanToTorobPayRial(amountToman: number) {
 export async function requestTorobPayPayment(input: {
   amountRial: number;
   orderNumber: string;
+  transactionId: string;
   callbackUrl: string;
   mobile: string;
   fullName: string;
@@ -74,31 +75,39 @@ export async function requestTorobPayPayment(input: {
   city: string;
   address: string;
   postalCode: string;
+  subtotalRial: number;
+  shippingRial: number;
   items: Array<{ id: string; name: string; count: number; amountRial: number }>;
 }) {
   const token = await getAccessToken();
   const paymentData = {
     amount: input.amountRial,
-    mobile: input.mobile,
-    returnURL: input.callbackUrl,
-    transactionId: input.orderNumber,
     paymentMethodTypeDto: "ONLINE_CREDIT",
+    returnURL: input.callbackUrl,
+    transactionId: input.transactionId,
+    mobile: input.mobile,
+    address: input.address,
+    postalCode: input.postalCode,
+    name_full_customer: input.fullName,
+    city: input.city,
+    province: input.province,
+    number_phone_registration: input.mobile,
     cartList: [{
-      cart_id: input.orderNumber,
-      total_amount: input.amountRial,
+      cartId: input.orderNumber,
+      totalAmount: input.subtotalRial,
+      taxAmount: 0,
+      shippingAmount: input.shippingRial,
+      isTaxIncluded: false,
+      isShipmentIncluded: false,
       cartItems: input.items.map((item) => ({
-        item_id: item.id,
+        id: item.id,
         name: item.name.slice(0, 200),
         count: item.count,
         amount: item.amountRial,
         category: "general",
+        commissionType: "0",
       })),
     }],
-    fullName: input.fullName,
-    province: input.province,
-    city: input.city,
-    address: input.address,
-    postalCode: input.postalCode,
   };
   const data = await torobPost("/api/online/payment/v1/token", token, paymentData);
   const paymentPageUrl = data.response?.paymentPageUrl;
