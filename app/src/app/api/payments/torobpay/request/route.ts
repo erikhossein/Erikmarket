@@ -71,7 +71,10 @@ export async function POST(request: Request) {
       return {
         paymentId,
         orderNumber: order.orderNumber,
+        transactionId: `${Date.now()}_${order.id}`,
         amountRial: tomanToTorobPayRial(Number(order.totalAmount)),
+        subtotalRial: tomanToTorobPayRial(Number(order.subtotal)),
+        shippingRial: Number(order.shippingAmount) > 0 ? tomanToTorobPayRial(Number(order.shippingAmount)) : 0,
         address,
         items: order.items.map((item) => ({
           id: item.productId,
@@ -89,6 +92,9 @@ export async function POST(request: Request) {
       const payment = await requestTorobPayPayment({
         amountRial: prepared.amountRial,
         orderNumber: prepared.orderNumber,
+        transactionId: prepared.transactionId,
+        subtotalRial: prepared.subtotalRial,
+        shippingRial: prepared.shippingRial,
         callbackUrl,
         mobile: prepared.address.phone,
         fullName: prepared.address.recipient,
@@ -96,11 +102,11 @@ export async function POST(request: Request) {
         city: prepared.address.city,
         address: prepared.address.addressLine,
         postalCode: prepared.address.postalCode || "",
-        items: prepared.items.map((item) => ({ ...item, amountRial: item.amountRial * item.count })),
+        items: prepared.items,
       });
       const updated = await prisma.payment.updateMany({
         where: { id: prepared.paymentId, status: "PENDING", gateway: "TOROBPAY_REQUESTING" },
-        data: { gateway: "TOROBPAY", referenceId: payment.paymentToken },
+        data: { gateway: "TOROBPAY", referenceId: payment.paymentToken, transactionId: prepared.transactionId },
       });
       if (updated.count !== 1) {
         return NextResponse.json({ error: "ثبت شناسه پرداخت ترب‌پی ناموفق بود؛ با پشتیبانی تماس بگیرید." }, { status: 500 });
