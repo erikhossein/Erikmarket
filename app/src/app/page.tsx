@@ -187,7 +187,7 @@ export default async function Home() {
         <section className="mb-16 overflow-hidden rounded-[2rem] bg-[#171717] px-7 py-10 text-white sm:mb-20 sm:px-12 sm:py-14">
           <div className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
             <div><p className="text-xs font-bold tracking-widest text-[#e11d48]">GROW WITH ERIKSPORT</p><h2 className="mt-3 text-2xl font-black sm:text-3xl">فروشنده‌ای؟ جای تو اینجاست.</h2><p className="mt-3 max-w-xl text-sm leading-7 text-white/70">فروشگاهت را بساز، محصولاتت را معرفی کن و به جمع فروشندگان اریـک‌اسپورت بپیوند.</p></div>
-            <Link href="/seller/register" className="inline-flex w-fit items-center gap-3 rounded-full bg-[#e11d48] px-7 py-4 text-sm font-black text-[#171717] transition hover:bg-[#fb7185]">شروع همکاری <span>←</span></Link>
+            <Link href="/seller/register" className="inline-flex w-fit items-center gap-3 rounded-full bg-[#e11d48] px-7 py-4 text-sm font-black text-white shadow-lg shadow-rose-900/15 transition hover:-translate-y-0.5 hover:bg-[#be123c]">شروع همکاری <span>←</span></Link>
           </div>
         </section>
       </div>
