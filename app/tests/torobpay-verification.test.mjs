@@ -33,3 +33,13 @@ test("requires a safe positive expected rial amount", () => {
   assert.equal(getTorobPayVerificationDecision({ successful: true }, 0, orderNumber), "REVIEW");
   assert.equal(getTorobPayVerificationDecision({ successful: true }, Number.MAX_SAFE_INTEGER + 1, orderNumber), "REVIEW");
 });
+
+test("accepts a successful settlement response with a valid provider transaction id", () => {
+  assert.equal(getTorobPaySettlementDecision({ successful: true, response: { transactionId: "TP-123" } }), "SETTLE");
+});
+
+test("keeps unsuccessful or malformed settlement responses pending for review", () => {
+  assert.equal(getTorobPaySettlementDecision({ successful: false }), "REVIEW");
+  assert.equal(getTorobPaySettlementDecision(null), "REVIEW");
+  assert.equal(getTorobPaySettlementDecision({ successful: true, response: { transactionId: "x".repeat(129) } }), "REVIEW");
+});
