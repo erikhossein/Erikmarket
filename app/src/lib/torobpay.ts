@@ -2,7 +2,13 @@ const TOROBPAY_BASE_URL = (process.env.TOROBPAY_BASE_URL?.trim() || "https://cpg
 
 type TorobPayEnvelope = {
   successful?: boolean;
-  response?: Record<string, unknown>;
+  response?: {
+    paymentPageUrl?: string;
+    paymentToken?: string;
+    transactionId?: string | number;
+    amount?: string | number;
+    [key: string]: unknown;
+  };
   error?: { user_message?: string; [key: string]: unknown };
   [key: string]: unknown;
 };
