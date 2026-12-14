@@ -26,6 +26,17 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   if (!order) notFound();
 
   const returnEligible = canRequestReturn(order, order.returnRequests);
+  const torobPayGateway = await prisma.paymentGateway.findUnique({
+    where: { code: "TOROBPAY" },
+    select: { isActive: true },
+  });
+  const torobPayConfigured = Boolean(
+    torobPayGateway?.isActive &&
+    process.env.TOROBPAY_CLIENT_ID?.trim() &&
+    process.env.TOROBPAY_CLIENT_SECRET?.trim() &&
+    process.env.TOROBPAY_USERNAME?.trim() &&
+    process.env.TOROBPAY_PASSWORD?.trim()
+  );
   const hasSuccessfulPayment = order.payments.some((payment) => payment.status === "SUCCESS");
   const hasUncertainGatewayRequest = order.payments.some((payment) =>
     payment.status === "PENDING" && ["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(payment.gateway || "")
@@ -133,8 +144,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           {!hasSuccessfulPayment && !hasUncertainGatewayRequest && order.status === "PENDING" && (
             <div className="mt-4 space-y-3">
               <ZibalPaymentButton orderId={order.id} />
-              {process.env.TOROBPAY_CLIENT_ID && process.env.TOROBPAY_CLIENT_SECRET &&
-                process.env.TOROBPAY_USERNAME && process.env.TOROBPAY_PASSWORD ? (
+              {torobPayConfigured ? (
                 <TorobPayPaymentButton orderId={order.id} />
               ) : null}
             </div>
