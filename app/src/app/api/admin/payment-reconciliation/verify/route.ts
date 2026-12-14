@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { inquireZibalPayment, tomanToRial, verifyZibalPayment } from "@/lib/zibal";
 import { getZibalInquiryDecision, getZibalVerificationDecision } from "@/lib/zibal-verification.mjs";
+import { settleTorobPayPayment, verifyTorobPayPayment } from "@/lib/torobpay";
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -40,33 +41,35 @@ export async function POST(request: Request) {
       const evidenceValue = (body as Record<string, unknown>).evidence;
       const evidence = typeof evidenceValue === "string" ? evidenceValue.trim() : "";
       if (evidence.length < 10 || evidence.length > 500) {
-        return NextResponse.json({ success: false, error: "شرح بررسی پنل زیبال باید بین ۱۰ تا ۵۰۰ نویسه باشد." }, { status: 400 });
+        return NextResponse.json({ success: false, error: "شرح بررسی پنل پذیرنده باید بین ۱۰ تا ۵۰۰ نویسه باشد." }, { status: 400 });
       }
 
       const result = await prisma.$transaction(async (tx) => {
         const current = await tx.payment.findUnique({ where: { id: paymentId } });
         if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
-        if (current.status !== "PENDING" || current.gateway !== "ZIBAL_REQUESTING" ||
+        if (current.status !== "PENDING" || !["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(current.gateway || "") ||
           current.referenceId !== null || Date.now() - current.createdAt.getTime() < 10 * 60 * 1000) {
           throw new Error("MANUAL_FAILURE_NOT_ALLOWED");
         }
 
+        const previousGateway = current.gateway!;
+        const finalGateway = previousGateway === "TOROBPAY_REQUESTING" ? "TOROBPAY" : "ZIBAL";
         const changed = await tx.payment.updateMany({
-          where: { id: paymentId, status: "PENDING", gateway: "ZIBAL_REQUESTING", referenceId: null },
-          data: { status: "FAILED", gateway: "ZIBAL" },
+          where: { id: paymentId, status: "PENDING", gateway: previousGateway, referenceId: null },
+          data: { status: "FAILED", gateway: finalGateway },
         });
         if (changed.count !== 1) throw new Error("MANUAL_FAILURE_NOT_ALLOWED");
 
         await tx.adminLog.create({
           data: {
             actorId: admin.id,
-            action: "ZIBAL_PAYMENT_MANUALLY_MARKED_FAILED",
+            action: `${finalGateway}_PAYMENT_MANUALLY_MARKED_FAILED`,
             targetType: "Payment",
             targetId: paymentId,
             details: {
               evidence,
-              confirmation: "Admin checked Zibal merchant panel and confirmed no payment was received",
-              previousGateway: "ZIBAL_REQUESTING",
+              confirmation: "Admin checked the provider merchant panel and confirmed no payment was received",
+              previousGateway,
               newStatus: "FAILED",
               performedAt: new Date().toISOString(),
             },
@@ -78,7 +81,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: result,
         finalStatus: "FAILED",
-        message: "عدم دریافت وجه طبق بررسی مدیر در پنل زیبال ثبت شد؛ سفارش امکان تلاش مجدد پرداخت دارد.",
+        message: "عدم دریافت وجه طبق بررسی مدیر در پنل پذیرنده ثبت شد؛ سفارش امکان تلاش مجدد پرداخت دارد.",
       });
     }
 
@@ -90,6 +93,50 @@ export async function POST(request: Request) {
     if (!payment) {
       return NextResponse.json({ success: false, error: "پرداخت پیدا نشد." }, { status: 404 });
     }
+    if (payment.status === "PENDING" && payment.gateway === "TOROBPAY" && payment.referenceId) {
+      if (!payment.amount.equals(payment.order.totalAmount)) {
+        return NextResponse.json({ success: false, error: "مبلغ پرداخت ترب‌پی با مبلغ سفارش یکسان نیست؛ بررسی دستی لازم است." }, { status: 409 });
+      }
+      const verified = await verifyTorobPayPayment(payment.referenceId);
+      if (verified.successful !== true) return NextResponse.json({ success: true, finalStatus: "PENDING", message: "ترب‌پی هنوز تأیید قطعی پرداخت را اعلام نکرده است." });
+      const verifiedOrderId = verified.response?.transactionId;
+      if (verifiedOrderId !== undefined && String(verifiedOrderId) !== payment.order.orderNumber) {
+        return NextResponse.json({ success: true, finalStatus: "PENDING", message: "شناسه سفارش در پاسخ ترب‌پی مطابقت ندارد؛ پرداخت برای بررسی دستی باقی ماند." });
+      }
+      const verifiedAmount = verified.response?.amount;
+      if (verifiedAmount !== undefined && Number(verifiedAmount) !== Number(payment.amount) * 10) {
+        return NextResponse.json({ success: true, finalStatus: "PENDING", message: "مبلغ اعلام‌شده توسط ترب‌پی مطابقت ندارد؛ پرداخت برای بررسی دستی باقی ماند." });
+      }
+      const settled = await settleTorobPayPayment(payment.referenceId);
+      if (settled.successful !== true) return NextResponse.json({ success: true, finalStatus: "PENDING", message: "تأیید اولیه انجام شد اما تسویه ترب‌پی قطعی نیست؛ وضعیت پرداخت تغییر نکرد." });
+      const providerTransactionId = settled.response?.transactionId;
+      if (providerTransactionId !== undefined && String(providerTransactionId).trim().length > 128) {
+        return NextResponse.json({ success: true, finalStatus: "PENDING", message: "شناسه تراکنش ترب‌پی معتبر نیست؛ بررسی دستی لازم است." });
+      }
+      const finalStatus = await prisma.$transaction(async (tx) => {
+        const current = await tx.payment.findUnique({ where: { id: payment.id }, include: { order: { include: { payments: true } } } });
+        if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
+        if (current.status === "SUCCESS") return "SUCCESS" as const;
+        if (current.status !== "PENDING" || current.gateway !== "TOROBPAY" || current.referenceId !== payment.referenceId ||
+          current.order.status !== "PENDING" || current.order.payments.some((item) => item.id !== current.id && item.status === "SUCCESS")) return "PENDING" as const;
+        const changed = await tx.payment.updateMany({
+          where: { id: current.id, status: "PENDING", gateway: "TOROBPAY", referenceId: payment.referenceId },
+          data: { status: "SUCCESS", transactionId: providerTransactionId == null ? null : String(providerTransactionId), paidAt: new Date() },
+        });
+        if (changed.count !== 1) return "PENDING" as const;
+        const orderChanged = await tx.order.updateMany({ where: { id: current.orderId, status: "PENDING" }, data: { status: "CONFIRMED" } });
+        if (orderChanged.count !== 1) throw new Error("ORDER_STATUS_CHANGED_DURING_TOROBPAY_RECONCILIATION");
+        await tx.adminLog.create({
+          data: { actorId: admin.id, action: "TOROBPAY_PAYMENT_RECONCILED", targetType: "Payment", targetId: payment.id,
+            details: { orderNumber: payment.order.orderNumber, finalStatus: "SUCCESS", performedAt: new Date().toISOString() } },
+        });
+        return "SUCCESS" as const;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return NextResponse.json({ success: true, finalStatus, message: finalStatus === "SUCCESS"
+        ? "پرداخت ترب‌پی پس از تأیید و تسویه سمت سرور ثبت شد."
+        : "وضعیت سفارش هم‌زمان تغییر کرده؛ پرداخت برای بررسی باقی ماند." });
+    }
+
     if (payment.status !== "PENDING" || payment.gateway !== "ZIBAL" || !payment.referenceId ||
       !/^\d+$/.test(payment.referenceId)) {
       return NextResponse.json({ success: false, error: "این پرداخت شناسه پیگیری قابل استعلام ندارد." }, { status: 409 });
