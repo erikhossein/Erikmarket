@@ -29,6 +29,8 @@ export async function POST(request: Request) {
     }
 
     const prepared = await prisma.$transaction(async (tx) => {
+      const gateway = await tx.paymentGateway.findUnique({ where: { code: "TOROBPAY" }, select: { isActive: true } });
+      if (!gateway?.isActive) return { error: "درگاه ترب‌پی در تنظیمات فروشگاه فعال نیست.", status: 503 as const };
       const order = await tx.order.findFirst({
         where: { id: body.orderId as string, userId: session.userId },
         include: {
