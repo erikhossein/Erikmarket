@@ -61,7 +61,6 @@ export async function GET(request: Request) {
     // TorobPay requires a separate settle call after verification.
     const settled = await settleTorobPayPayment(paymentToken);
     if (getTorobPaySettlementDecision(settled) !== "SETTLE") return redirectToOrder(payment.orderId, "review");
-    const transactionId = settled.response?.transactionId;
 
     const committed = await prisma.$transaction(async (tx) => {
       const current = await tx.payment.findUnique({
