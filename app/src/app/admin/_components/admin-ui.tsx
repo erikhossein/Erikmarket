@@ -61,7 +61,7 @@ export function AdminShell({
                       href={item.href}
                       className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${
                         activeHref === item.href
-                          ? "bg-emerald-500 font-bold text-white"
+                          ? "bg-rose-500 font-bold text-white"
                           : "text-slate-300 hover:bg-white/10 hover:text-white"
                       }`}
                     >
@@ -83,7 +83,7 @@ export function AdminShell({
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <Link href="/" className="rounded-xl border px-2.5 py-2 text-[11px] font-bold sm:px-3 sm:text-xs">مشاهده سایت</Link>
-              <div className="max-w-[42vw] truncate rounded-xl bg-emerald-50 px-2.5 py-2 text-[11px] font-bold text-emerald-800 sm:max-w-none sm:px-3 sm:text-xs">{adminName}</div>
+              <div className="max-w-[42vw] truncate rounded-xl bg-rose-50 px-2.5 py-2 text-[11px] font-bold text-rose-800 sm:max-w-none sm:px-3 sm:text-xs">{adminName}</div>
             </div>
           </header>
 
@@ -92,7 +92,7 @@ export function AdminShell({
               {adminSections.map((item) => (
                 <Link key={item.href} href={item.href}
                   className={`shrink-0 rounded-lg px-3 py-2 text-xs ${
-                    activeHref === item.href ? "bg-emerald-600 text-white" : "bg-slate-100"
+                    activeHref === item.href ? "bg-rose-600 text-white" : "bg-slate-100"
                   }`}>
                   {item.title}
                 </Link>
@@ -119,14 +119,14 @@ export function ModulePlaceholder({
   return (
     <section className="space-y-6">
       <div>
-        <div className="text-sm font-bold text-emerald-700">مدیریت Eriksport</div>
+        <div className="text-sm font-bold text-rose-700">مدیریت Eriksport</div>
         <h1 className="mt-2 text-2xl font-black md:text-3xl">{title}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600">{description}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {features.map((feature, index) => (
           <div key={feature} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 font-black text-emerald-700">{index + 1}</div>
+            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 font-black text-rose-700">{index + 1}</div>
             <div className="font-bold">{feature}</div>
             <div className="mt-2 text-xs text-slate-500">بخش برنامه‌ریزی‌شده پنل مدیریت</div>
           </div>
