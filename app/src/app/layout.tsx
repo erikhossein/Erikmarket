@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import { connection } from "next/server";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Vazirmatn } from "next/font/google";
 import { prisma } from "@/lib/prisma";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const vazirmatn = Vazirmatn({ variable: "--font-vazirmatn", subsets: ["arabic", "latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const instant = false;
@@ -53,7 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
         "max-video-preview": -1,
       },
     },
-    icons: appearance?.faviconUrl ? { icon: appearance.faviconUrl } : undefined,
+    icons: { icon: appearance?.faviconUrl || "/icon.svg" },
   };
 }
 
@@ -73,7 +73,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 
   return (
     <html lang="fa" dir="rtl"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${vazirmatn.variable} ${geistMono.variable} h-full antialiased`}
       style={style}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
