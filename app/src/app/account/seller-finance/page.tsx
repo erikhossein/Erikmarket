@@ -109,7 +109,7 @@ export default function SellerFinancePage() {
       <div className="mx-auto max-w-5xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <Link href="/account" className="text-sm text-emerald-700 hover:underline">← بازگشت به حساب کاربری</Link>
+            <Link href="/account" className="text-sm text-rose-700 hover:underline">← بازگشت به حساب کاربری</Link>
             <h1 id="seller-finance-heading" className="mt-3 text-xl font-black leading-8 sm:text-2xl">مالی و تسویه‌حساب فروشنده</h1>
             <p className="mt-2 text-sm text-slate-500">درآمد سفارش‌های تحویل‌شده و درخواست‌های تسویه فروشگاه شما</p>
           </div>
@@ -117,7 +117,7 @@ export default function SellerFinancePage() {
         </header>
 
         {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}
-        {message && <div role="status" aria-live="polite" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{message}</div>}
+        {message && <div role="status" aria-live="polite" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{message}</div>}
 
         {balance && (
           <section aria-label="خلاصه مالی فروشنده" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -152,11 +152,11 @@ export default function SellerFinancePage() {
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
                 placeholder="مثلاً ۵۰۰۰۰۰"
-                className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-600"
+                className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-rose-600"
                 required
               />
             </label>
-            <button type="submit" disabled={submitting || !balance || Number(balance.available) <= 0} className="min-h-11 w-full rounded-xl bg-emerald-700 px-6 py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:self-end">
+            <button type="submit" disabled={submitting || !balance || Number(balance.available) <= 0} className="min-h-11 w-full rounded-xl bg-neutral-900 px-6 py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:self-end">
               {submitting ? "در حال ثبت..." : "ثبت درخواست"}
             </button>
           </form>
