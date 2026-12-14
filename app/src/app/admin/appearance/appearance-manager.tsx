@@ -25,11 +25,8 @@ const defaults: Settings = {
 };
 
 const presets = [
-  { name: "کلاسیک", primary: "#111827", secondary: "#ffffff", accent: "#e11d48" },
-  { name: "زمردی", primary: "#064e3b", secondary: "#ffffff", accent: "#10b981" },
-  { name: "آبی", primary: "#172554", secondary: "#ffffff", accent: "#2563eb" },
-  { name: "بنفش", primary: "#3b0764", secondary: "#ffffff", accent: "#9333ea" },
-  { name: "گرم", primary: "#431407", secondary: "#fff7ed", accent: "#ea580c" },
+  { name: "Eriksport", primary: "#111827", secondary: "#ffffff", accent: "#e11d48" },
+  { name: "Eriksport روشن", primary: "#ffffff", secondary: "#111827", accent: "#e11d48" },
 ];
 
 export default function AppearanceManager() {
