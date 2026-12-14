@@ -81,7 +81,7 @@ export default function PaymentGatewayManager() {
                   <div className="mt-2 font-bold">{provider.configured ? "اطلاعات محرمانه در محیط سرور موجود است" : "اطلاعات اتصال هنوز تنظیم نشده"}</div>
                   <p className="mt-1 text-xs text-gray-500">{definition.credentialHint}</p>
                 </div>
-                {gateway && (
+                {gateway && definition.code === "ZIBAL" && (
                   <label className="flex items-center gap-3 text-sm">
                     <input type="checkbox" checked={gateway.isTest} disabled={Boolean(saving)} onChange={(event) => void save(definition.code, "PATCH", { isTest: event.target.checked })}/>
                     حالت آزمایشی
