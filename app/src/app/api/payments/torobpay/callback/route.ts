@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { settleTorobPayPayment, verifyTorobPayPayment } from "@/lib/torobpay";
+import { getTorobPaySettlementDecision, getTorobPayVerificationDecision } from "@/lib/torobpay-verification.mjs";
 
 function redirectToOrder(orderId: string, result: "success" | "failed" | "review") {
   const appUrl = process.env.APP_URL;
@@ -35,23 +36,15 @@ export async function GET(request: Request) {
 
     // A browser redirect is never proof of payment. Verify with TorobPay first.
     const verified = await verifyTorobPayPayment(paymentToken);
-    if (verified.successful !== true) return redirectToOrder(payment.orderId, "review");
-    const verifiedTransactionId = verified.response?.transactionId;
-    if (verifiedTransactionId !== undefined && String(verifiedTransactionId) !== payment.order.orderNumber) {
-      return redirectToOrder(payment.orderId, "review");
-    }
-    const verifiedAmount = verified.response?.amount;
-    if (verifiedAmount !== undefined && Number(verifiedAmount) !== Number(payment.amount) * 10) {
-      return redirectToOrder(payment.orderId, "review");
-    }
+    const verificationDecision = getTorobPayVerificationDecision(
+      verified, Number(payment.amount) * 10, payment.order.orderNumber
+    );
+    if (verificationDecision !== "SETTLE") return redirectToOrder(payment.orderId, "review");
 
     // TorobPay requires a separate settle call after verification.
     const settled = await settleTorobPayPayment(paymentToken);
-    if (settled.successful !== true) return redirectToOrder(payment.orderId, "review");
+    if (getTorobPaySettlementDecision(settled) !== "SETTLE") return redirectToOrder(payment.orderId, "review");
     const transactionId = settled.response?.transactionId;
-    if (transactionId !== undefined && String(transactionId).trim().length > 128) {
-      return redirectToOrder(payment.orderId, "review");
-    }
 
     const committed = await prisma.$transaction(async (tx) => {
       const current = await tx.payment.findUnique({
