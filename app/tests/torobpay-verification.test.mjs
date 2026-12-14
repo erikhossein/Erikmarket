@@ -31,5 +31,5 @@ test("routes order and amount mismatches to manual review", () => {
 
 test("requires a safe positive expected rial amount", () => {
   assert.equal(getTorobPayVerificationDecision({ successful: true }, 0, orderNumber), "REVIEW");
-  assert.equal(getTorobPayPayVerificationDecision, undefined);
+  assert.equal(getTorobPayVerificationDecision({ successful: true }, Number.MAX_SAFE_INTEGER + 1, orderNumber), "REVIEW");
 });
