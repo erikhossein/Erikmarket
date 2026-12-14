@@ -28,11 +28,8 @@ export async function GET(request: Request) {
     if (!payment) return NextResponse.json({ error: "پرداخت متناظر با این شناسه پیدا نشد." }, { status: 404 });
     if (payment.status === "SUCCESS") return redirectToOrder(payment.orderId, "success");
     if (callbackState !== "OK") {
-      await prisma.payment.updateMany({
-        where: { id: payment.id, status: "PENDING", gateway: "TOROBPAY", transactionId },
-        data: { status: "FAILED" },
-      });
-      return redirectToOrder(payment.orderId, "failed");
+      // Callback state is browser-controlled; do not mark a payment failed without provider verification.
+      return redirectToOrder(payment.orderId, "review");
     }
     const paymentToken = payment.referenceId;
     if (!paymentToken) return redirectToOrder(payment.orderId, "review");
