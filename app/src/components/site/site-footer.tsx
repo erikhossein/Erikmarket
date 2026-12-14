@@ -15,24 +15,25 @@ export default async function SiteFooter() {
   if (config.showFooter === false) return null;
   const siteName = appearance?.siteName || "Eriksport";
   return (
-    <footer dir="rtl" className="mt-auto px-5 py-10 text-white" style={{ backgroundColor: "var(--site-primary)" }}>
-      <div className="mx-auto grid max-w-7xl gap-8 md:grid-cols-2">
+    <footer dir="rtl" className="mt-auto border-t border-neutral-200 bg-neutral-950 px-5 pb-6 pt-12 text-white">
+      <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-[1.2fr_.8fr]">
         <div>
-          <Link href="/" className="text-xl font-black">{siteName}</Link>
-          <p className="mt-3 max-w-xl text-sm leading-7 opacity-80">{config.tagline || "دنیای انتخاب و استایل متفاوت شما"}</p>
+          <Link href="/" className="inline-flex items-center gap-3 text-xl font-black tracking-tight"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-lg text-neutral-950"><span className="text-[#e11d48]">E</span></span>{siteName}</Link>
+          <p className="mt-4 max-w-xl text-sm leading-8 text-neutral-300">{config.tagline || "دنیای انتخاب و استایل متفاوت شما؛ انتخاب‌های متنوع از فروشندگان منتخب."}</p>
+          <Link href="/products" className="mt-5 inline-flex rounded-full bg-white px-5 py-3 text-xs font-bold text-neutral-950 transition hover:bg-[#e11d48] hover:text-white">مشاهده فروشگاه <span className="mr-2">←</span></Link>
         </div>
         {menu?.items.length ? (
-          <nav aria-label="پیوندهای پاورقی" className="flex flex-wrap content-start gap-x-5 gap-y-3">
+          <nav aria-label="پیوندهای پاورقی" className="flex flex-wrap content-start gap-x-8 gap-y-5">
             {menu.items.map(item => (
-              <div key={item.id} className="flex flex-col gap-2 text-sm">
-                <Link href={item.url} target={item.target} rel={item.target === "_blank" ? "noopener noreferrer" : undefined} className="font-bold hover:underline">{item.label}</Link>
-                {item.children.map(child => <Link key={child.id} href={child.url} target={child.target} rel={child.target === "_blank" ? "noopener noreferrer" : undefined} className="text-xs opacity-75 hover:underline">{child.label}</Link>)}
+              <div key={item.id} className="min-w-28 flex flex-col gap-3 text-sm">
+                <Link href={item.url} target={item.target} rel={item.target === "_blank" ? "noopener noreferrer" : undefined} className="font-bold text-white transition hover:text-[#fb7185]">{item.label}</Link>
+                {item.children.map(child => <Link key={child.id} href={child.url} target={child.target} rel={child.target === "_blank" ? "noopener noreferrer" : undefined} className="text-xs text-neutral-400 transition hover:text-white">{child.label}</Link>)}
               </div>
             ))}
           </nav>
         ) : null}
       </div>
-      <div className="mx-auto mt-8 max-w-7xl border-t border-white/20 pt-5 text-xs opacity-70">© {new Date().getFullYear()} {siteName} · {config.copyright || "تمام حقوق محفوظ است"}</div>
+      <div className="mx-auto mt-10 max-w-7xl border-t border-white/15 pt-5 text-xs text-neutral-400">© {new Date().getFullYear()} {siteName} · {config.copyright || "تمام حقوق محفوظ است"}</div>
     </footer>
   );
 }
