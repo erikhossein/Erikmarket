@@ -68,7 +68,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     "--site-primary": appearance?.primaryColor || "#111827",
     "--site-secondary": appearance?.secondaryColor || "#ffffff",
     "--site-accent": appearance?.accentColor || "#e11d48",
-    "--site-font-family": appearance?.fontFamily || "Vazirmatn",
+    "--site-font-family": !appearance?.fontFamily || appearance.fontFamily === "Vazirmatn" ? "var(--font-vazirmatn)" : appearance.fontFamily,
   } as CSSProperties;
 
   return (
