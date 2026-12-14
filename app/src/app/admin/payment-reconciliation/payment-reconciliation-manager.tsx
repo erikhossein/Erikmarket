@@ -59,7 +59,7 @@ export default function PaymentReconciliationManager() {
   }
 
   async function markFailedManually(paymentId: string) {
-    const evidence = window.prompt("پس از بررسی پنل پذیرنده زیبال و اطمینان از اینکه هیچ وجهی دریافت نشده، نتیجه بررسی را بنویسید:");
+    const evidence = window.prompt("پس از بررسی پنل پذیرنده درگاه مربوط و اطمینان از اینکه هیچ وجهی دریافت نشده، نتیجه بررسی را بنویسید:");
     if (!evidence?.trim() || evidence.trim().length < 10) return;
     if (!window.confirm("تأیید می‌کنی که در پنل پذیرنده هیچ پرداختی برای این سفارش ثبت نشده و اجازه می‌دهی تلاش پرداخت ناموفق شود؟")) return;
 
@@ -141,7 +141,7 @@ export default function PaymentReconciliationManager() {
                     disabled={verifyingId !== null || payment.ageMinutes < 10}
                     className="rounded-xl border border-amber-600 px-4 py-2 text-sm font-bold text-amber-800 disabled:opacity-50"
                   >
-                    {verifyingId === payment.id ? "در حال ثبت..." : "ثبت عدم پرداخت پس از بررسی زیبال"}
+                    {verifyingId === payment.id ? "در حال ثبت..." : "ثبت عدم پرداخت پس از بررسی درگاه"}
                   </button>
                 </div>
               ) : !["ZIBAL", "TOROBPAY"].includes(payment.gateway || "") || !payment.referenceId ? (
