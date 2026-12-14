@@ -71,12 +71,12 @@ export default function SellerDashboardPage() {
   return (
     <main dir="rtl" aria-labelledby="seller-dashboard-heading" className="min-h-screen min-w-0 bg-[#f5f7f5] px-3 py-5 text-slate-900 sm:px-4 sm:py-7">
       <div className="mx-auto max-w-6xl space-y-6">
-        <header className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-l from-[#123f30] to-[#28704f] p-4 text-white shadow-sm sm:p-8">
+        <header className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-l from-[#171717] to-[#e11d48] p-4 text-white shadow-sm sm:p-8">
           <div className="min-w-0 flex-1">
-            <Link href="/account" className="text-xs text-emerald-100 hover:underline">← حساب کاربری</Link>
+            <Link href="/account" className="text-xs text-rose-100 hover:underline">← حساب کاربری</Link>
             <div className="mt-4 text-xs font-semibold tracking-widest text-amber-200">ERIKSPORT SELLER</div>
             <h1 id="seller-dashboard-heading" className="mt-2 text-2xl font-black sm:text-3xl">داشبورد فروشنده</h1>
-            <p className="mt-2 text-sm text-emerald-50">نمای کلی سفارش‌ها، درآمد و عملکرد فروشگاه شما</p>
+            <p className="mt-2 text-sm text-rose-50">نمای کلی سفارش‌ها، درآمد و عملکرد فروشگاه شما</p>
           </div>
           <button type="button" onClick={() => void load()} aria-label="به‌روزرسانی اطلاعات پنل فروشنده" className="min-h-11 rounded-xl border border-white/30 bg-white/10 px-4 py-2 text-sm font-bold hover:bg-white/20">به‌روزرسانی اطلاعات</button>
         </header>
@@ -98,7 +98,7 @@ export default function SellerDashboardPage() {
               </article>
               <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="text-sm text-slate-500">تحویل‌شده</div>
-                <div className="mt-3 text-3xl font-black text-emerald-700">{delivered.toLocaleString("fa-IR")}</div>
+                <div className="mt-3 text-3xl font-black text-rose-700">{delivered.toLocaleString("fa-IR")}</div>
               </article>
               <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="text-sm text-slate-500">موجودی قابل درخواست</div>
@@ -107,17 +107,17 @@ export default function SellerDashboardPage() {
             </section>
 
             <section aria-label="دسترسی‌های پنل فروشنده" className="grid gap-4 md:grid-cols-2">
-              <Link href="/account/seller-orders" className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 sm:p-6">
+              <Link href="/account/seller-orders" className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-rose-300 sm:p-6">
                 <div className="text-2xl">📦</div>
                 <h2 className="mt-3 text-lg font-black">مدیریت سفارش‌ها</h2>
                 <p className="mt-2 text-sm leading-7 text-slate-500">بررسی سفارش‌ها، آماده‌سازی و ثبت اطلاعات ارسال</p>
-                <span className="mt-4 inline-block text-sm font-bold text-emerald-700">ورود به سفارش‌ها ←</span>
+                <span className="mt-4 inline-block text-sm font-bold text-rose-700">ورود به سفارش‌ها ←</span>
               </Link>
-              <Link href="/account/seller-finance" className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 sm:p-6">
+              <Link href="/account/seller-finance" className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-rose-300 sm:p-6">
                 <div className="text-2xl">💳</div>
                 <h2 className="mt-3 text-lg font-black">مالی و تسویه‌حساب</h2>
                 <p className="mt-2 text-sm leading-7 text-slate-500">مشاهده درآمد، موجودی قابل تسویه و تاریخچه درخواست‌ها</p>
-                <span className="mt-4 inline-block text-sm font-bold text-emerald-700">ورود به امور مالی ←</span>
+                <span className="mt-4 inline-block text-sm font-bold text-rose-700">ورود به امور مالی ←</span>
               </Link>
             </section>
 
@@ -127,7 +127,7 @@ export default function SellerDashboardPage() {
                   <h2 className="font-black">آخرین سفارش‌های فروشگاه</h2>
                   <p className="mt-1 text-xs text-slate-500">آخرین سفارش‌هایی که شامل محصولات شما هستند</p>
                 </div>
-                <Link href="/account/seller-orders" className="text-xs font-bold text-emerald-700 hover:underline">مشاهده همه</Link>
+                <Link href="/account/seller-orders" className="text-xs font-bold text-rose-700 hover:underline">مشاهده همه</Link>
               </div>
               {orders.length === 0 ? (
                 <div className="p-10 text-center text-sm text-slate-500">هنوز سفارشی برای فروشگاه شما ثبت نشده است.</div>
