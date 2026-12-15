@@ -1,7 +1,11 @@
-import { createHmac } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitClientIp } from "./auth-rate-limit-ip.mjs";
+import {
+  createAuthRateLimitKey,
+  getAuthRateLimitWindow,
+  getRetryAfterSeconds,
+} from "./auth-rate-limit-core.mjs";
 
 export { getRateLimitClientIp } from "./auth-rate-limit-ip.mjs";
 
@@ -10,14 +14,6 @@ type RateLimitBucket = {
   value: string;
   limit: number;
 };
-
-function digestBucket(scope: string, value: string): string {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret) throw new Error("AUTH_SECRET is required for authentication rate limiting");
-  return createHmac("sha256", secret)
-    .update(scope + "\0" + value.trim().toLowerCase())
-    .digest("hex");
-}
 
 export async function consumeAuthRateLimit(
   buckets: RateLimitBucket[],
@@ -28,8 +24,7 @@ export async function consumeAuthRateLimit(
   }
 
   const now = new Date();
-  const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
-  const windowEnd = new Date(windowStart.getTime() + windowMs);
+  const { windowStart, windowEnd, expiresAt } = getAuthRateLimitWindow(now, windowMs);
   let retryAfterSeconds = 0;
   let allowed = true;
 
@@ -38,10 +33,10 @@ export async function consumeAuthRateLimit(
       throw new Error("Invalid authentication rate limit bucket");
     }
 
-    const key = digestBucket(bucket.scope, bucket.value);
+    const key = createAuthRateLimitKey(process.env.AUTH_SECRET ?? "", bucket.scope, bucket.value);
     const rows = await prisma.$queryRaw<Array<{ count: number }>>(Prisma.sql`
       INSERT INTO "AuthRateLimit" ("key", "windowStart", "count", "expiresAt")
-      VALUES (${key}, ${windowStart}, 1, ${new Date(windowEnd.getTime() + windowMs)})
+      VALUES (${key}, ${windowStart}, 1, ${expiresAt})
       ON CONFLICT ("key", "windowStart")
       DO UPDATE SET
         "count" = LEAST("AuthRateLimit"."count" + 1, ${bucket.limit + 1}),
@@ -53,7 +48,7 @@ export async function consumeAuthRateLimit(
       allowed = false;
       retryAfterSeconds = Math.max(
         retryAfterSeconds,
-        Math.ceil((windowEnd.getTime() - now.getTime()) / 1000),
+        getRetryAfterSeconds(windowEnd, now),
       );
     }
 
