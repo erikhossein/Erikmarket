@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { getInternalNotificationHref } from "@/lib/notification-href.mjs";
+import { filterAdminNotifications } from "@/lib/admin-notification-filter.mjs";
 
 type AdminNotification = {
   id: string;
@@ -69,7 +70,7 @@ export default function AdminNotificationsManager() {
     }
   }
 
-  const visibleItems = filter === "unread" ? items.filter((item) => !item.readAt) : items;
+  const visibleItems = filterAdminNotifications(items, filter);
 
   return (
     <section dir="rtl" className="space-y-6">
