@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
+import { buildSellerQuestionOwnershipWhere } from "@/lib/seller-feedback-scope.mjs";
 
 async function getApprovedSeller() {
   const session = await getSession();
@@ -19,7 +20,7 @@ export async function GET() {
     if (!seller) return NextResponse.json({ success: false, message: "دسترسی فروشنده تأییدشده لازم است." }, { status: 403 });
 
     const questions = await prisma.productQuestion.findMany({
-      where: { sellerId: seller.id },
+      where: buildSellerQuestionOwnershipWhere(seller.id),
       select: {
         id: true, question: true, answer: true, answeredAt: true, createdAt: true,
         product: { select: { id: true, name: true, slug: true } },
@@ -52,14 +53,14 @@ export async function PATCH(request: Request) {
 
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.productQuestion.findFirst({
-        where: { id: questionId, sellerId: seller.id },
+        where: buildSellerQuestionOwnershipWhere(seller.id, questionId),
         select: { id: true, userId: true, answer: true, product: { select: { slug: true, name: true } } },
       });
       if (!existing) return { error: "پرسش متعلق به فروشگاه شما نیست یا پیدا نشد.", status: 404 as const };
       if (existing.answer) return { error: "این پرسش قبلاً پاسخ داده شده است.", status: 409 as const };
 
       const changed = await tx.productQuestion.updateMany({
-        where: { id: questionId, sellerId: seller.id, answer: null },
+        where: { ...buildSellerQuestionOwnershipWhere(seller.id, questionId), answer: null },
         data: { answer, answeredAt: new Date() },
       });
       if (changed.count !== 1) return { error: "پرسش هم‌زمان پاسخ داده شده است؛ فهرست را تازه‌سازی کنید.", status: 409 as const };
