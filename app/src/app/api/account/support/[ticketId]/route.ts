@@ -14,11 +14,25 @@ export async function POST(request: Request, { params }: Context) {
     if (message.length < 2 || message.length > 4000) return NextResponse.json({ error: "متن پیام باید بین ۲ تا ۴۰۰۰ نویسه باشد." }, { status: 400 });
     const { ticketId } = await params;
     const result = await prisma.$transaction(async (tx) => {
-      const ticket = await tx.supportTicket.findFirst({ where: { id: ticketId, userId: session.userId }, select: { id: true, status: true } });
+      const ticket = await tx.supportTicket.findFirst({ where: { id: ticketId, userId: session.userId }, select: { id: true, status: true, subject: true } });
       if (!ticket) return null;
       if (ticket.status === "CLOSED") throw new Error("TICKET_CLOSED");
       await tx.supportMessage.create({ data: { ticketId, authorId: session.userId, body: message, isStaff: false } });
       await tx.supportTicket.update({ where: { id: ticketId }, data: { status: "OPEN" } });
+      const recipients = await tx.user.findMany({
+        where: { role: { in: ["ADMIN", "SUPER_ADMIN"] }, status: "ACTIVE" },
+        select: { id: true },
+      });
+      if (recipients.length) {
+        await tx.notification.createMany({
+          data: recipients.map((recipient) => ({
+            userId: recipient.id,
+            title: "پاسخ جدید مشتری در تیکت",
+            body: "مشتری به درخواست «" + ticket.subject + "» پاسخ داده است.",
+            href: "/admin/support",
+          })),
+        });
+      }
       return { id: ticketId };
     });
     if (!result) return NextResponse.json({ error: "درخواست پشتیبانی پیدا نشد." }, { status: 404 });
