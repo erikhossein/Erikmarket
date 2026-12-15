@@ -4,11 +4,11 @@ import { prisma } from "@/lib/prisma";
 import SiteNavigation from "@/components/site/site-navigation";
 import SiteFooter from "@/components/site/site-footer";
 
-type ProductsPageProps = { searchParams: Promise<{ search?: string; categoryId?: string; brandId?: string }> };
+type ProductsPageProps = { searchParams: Promise<{ search?: string; categoryId?: string; brandId?: string; sort?: string }> };
 
 export async function generateMetadata({ searchParams }: ProductsPageProps): Promise<Metadata> {
   const params = await searchParams;
-  const hasFilters = Boolean(params.search?.trim() || params.categoryId || params.brandId);
+  const hasFilters = Boolean(params.search?.trim() || params.categoryId || params.brandId || (params.sort && params.sort !== "newest"));
   return {
     title: hasFilters ? "نتایج جستجو و محصولات" : "فروشگاه محصولات",
     description: "مشاهده و خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک در فروشگاه Eriksport.",
@@ -23,11 +23,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const search = params.search?.trim() || "";
   const categoryId = params.categoryId || "";
   const brandId = params.brandId || "";
+  const sort = ["newest", "price-asc", "price-desc"].includes(params.sort || "") ? params.sort || "newest" : "newest";
+  const orderBy = sort === "price-asc" ? [{ price: "asc" as const }, { createdAt: "desc" as const }] : sort === "price-desc" ? [{ price: "desc" as const }, { createdAt: "desc" as const }] : [{ createdAt: "desc" as const }];
   const productsUrl = (nextCategoryId: string, nextBrandId: string) => {
     const query = new URLSearchParams();
     if (search) query.set("search", search);
     if (nextCategoryId) query.set("categoryId", nextCategoryId);
     if (nextBrandId) query.set("brandId", nextBrandId);
+    if (sort !== "newest") query.set("sort", sort);
     const value = query.toString();
     return value ? `/products?${value}` : "/products";
   };
@@ -48,7 +51,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         ] } : {}),
       },
       include: { category: true, brand: true, images: { orderBy: { sortOrder: "asc" } } },
-      orderBy: { createdAt: "desc" }, take: 100,
+      orderBy, take: 100,
     }),
     prisma.brand.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
     prisma.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
@@ -89,7 +92,21 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           <section aria-label="فهرست محصولات" className="min-w-0">
             <div className="mb-5 flex min-w-0 flex-wrap items-center justify-between gap-3">
               <div><h2 className="text-xl font-black">{search ? `نتایج «${search}»` : "همه محصولات"}</h2><p className="mt-1 text-xs text-[#737373]">{products.length.toLocaleString("fa-IR")} محصول پیدا شد</p></div>
-              {(search || categoryId || brandId) ? <Link href="/products" className="text-xs font-bold text-[#e11d48]">حذف فیلترها</Link> : null}
+              <div className="flex flex-wrap items-center gap-3">
+                <form action="/products" method="get" className="flex items-center gap-2 text-xs">
+                  {search && <input type="hidden" name="search" value={search} />}
+                  {categoryId && <input type="hidden" name="categoryId" value={categoryId} />}
+                  {brandId && <input type="hidden" name="brandId" value={brandId} />}
+                  <label htmlFor="product-sort" className="text-[#737373]">مرتب‌سازی:</label>
+                  <select id="product-sort" name="sort" defaultValue={sort} className="max-w-40 rounded-xl border border-[#e5e5e5] bg-white px-3 py-2.5 font-bold text-[#333]">
+                    <option value="newest">جدیدترین</option>
+                    <option value="price-asc">ارزان‌ترین</option>
+                    <option value="price-desc">گران‌ترین</option>
+                  </select>
+                  <button className="rounded-xl bg-[#171717] px-3 py-2.5 font-bold text-white">اعمال</button>
+                </form>
+                {(search || categoryId || brandId || sort !== "newest") ? <Link href="/products" className="text-xs font-bold text-[#e11d48]">حذف فیلترها</Link> : null}
+              </div>
             </div>
             {products.length ? (
               <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 xl:grid-cols-4">
