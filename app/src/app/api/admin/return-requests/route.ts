@@ -3,7 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, requirePermission } from "@/lib/permissions";
 import { normalizePayoutAmount, normalizeTransferReference } from "@/lib/payout-validation.mjs";
-import { allocateSellerRefund } from "@/lib/seller-refund-allocation.mjs";
+import { allocateSellerRefund, calculateIncrementalSellerShare } from "@/lib/seller-refund-allocation.mjs";
 import { calculateRefundBreakdown } from "@/lib/refund-breakdown.mjs";
 import { calculateRemainingRefundBudget } from "@/lib/refund-budget.mjs";
 import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
@@ -96,8 +96,13 @@ export async function PATCH(request: Request) {
                 payments: { where: { status: "SUCCESS" }, select: { amount: true } },
                 returnRequests: {
                   where: { status: "REFUNDED" },
-                  select: { refundDraftAmount: true, refundShippingAmount: true },
+                  select: {
+                    refundDraftAmount: true,
+                    refundShippingAmount: true,
+                    items: { select: { orderItemId: true, quantity: true } },
+                  },
                 },
+                items: { select: { id: true, quantity: true, sellerAmount: true } },
               },
             },
           },
@@ -136,6 +141,16 @@ export async function PATCH(request: Request) {
         }
 
         if (current.items.length === 0) throw new Error("RETURN_ITEMS_REQUIRED");
+        const previouslyRefundedQuantities = new Map<string, number>();
+        for (const priorRequest of current.order.returnRequests) {
+          for (const priorItem of priorRequest.items) {
+            previouslyRefundedQuantities.set(
+              priorItem.orderItemId,
+              (previouslyRefundedQuantities.get(priorItem.orderItemId) ?? 0) + priorItem.quantity
+            );
+          }
+        }
+        const orderItemsById = new Map(current.order.items.map((item) => [item.id, item]));
         let selectedItemSubtotal = new Prisma.Decimal(0);
         let selectedSellerShare = new Prisma.Decimal(0);
         const sellerAmounts: Array<{ sellerId: string; amount: string }> = [];
@@ -144,10 +159,19 @@ export async function PATCH(request: Request) {
           if (orderItem.orderId !== current.orderId) throw new Error("RETURN_ITEM_ORDER_MISMATCH");
           if (returned.quantity < 1 || returned.quantity > orderItem.quantity) throw new Error("INVALID_RETURN_ITEM_QUANTITY");
           selectedItemSubtotal = selectedItemSubtotal.add(orderItem.unitPrice.mul(returned.quantity));
-          const sellerAmount = orderItem.sellerAmount.mul(returned.quantity).div(orderItem.quantity)
-            .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-          selectedSellerShare = selectedSellerShare.add(sellerAmount);
-          sellerAmounts.push({ sellerId: orderItem.sellerId, amount: sellerAmount.toString() });
+          const orderLine = orderItemsById.get(orderItem.id);
+          if (!orderLine || orderLine.quantity !== orderItem.quantity || orderLine.sellerAmount.toString() !== orderItem.sellerAmount.toString()) {
+            throw new Error("RETURN_ITEM_ORDER_MISMATCH");
+          }
+          const sellerAmount = calculateIncrementalSellerShare({
+            sellerAmount: orderLine.sellerAmount.toString(),
+            purchasedQuantity: orderLine.quantity,
+            previouslyRefundedQuantity: previouslyRefundedQuantities.get(orderItem.id) ?? 0,
+            currentQuantity: returned.quantity,
+          });
+          if (sellerAmount === null) throw new Error("INVALID_RETURN_ITEM_QUANTITY");
+          selectedSellerShare = selectedSellerShare.add(new Prisma.Decimal(sellerAmount));
+          sellerAmounts.push({ sellerId: orderItem.sellerId, amount: sellerAmount });
         }
         const refundBreakdown = calculateRefundBreakdown({
           totalRefund: current.refundDraftAmount.toString(),
