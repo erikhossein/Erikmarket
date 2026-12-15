@@ -12,7 +12,9 @@ export function validateReturnItemSelection(input, orderItems, existingRequests 
     if (!Array.isArray(request.items)) return null;
     for (const item of request.items) {
       if (!item || typeof item.orderItemId !== "string" || !Number.isSafeInteger(item.quantity) || item.quantity < 1) return null;
-      alreadyRequested.set(item.orderItemId, (alreadyRequested.get(item.orderItemId) ?? 0) + item.quantity);
+      const cumulative = (alreadyRequested.get(item.orderItemId) ?? 0) + item.quantity;
+      if (!Number.isSafeInteger(cumulative)) return null;
+      alreadyRequested.set(item.orderItemId, cumulative);
     }
   }
   const selected = new Map();
