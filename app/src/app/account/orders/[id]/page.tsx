@@ -94,7 +94,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             body { background: #fff !important; }
             main { min-height: 0 !important; padding: 0 !important; background: #fff !important; }
             section { break-inside: avoid; box-shadow: none !important; }
-            button, form, a, .print\\:hidden { display: none !important; }
+            button, form, a { display: none !important; }
           }
         `}</style>
 
