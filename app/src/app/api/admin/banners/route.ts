@@ -121,7 +121,6 @@ export async function PATCH(request: Request) {
   try {
     const body = await readRequestBody(request);
       if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
-    if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (body.id && typeof body.isActive === "boolean" && Object.keys(body).length === 2) {
       await requirePermission("content.manage");
       const session = await getSession();
