@@ -32,6 +32,7 @@ export async function GET() {
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
         order: { select: { id: true, orderNumber: true, status: true, totalAmount: true, shippingAmount: true } },
+        items: { include: { orderItem: { select: { productName: true, quantity: true, unitPrice: true } } } },
       },
       orderBy: { createdAt: "desc" },
       take: 300,
@@ -40,6 +41,7 @@ export async function GET() {
       success: true,
       returnRequests: requests.map((item) => ({
         ...item,
+        items: item.items.map((entry) => ({ id: entry.id, orderItemId: entry.orderItemId, quantity: entry.quantity, productName: entry.orderItem.productName, purchasedQuantity: entry.orderItem.quantity, unitPrice: entry.orderItem.unitPrice.toString() })),
         refundDraftAmount: canViewFinance ? item.refundDraftAmount?.toString() ?? null : null,
         refundShippingAmount: canViewFinance ? item.refundShippingAmount.toString() : null,
         refundFinancialNote: canViewFinance ? item.refundFinancialNote : null,
@@ -83,6 +85,7 @@ export async function PATCH(request: Request) {
         const current = await tx.returnRequest.findUnique({
           where: { id },
           include: {
+            items: { include: { orderItem: { select: { id: true, sellerId: true, quantity: true, unitPrice: true, sellerAmount: true } } } },
             order: {
               select: {
                 orderNumber: true,
@@ -90,7 +93,6 @@ export async function PATCH(request: Request) {
                 subtotal: true,
                 shippingAmount: true,
                 payments: { where: { status: "SUCCESS" }, select: { amount: true } },
-                items: { select: { sellerId: true, sellerAmount: true } },
                 returnRequests: {
                   where: { status: "REFUNDED" },
                   select: { refundDraftAmount: true },
@@ -119,25 +121,31 @@ export async function PATCH(request: Request) {
           throw new Error("REFUND_AMOUNT_EXCEEDS_PAID");
         }
 
-        const totalSellerShare = current.order.items.reduce(
-          (sum, item) => sum.add(item.sellerAmount),
-          new Prisma.Decimal(0)
-        );
+        if (current.items.length === 0) throw new Error("RETURN_ITEMS_REQUIRED");
+        let selectedItemSubtotal = new Prisma.Decimal(0);
+        let selectedSellerShare = new Prisma.Decimal(0);
+        const sellerAmounts: Array<{ sellerId: string; amount: string }> = [];
+        for (const returned of current.items) {
+          const orderItem = returned.orderItem;
+          if (returned.quantity < 1 || returned.quantity > orderItem.quantity) throw new Error("INVALID_RETURN_ITEM_QUANTITY");
+          selectedItemSubtotal = selectedItemSubtotal.add(orderItem.unitPrice.mul(returned.quantity));
+          const sellerAmount = orderItem.sellerAmount.mul(returned.quantity).div(orderItem.quantity)
+            .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+          selectedSellerShare = selectedSellerShare.add(sellerAmount);
+          sellerAmounts.push({ sellerId: orderItem.sellerId, amount: sellerAmount.toString() });
+        }
         const refundBreakdown = calculateRefundBreakdown({
           totalRefund: current.refundDraftAmount.toString(),
           shippingRefund: current.refundShippingAmount.toString(),
-          orderSubtotal: current.order.subtotal.toString(),
+          orderSubtotal: selectedItemSubtotal.toString(),
           orderShipping: current.order.shippingAmount.toString(),
-          totalSellerShare: totalSellerShare.toString(),
+          totalSellerShare: selectedSellerShare.toString(),
         });
         if (!refundBreakdown) throw new Error("INVALID_REFUND_BREAKDOWN");
         const sellerRefundAmount = new Prisma.Decimal(refundBreakdown.sellerRefund);
         const allocations = allocateSellerRefund(
           sellerRefundAmount.toString(),
-          current.order.items.map((item) => ({
-            sellerId: item.sellerId,
-            amount: item.sellerAmount.toString(),
-          }))
+sellerAmounts
         );
         if (!allocations) throw new Error("INVALID_SELLER_REFUND_ALLOCATION");
         const sellerRefundTotal = allocations.reduce(
@@ -208,6 +216,7 @@ export async function PATCH(request: Request) {
         const current = await tx.returnRequest.findUnique({
           where: { id },
           include: {
+            items: { include: { orderItem: { select: { quantity: true, unitPrice: true } } } },
             order: {
               select: {
                 orderNumber: true,
@@ -232,6 +241,11 @@ export async function PATCH(request: Request) {
           ? current.order.totalAmount
           : successfullyPaidAmount;
         const shippingRefund = new Prisma.Decimal(shippingRefundText);
+        const selectedItemSubtotal = current.items.reduce((sum, entry) => {
+          if (entry.quantity < 1 || entry.quantity > entry.orderItem.quantity) throw new Error("INVALID_RETURN_ITEM_QUANTITY");
+          return sum.add(entry.orderItem.unitPrice.mul(entry.quantity));
+        }, new Prisma.Decimal(0));
+        if (current.items.length === 0 || amount.gt(selectedItemSubtotal.add(current.order.shippingAmount))) throw new Error("INVALID_REFUND_BREAKDOWN");
         if (shippingRefund.lt(0) || shippingRefund.gt(amount) || shippingRefund.gt(current.order.shippingAmount)) {
           throw new Error("INVALID_REFUND_BREAKDOWN");
         }
@@ -318,6 +332,12 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ success: true, message: "وضعیت درخواست مرجوعی به‌روزرسانی شد", returnRequest: updated });
   } catch (error) {
+    if (error instanceof Error && error.message === "RETURN_ITEMS_REQUIRED") {
+      return NextResponse.json({ success: false, message: "برای این درخواست کالای مرجوعی ثبت نشده است" }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "INVALID_RETURN_ITEM_QUANTITY") {
+      return NextResponse.json({ success: false, message: "تعداد کالای مرجوعی معتبر نیست" }, { status: 409 });
+    }
     if (error instanceof Error && error.message === "RETURN_NOT_RECEIVED") {
       return NextResponse.json({ success: false, message: "ثبت پیش‌نویس مالی فقط پس از دریافت کالا مجاز است" }, { status: 409 });
     }
