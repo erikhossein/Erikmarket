@@ -23,7 +23,6 @@ function digestBucket(scope: string, value: string): string {
 }
 
 export async function consumeAuthRateLimit(
-  request: Request,
   buckets: RateLimitBucket[],
   windowMs: number,
 ): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
