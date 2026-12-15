@@ -1,0 +1,14 @@
+export function getAdminApiErrorStatus(error: unknown, fallbackStatus = 500): number {
+  const message = error instanceof Error ? error.message : "";
+  if (message === "UNAUTHORIZED") return 401;
+  if (message === "FORBIDDEN") return 403;
+  if (message === "COUPON_NOT_FOUND" || message === "GATEWAY_NOT_FOUND") return 404;
+  if (message === "COUPON_ALREADY_USED" || message === "INVALID_COUPON") return 409;
+
+  if (error !== null && typeof error === "object" && "code" in error) {
+    const code = (error as { code?: unknown }).code;
+    if (code === "P2002" || code === "P2034") return 409;
+  }
+
+  return fallbackStatus;
+}
