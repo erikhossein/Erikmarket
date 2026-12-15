@@ -14,6 +14,7 @@ export function getTorobPayVerificationDecision(verified, expectedAmountRial, ex
 export function getTorobPaySettlementDecision(settled) {
   if (!settled || typeof settled !== "object" || settled.successful !== true) return "REVIEW";
   const transactionId = settled.response?.transactionId;
-  if (transactionId !== undefined && String(transactionId).trim().length > 128) return "REVIEW";
+  if ((typeof transactionId !== "string" && typeof transactionId !== "number") ||
+      !String(transactionId).trim() || String(transactionId).trim().length > 128) return "REVIEW";
   return "SETTLE";
 }
