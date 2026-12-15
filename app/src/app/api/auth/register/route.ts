@@ -10,8 +10,7 @@ export async function POST(request: Request) {
     const clientIp = getRateLimitClientIp(request);
     if (clientIp) {
       const ipLimit = await consumeAuthRateLimit(
-        request,
-        [{ scope: "register-ip", value: clientIp, limit: 10 }],
+              [{ scope: "register-ip", value: clientIp, limit: 10 }],
         60 * 60 * 1000,
       );
       if (!ipLimit.allowed) {
@@ -67,7 +66,7 @@ export async function POST(request: Request) {
       ...(email ? [{ scope: "register-email", value: email, limit: 3 }] : []),
       ...(phone ? [{ scope: "register-phone", value: phone, limit: 3 }] : []),
     ];
-    const identityLimit = await consumeAuthRateLimit(request, identityBuckets, 60 * 60 * 1000);
+    const identityLimit = await consumeAuthRateLimit(identityBuckets, 60 * 60 * 1000);
     if (!identityLimit.allowed) {
       return NextResponse.json(
         { error: "برای این ایمیل یا شماره همراه، درخواست ثبت‌نام بیش از حد مجاز است." },
