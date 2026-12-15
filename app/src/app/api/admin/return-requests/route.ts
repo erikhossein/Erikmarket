@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { hasPermission, requirePermission } from "@/lib/permissions";
 import { normalizePayoutAmount, normalizeTransferReference } from "@/lib/payout-validation.mjs";
 import { allocateSellerRefund } from "@/lib/seller-refund-allocation.mjs";
+import { calculateRefundBreakdown } from "@/lib/refund-breakdown.mjs";
 import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 
@@ -85,6 +86,8 @@ export async function PATCH(request: Request) {
               select: {
                 orderNumber: true,
                 totalAmount: true,
+                subtotal: true,
+                shippingAmount: true,
                 payments: { where: { status: "SUCCESS" }, select: { amount: true } },
                 items: { select: { sellerId: true, sellerAmount: true } },
                 returnRequests: {
@@ -119,13 +122,14 @@ export async function PATCH(request: Request) {
           (sum, item) => sum.add(item.sellerAmount),
           new Prisma.Decimal(0)
         );
-        const proportionalSellerRefund = current.refundDraftAmount
-          .mul(totalSellerShare)
-          .div(current.order.totalAmount)
-          .toDecimalPlaces(2, 1);
-        const sellerRefundAmount = proportionalSellerRefund.greaterThan(totalSellerShare)
-          ? totalSellerShare
-          : proportionalSellerRefund;
+        const refundBreakdown = calculateRefundBreakdown({
+          totalRefund: current.refundDraftAmount.toString(),
+          shippingRefund: current.refundShippingAmount.toString(),
+          orderSubtotal: current.order.subtotal.toString(),
+          totalSellerShare: totalSellerShare.toString(),
+        });
+        if (!refundBreakdown) throw new Error("INVALID_REFUND_BREAKDOWN");
+        const sellerRefundAmount = new Prisma.Decimal(refundBreakdown.sellerRefund);
         const allocations = allocateSellerRefund(
           sellerRefundAmount.toString(),
           current.order.items.map((item) => ({
@@ -168,6 +172,8 @@ export async function PATCH(request: Request) {
             details: {
               orderNumber: current.order.orderNumber,
               refundAmount: current.refundDraftAmount.toString(),
+              shippingRefundAmount: refundBreakdown.shippingRefund,
+              itemRefundAmount: refundBreakdown.itemRefund,
               sellerRefundAmount: sellerRefundTotal.toString(),
               transferReference,
               recordedAt: new Date().toISOString(),
@@ -175,7 +181,7 @@ export async function PATCH(request: Request) {
             },
           },
         });
-        return { refundAmount: current.refundDraftAmount.toString(), sellerRefundAmount: sellerRefundTotal.toString() };
+        return { refundAmount: current.refundDraftAmount.toString(), shippingRefundAmount: refundBreakdown.shippingRefund, itemRefundAmount: refundBreakdown.itemRefund, sellerRefundAmount: sellerRefundTotal.toString() };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
       return NextResponse.json({
@@ -188,8 +194,9 @@ export async function PATCH(request: Request) {
     if (data.action === "SAVE_REFUND_DRAFT") {
       const admin = await requirePermission("finance.manage");
       const amountText = normalizePayoutAmount(data.refundDraftAmount);
+      const shippingRefundText = normalizePayoutAmount(data.refundShippingAmount ?? "0");
       const refundFinancialNote = typeof data.refundFinancialNote === "string" ? data.refundFinancialNote.trim() : "";
-      if (!amountText || refundFinancialNote.length > 1000) {
+      if (!amountText || !shippingRefundText || refundFinancialNote.length > 1000) {
         return NextResponse.json({ success: false, message: "مبلغ یا یادداشت مالی معتبر نیست" }, { status: 400 });
       }
       const result = await prisma.$transaction(async (tx) => {
@@ -200,6 +207,7 @@ export async function PATCH(request: Request) {
               select: {
                 orderNumber: true,
                 totalAmount: true,
+                shippingAmount: true,
                 payments: {
                   where: { status: "SUCCESS" },
                   select: { amount: true },
@@ -218,12 +226,16 @@ export async function PATCH(request: Request) {
         const refundableCeiling = current.order.totalAmount.lessThan(successfullyPaidAmount)
           ? current.order.totalAmount
           : successfullyPaidAmount;
+        const shippingRefund = new Prisma.Decimal(shippingRefundText);
+        if (shippingRefund.lt(0) || shippingRefund.gt(amount) || shippingRefund.gt(current.order.shippingAmount)) {
+          throw new Error("INVALID_REFUND_BREAKDOWN");
+        }
         if (successfullyPaidAmount.lessThanOrEqualTo(0) || amount.greaterThan(refundableCeiling)) {
           throw new Error("REFUND_AMOUNT_EXCEEDS_PAID");
         }
         const updated = await tx.returnRequest.update({
           where: { id },
-          data: { refundDraftAmount: amount, refundFinancialNote: refundFinancialNote || null },
+          data: { refundDraftAmount: amount, refundShippingAmount: shippingRefund, refundFinancialNote: refundFinancialNote || null },
         });
         await tx.adminLog.create({
           data: {
@@ -235,6 +247,7 @@ export async function PATCH(request: Request) {
               orderNumber: current.order.orderNumber,
               previousAmount: current.refundDraftAmount?.toString() ?? null,
               newAmount: amount.toString(),
+              shippingRefundAmount: shippingRefund.toString(),
               financialNote: refundFinancialNote || null,
               performedAt: new Date().toISOString(),
               isDraftOnly: true,
@@ -247,6 +260,7 @@ export async function PATCH(request: Request) {
         success: true,
         message: "پیش‌نویس مبلغ بازپرداخت ذخیره شد؛ هیچ وجهی منتقل نشده است",
         refundDraftAmount: result.refundDraftAmount?.toString() ?? null,
+        refundShippingAmount: result.refundShippingAmount.toString(),
         refundFinancialNote: result.refundFinancialNote,
       });
     }
