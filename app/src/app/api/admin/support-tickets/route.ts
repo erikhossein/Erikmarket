@@ -41,6 +41,22 @@ export async function PATCH(request: Request) {
         await tx.notification.create({ data: { userId: ticket.userId, title: "پاسخ جدید پشتیبانی", body: "برای درخواست «" + ticket.subject + "» پاسخ جدیدی ثبت شد.", href: "/account/support" } });
       }
       await tx.supportTicket.update({ where: { id: ticketId }, data: { status: status as "OPEN" | "WAITING_CUSTOMER" | "RESOLVED" | "CLOSED" } });
+      if (!message && ticket.status !== status) {
+        const statusLabels: Record<string, string> = {
+          OPEN: "باز",
+          WAITING_CUSTOMER: "منتظر پاسخ شما",
+          RESOLVED: "پاسخ داده‌شده",
+          CLOSED: "بسته‌شده",
+        };
+        await tx.notification.create({
+          data: {
+            userId: ticket.userId,
+            title: "تغییر وضعیت درخواست پشتیبانی",
+            body: "وضعیت درخواست «" + ticket.subject + "» به «" + (statusLabels[status] || status) + "» تغییر کرد.",
+            href: "/account/support",
+          },
+        });
+      }
       return true;
     });
     if (!updated) return NextResponse.json({ error: "درخواست پشتیبانی پیدا نشد." }, { status: 404 });
