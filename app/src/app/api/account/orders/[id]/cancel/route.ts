@@ -59,6 +59,14 @@ export async function POST(
         data: { status: "FAILED" },
       });
 
+      if (order.couponId) {
+        const releasedCoupon = await tx.coupon.updateMany({
+          where: { id: order.couponId, usedCount: { gt: 0 } },
+          data: { usedCount: { decrement: 1 } },
+        });
+        if (releasedCoupon.count !== 1) throw new Error("COUPON_USAGE_COUNTER_INCONSISTENT");
+      }
+
       return { success: true };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
