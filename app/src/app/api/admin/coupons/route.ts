@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     const usageLimit = body.usageLimit == null ? null : Number(body.usageLimit);
 
     if (!/^[A-Z0-9_-]{3,40}$/.test(code) ||
-        !["PERCENTAGE", "FIXED"].includes(type) ||
+        (type !== "PERCENTAGE" && type !== "FIXED") ||
         !Number.isFinite(value) || value <= 0 || value > 9_999_999_999.99 ||
         Math.round(value * 100) !== value * 100 ||
         (type === "PERCENTAGE" && value > 100) ||
@@ -170,9 +170,11 @@ export async function PATCH(request: Request) {
       const startsAt = data.startsAt !== undefined ? data.startsAt : current.startsAt;
       const expiresAt = data.expiresAt !== undefined ? data.expiresAt : current.expiresAt;
       if (!["PERCENTAGE", "FIXED"].includes(type) || !Number.isFinite(value) ||
-          value <= 0 || (type === "PERCENTAGE" && value > 100) ||
+          value <= 0 || value > 9_999_999_999.99 ||
+          Math.round(value * 100) !== value * 100 ||
+          (type === "PERCENTAGE" && value > 100) ||
           (data.usageLimit !== undefined && data.usageLimit !== null &&
-          (!Number.isInteger(data.usageLimit) || data.usageLimit < 1)) ||
+          (!Number.isInteger(data.usageLimit) || data.usageLimit < 1 || data.usageLimit > 2_147_483_647)) ||
           (startsAt && expiresAt && startsAt > expiresAt)) {
         throw new Error("INVALID_COUPON");
       }
