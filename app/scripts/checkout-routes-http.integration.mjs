@@ -121,7 +121,7 @@ test("checkout applies limited coupon once and releases its usage on unpaid canc
     });
 
     const firstResponse = await createOrder(firstToken);
-    assert.equal(firstResponse.status, 200, await firstResponse.text());
+    if (firstResponse.status !== 200) throw new Error(`Checkout failed: ${firstResponse.status} ${await firstResponse.text()}`);
     const firstBody = await firstResponse.json();
     assert.equal(firstBody.success, true);
 
@@ -131,23 +131,23 @@ test("checkout applies limited coupon once and releases its usage on unpaid canc
     );
     assert.equal(orderResult.rowCount, 1);
     const order = orderResult.rows[0];
-    assert.equal(order.subtotal, "2000");
-    assert.equal(order.discountAmount, "200");
-    assert.equal(order.shippingAmount, "100");
-    assert.equal(order.totalAmount, "1900");
+    assert.equal(order.subtotal, "2000.00");
+    assert.equal(order.discountAmount, "200.00");
+    assert.equal(order.shippingAmount, "100.00");
+    assert.equal(order.totalAmount, "1900.00");
     assert.equal(order.couponId, couponId);
 
     const payment = await pool.query(
       'SELECT "amount"::text FROM "Payment" WHERE "orderId" = $1 AND "status" = \'PENDING\'',
       [order.id],
     );
-    assert.equal(payment.rows[0]?.amount, "1900");
+    assert.equal(payment.rows[0]?.amount, "1900.00");
 
     const sellerShare = await pool.query(
       'SELECT "sellerAmount"::text FROM "OrderItem" WHERE "orderId" = $1',
       [order.id],
     );
-    assert.equal(sellerShare.rows[0]?.sellerAmount, "1800");
+    assert.equal(sellerShare.rows[0]?.sellerAmount, "1800.00");
 
     const stockAfterFirst = await pool.query('SELECT "stock" FROM "Product" WHERE "id" = $1', [productId]);
     assert.equal(stockAfterFirst.rows[0].stock, 8);
