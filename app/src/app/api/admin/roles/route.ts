@@ -170,6 +170,24 @@ export async function POST(request: Request) {
       }
 
       await prisma.$transaction(async tx => {
+        const role = await tx.staffRole.findUnique({
+          where: { id: roleId },
+          include: {
+            permissions: { include: { permission: { select: { key: true } } } },
+            users: { select: { userId: true } }
+          }
+        });
+        if (!role) throw new Error("ROLE_NOT_FOUND");
+
+        if (!access.isSuperAdmin) {
+          if (role.users.some(item => item.userId === session.userId)) {
+            throw new Error("SELF_ROLE_DELETE");
+          }
+          if (roleHasRestrictedPermissions(role.permissions.map(item => item.permission.key))) {
+            throw new Error("RESTRICTED_ROLE_DELETE");
+          }
+        }
+
         await tx.userStaffRole.deleteMany({ where: { roleId } });
         await tx.staffRolePermission.deleteMany({ where: { roleId } });
         await tx.staffRole.delete({ where: { id: roleId } });
@@ -182,7 +200,7 @@ export async function POST(request: Request) {
             details: {}
           }
         });
-      });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       return NextResponse.json({ success: true });
     }
 
@@ -302,6 +320,18 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   } catch (error) {
+    if (error instanceof Error && error.message === "SELF_ROLE_DELETE") {
+      return NextResponse.json(
+        { success: false, message: "حذف نقشی که خودتان عضو آن هستید مجاز نیست" },
+        { status: 403 }
+      );
+    }
+    if (error instanceof Error && error.message === "RESTRICTED_ROLE_DELETE") {
+      return NextResponse.json(
+        { success: false, message: "حذف نقش دارای دسترسی‌های حساس فقط توسط سوپر ادمین مجاز است" },
+        { status: 403 }
+      );
+    }
     if (error instanceof Error && error.message === "RESTRICTED_ROLE_ASSIGNMENT") {
       return NextResponse.json(
         { success: false, message: "اختصاص نقشی با دسترسی‌های حساس فقط توسط سوپر ادمین مجاز است" },
