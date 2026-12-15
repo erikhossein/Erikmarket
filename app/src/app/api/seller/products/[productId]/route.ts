@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
+import { sellerProductEditMode } from "@/lib/seller-product-edit-policy.mjs";
 
 type Context = { params: Promise<{ productId: string }> };
 const fail = (message: string, status = 400) => NextResponse.json({ success: false, message }, { status });
@@ -41,8 +42,8 @@ export async function PATCH(request: Request, context: Context) {
       select: { id: true, status: true, stock: true },
     });
     if (!product) return fail("محصول پیدا نشد یا متعلق به فروشگاه شما نیست.", 404);
-    if (product.status === "PENDING_REVIEW") return fail("این محصول در انتظار بررسی مدیر است؛ پس از تعیین نتیجه می‌توانید دوباره ویرایش کنید.", 409);
-    if (product.status === "ARCHIVED") return fail("محصول بایگانی‌شده قابل ویرایش نیست.", 409);
+    const editMode = sellerProductEditMode(product.status);
+    if (editMode === "LOCKED") return fail(product.status === "PENDING_REVIEW" ? "این محصول در انتظار بررسی مدیر است؛ پس از تعیین نتیجه می‌توانید دوباره ویرایش کنید." : "محصول بایگانی‌شده قابل ویرایش نیست.", 409);
 
     const category = await prisma.category.findFirst({ where: { id: categoryId, isActive: true }, select: { id: true } });
     if (!category) return fail("دسته‌بندی فعال پیدا نشد.");
@@ -65,7 +66,7 @@ export async function PATCH(request: Request, context: Context) {
     if ([...supplied.keys()].some((id) => !allowed.has(id))) return fail("یکی از ویژگی‌ها متعلق به دسته‌بندی انتخاب‌شده نیست.");
     const values = [...supplied.entries()].filter(([, value]) => value).map(([attributeId, value]) => ({ attributeId, value }));
 
-    if (product.status === "APPROVED") {
+    if (editMode === "REVISION") {
       const pending = await prisma.productRevision.findFirst({
         where: { productId, status: "PENDING" }, select: { id: true },
       });
