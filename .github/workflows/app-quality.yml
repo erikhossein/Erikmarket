@@ -7,10 +7,12 @@ on:
       - chore/prisma-7-migration
       - chore/eriksport-branding
       - design/eriksport-premium-storefront
+      - fix/product-review-concurrency
   pull_request:
     branches:
       - main
       - chore/prisma-7-migration
+      - chore/eriksport-branding
       - design/eriksport-premium-storefront
 
 permissions:
