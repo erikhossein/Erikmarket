@@ -169,7 +169,7 @@ export async function PATCH(request: Request) {
       const value = data.value ?? Number(current.value);
       const startsAt = data.startsAt !== undefined ? data.startsAt : current.startsAt;
       const expiresAt = data.expiresAt !== undefined ? data.expiresAt : current.expiresAt;
-      if (!["PERCENTAGE", "FIXED"].includes(type) || !Number.isFinite(value) ||
+      if ((type !== "PERCENTAGE" && type !== "FIXED") || !Number.isFinite(value) ||
           value <= 0 || value > 9_999_999_999.99 ||
           Math.round(value * 100) !== value * 100 ||
           (type === "PERCENTAGE" && value > 100) ||
