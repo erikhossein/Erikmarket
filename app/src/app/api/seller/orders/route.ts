@@ -128,7 +128,19 @@ export async function PATCH(request: Request) {
       if (order.status !== expectedStatus) throw new Error("INVALID_ORDER_TRANSITION");
       const changed = await tx.order.updateMany({ where: { id: orderId, status: expectedStatus }, data: { status: status as "PROCESSING" | "SHIPPED", ...(status === "SHIPPED" ? { shippingProvider: shippingProvider || null, trackingCode: trackingCode || null, shippedAt: new Date() } : {}) } });
       if (changed.count !== 1) throw new Error("INVALID_ORDER_TRANSITION");
-      return tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { id: true, orderNumber: true, status: true, shippingProvider: true, trackingCode: true, shippedAt: true } });
+      const updatedOrder = await tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        select: { id: true, orderNumber: true, userId: true, status: true, shippingProvider: true, trackingCode: true, shippedAt: true },
+      });
+      await tx.notification.create({
+        data: {
+          userId: updatedOrder.userId,
+          title: status === "SHIPPED" ? "سفارش شما ارسال شد" : "سفارش شما در حال آماده‌سازی است",
+          body: "وضعیت سفارش " + updatedOrder.orderNumber + " توسط فروشنده به‌روزرسانی شد.",
+          href: "/account/orders",
+        },
+      });
+      return updatedOrder;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     return NextResponse.json({ success: true, message: "وضعیت سفارش به‌روزرسانی شد.", order: updated });
   } catch (error) {
