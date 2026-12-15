@@ -178,13 +178,20 @@ export async function PATCH(request: Request) {
     }
 
     const updated = await prisma.$transaction(async tx => {
-      const result = await tx.sellerProfile.update({
-        where: { id: sellerId },
+      // Compare-and-set the state so concurrent reviews cannot overwrite
+      // each other after both admins read the same previous status.
+      const changed = await tx.sellerProfile.updateMany({
+        where: { id: sellerId, status: seller.status },
         data: {
           status: newStatus,
           rejectionReason: action === "REJECT" ? reason : null,
           reviewedAt: new Date()
         }
+      });
+      if (changed.count !== 1) throw new Error("SELLER_STATUS_CONFLICT");
+
+      const result = await tx.sellerProfile.findUniqueOrThrow({
+        where: { id: sellerId }
       });
 
       await tx.adminLog.create({
