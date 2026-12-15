@@ -41,6 +41,8 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     if (search) query.set("search", search);
     if (nextCategoryId) query.set("categoryId", nextCategoryId);
     if (nextBrandId) query.set("brandId", nextBrandId);
+    if (minPrice !== undefined) query.set("minPrice", String(minPrice));
+    if (maxPrice !== undefined) query.set("maxPrice", String(maxPrice));
     if (sort !== "newest") query.set("sort", sort);
     if (nextPage > 1) query.set("page", String(nextPage));
     const value = query.toString();
