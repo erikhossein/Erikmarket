@@ -67,19 +67,22 @@ export async function PATCH(request: Request, context: Context) {
     const values = [...supplied.entries()].filter(([, value]) => value).map(([attributeId, value]) => ({ attributeId, value }));
 
     if (editMode === "REVISION") {
-      const pending = await prisma.productRevision.findFirst({
-        where: { productId, status: "PENDING" }, select: { id: true },
-      });
-      if (pending) return fail("برای این محصول یک درخواست ویرایش در انتظار بررسی وجود دارد.", 409);
-      const revision = await prisma.productRevision.create({
-        data: {
-          productId, submittedById: session.userId, categoryId, name,
-          description: description || null, price: String(price),
-          compareAtPrice: compareAtPrice === null ? null : String(compareAtPrice),
-          stock, status: "PENDING", attributeValues: values,
-        },
-        select: { id: true, status: true, createdAt: true },
-      });
+      const revision = await prisma.$transaction(async (tx) => {
+        const pending = await tx.productRevision.findFirst({
+          where: { productId, status: "PENDING" }, select: { id: true },
+        });
+        if (pending) return null;
+        return tx.productRevision.create({
+          data: {
+            productId, submittedById: session.userId, categoryId, name,
+            description: description || null, price: String(price),
+            compareAtPrice: compareAtPrice === null ? null : String(compareAtPrice),
+            stock, status: "PENDING", attributeValues: values,
+          },
+          select: { id: true, status: true, createdAt: true },
+        });
+      }, { isolationLevel: "Serializable" });
+      if (!revision) return fail("برای این محصول یک درخواست ویرایش در انتظار بررسی وجود دارد.", 409);
       return NextResponse.json({ success: true, message: "درخواست ویرایش برای بررسی مدیر ارسال شد.", revision }, { status: 201 });
     }
 
@@ -106,7 +109,7 @@ export async function PATCH(request: Request, context: Context) {
         });
       }
       return result;
-    });
+    }, { isolationLevel: "Serializable" });
     return NextResponse.json({ success: true, message: "اطلاعات محصول به‌روزرسانی شد.", product: updated });
   } catch (error) {
     console.error("SELLER_PRODUCT_PATCH:", error);
