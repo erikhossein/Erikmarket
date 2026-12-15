@@ -1,30 +1,31 @@
 import Link from "next/link";
+import { getUserPermissions } from "@/lib/permissions";
 
 export const adminSections = [
   { title: "داشبورد مرکزی", href: "/admin", icon: "▦", group: "مدیریت" },
-  { title: "طراحی سایت و صفحه‌ساز", href: "/admin/appearance", icon: "🎨", group: "طراحی سایت" },
-  { title: "مدیریت بنرها و اسلایدرها", href: "/admin/banners", icon: "🖼️", group: "طراحی سایت" },
-  { title: "صفحه‌ساز و صفحات", href: "/admin/pages", icon: "📄", group: "طراحی سایت" },
-  { title: "مدیریت منوها", href: "/admin/menus", icon: "☰", group: "طراحی سایت" },
-  { title: "مدیریت محصولات", href: "/admin/products", icon: "📦", group: "فروشگاه" },
-  { title: "مدیریت انبار", href: "/admin/inventory", icon: "📦", group: "فروشگاه" },
-  { title: "دسته‌بندی و ویژگی‌ها", href: "/admin/categories", icon: "🗂️", group: "فروشگاه" },
-  { title: "مدیریت برندها", href: "/admin/brands", icon: "🏷️", group: "فروشگاه" },
-  { title: "مدیریت فروشندگان", href: "/admin/sellers", icon: "🏪", group: "فروشگاه" },
-  { title: "مدیریت مشتریان", href: "/admin/customers", icon: "👥", group: "فروشگاه" },
-  { title: "مدیریت سفارش‌ها", href: "/admin/orders", icon: "🛍️", group: "فروشگاه" },
-  { title: "درخواست‌های مرجوعی", href: "/admin/returns", icon: "↩️", group: "فروشگاه" },
-  { title: "مدیریت روش‌های ارسال", href: "/admin/shipping", icon: "🚚", group: "عملیات" },
-  { title: "درگاه‌های پرداخت", href: "/admin/payment-gateways", icon: "💳", group: "عملیات" },
-  { title: "تطبیق پرداخت‌های نامشخص", href: "/admin/payment-reconciliation", icon: "🔎", group: "عملیات" },
-  { title: "کدهای تخفیف", href: "/admin/coupons", icon: "🎟️", group: "بازاریابی" },
-  { title: "مالی و تسویه‌حساب", href: "/admin/finance", icon: "💳", group: "مالی" },
-  { title: "محتوا و وبلاگ", href: "/admin/content", icon: "📝", group: "محتوا و سئو" },
-  { title: "کارکنان و دسترسی‌ها", href: "/admin/staff", icon: "🛡️", group: "سیستم" },
-  { title: "گزارش فعالیت مدیران", href: "/admin/activity-logs", icon: "🔐", group: "سیستم" },
+  { title: "طراحی سایت و صفحه‌ساز", href: "/admin/appearance", icon: "🎨", group: "طراحی سایت" , permission: "appearance.manage"},
+  { title: "مدیریت بنرها و اسلایدرها", href: "/admin/banners", icon: "🖼️", group: "طراحی سایت" , permission: "content.view"},
+  { title: "صفحه‌ساز و صفحات", href: "/admin/pages", icon: "📄", group: "طراحی سایت" , permission: "content.view"},
+  { title: "مدیریت منوها", href: "/admin/menus", icon: "☰", group: "طراحی سایت" , permission: "content.view"},
+  { title: "مدیریت محصولات", href: "/admin/products", icon: "📦", group: "فروشگاه" , permission: "products.view"},
+  { title: "مدیریت انبار", href: "/admin/inventory", icon: "📦", group: "فروشگاه" , permission: "products.view"},
+  { title: "دسته‌بندی و ویژگی‌ها", href: "/admin/categories", icon: "🗂️", group: "فروشگاه" , permission: "products.view"},
+  { title: "مدیریت برندها", href: "/admin/brands", icon: "🏷️", group: "فروشگاه" , permission: "products.view"},
+  { title: "مدیریت فروشندگان", href: "/admin/sellers", icon: "🏪", group: "فروشگاه" , permission: "sellers.view"},
+  { title: "مدیریت مشتریان", href: "/admin/customers", icon: "👥", group: "فروشگاه" , permission: "customers.view"},
+  { title: "مدیریت سفارش‌ها", href: "/admin/orders", icon: "🛍️", group: "فروشگاه" , permission: "orders.view"},
+  { title: "درخواست‌های مرجوعی", href: "/admin/returns", icon: "↩️", group: "فروشگاه" , permission: "orders.view"},
+  { title: "مدیریت روش‌های ارسال", href: "/admin/shipping", icon: "🚚", group: "عملیات" , permission: "orders.manage"},
+  { title: "درگاه‌های پرداخت", href: "/admin/payment-gateways", icon: "💳", group: "عملیات" , permission: "finance.manage"},
+  { title: "تطبیق پرداخت‌های نامشخص", href: "/admin/payment-reconciliation", icon: "🔎", group: "عملیات" , permission: "finance.view"},
+  { title: "کدهای تخفیف", href: "/admin/coupons", icon: "🎟️", group: "بازاریابی" , permission: "content.manage"},
+  { title: "مالی و تسویه‌حساب", href: "/admin/finance", icon: "💳", group: "مالی" , permission: "finance.view"},
+  { title: "محتوا و وبلاگ", href: "/admin/content", icon: "📝", group: "محتوا و سئو" , permission: "content.view"},
+  { title: "کارکنان و دسترسی‌ها", href: "/admin/staff", icon: "🛡️", group: "سیستم" , permission: "staff.view"},
+  { title: "گزارش فعالیت مدیران", href: "/admin/activity-logs", icon: "🔐", group: "سیستم" , permission: "staff.manage"},
 ];
 
-export function AdminShell({
+export async function AdminShell({
   children,
   activeHref = "/admin",
   adminName = "مدیر ارشد",
@@ -33,7 +34,12 @@ export function AdminShell({
   activeHref?: string;
   adminName?: string;
 }) {
-  const groups = [...new Set(adminSections.map((item) => item.group))];
+  const access = await getUserPermissions();
+  const visibleSections = adminSections.filter((item) =>
+    access.isSuperAdmin || access.permissions.includes("*") ||
+    (item.permission ? access.permissions.includes(item.permission) : false)
+  );
+  const groups = [...new Set(visibleSections.map((item) => item.group))];
 
   return (
     <div dir="rtl" className="min-h-screen bg-slate-100 text-slate-900">
@@ -48,7 +54,7 @@ export function AdminShell({
               <div key={group}>
                 <div className="mb-2 px-3 text-xs font-bold text-slate-500">{group}</div>
                 <div className="space-y-1">
-                  {adminSections.filter((item) => item.group === group).map((item) => (
+                  {visibleSections.filter((item) => item.group === group).map((item) => (
                     <Link
                       key={item.href}
                       href={item.href}
@@ -82,7 +88,7 @@ export function AdminShell({
 
           <div className="border-b bg-white px-3 py-2 lg:hidden">
             <div className="flex gap-2 overflow-x-auto pb-1">
-              {adminSections.map((item) => (
+              {visibleSections.map((item) => (
                 <Link key={item.href} href={item.href}
                   className={`shrink-0 rounded-lg px-3 py-2 text-xs ${
                     activeHref === item.href ? "bg-rose-600 text-white" : "bg-slate-100"
