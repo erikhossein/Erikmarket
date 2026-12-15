@@ -41,6 +41,7 @@ on:
       - test/seller-balance-calculation-coverage
       - test/refund-idempotency-coverage
       - security/superadmin-only-wildcard-permission
+      - security/seller-directory-bank-data-isolation
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -83,6 +84,7 @@ on:
       - test/seller-balance-calculation-coverage
       - test/refund-idempotency-coverage
       - security/superadmin-only-wildcard-permission
+      - security/seller-directory-bank-data-isolation
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres

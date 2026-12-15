@@ -3,6 +3,7 @@ import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
+import { projectSellerDirectoryRecord } from "@/lib/seller-directory-view.mjs";
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -13,7 +14,19 @@ export async function GET() {
     await requirePermission("sellers.view");
 
     const sellers = await prisma.sellerProfile.findMany({
-      include: {
+      // Seller-directory access is not financial access. Explicitly select
+      // directory fields so bank account and payout identifiers never leak
+      // through Prisma's default scalar-field selection.
+      select: {
+        id: true,
+        storeName: true,
+        slug: true,
+        description: true,
+        status: true,
+        commissionRate: true,
+        rejectionReason: true,
+        createdAt: true,
+        updatedAt: true,
         user: {
           select: {
             id: true,
@@ -38,7 +51,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      sellers
+      sellers: sellers.map(projectSellerDirectoryRecord)
     }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_SELLERS_GET:", error);
