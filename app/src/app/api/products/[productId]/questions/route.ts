@@ -72,20 +72,24 @@ export async function PATCH(request: Request, { params }: Context) {
     const updated = await prisma.$transaction(async (tx) => {
       const existing = await tx.productQuestion.findFirst({
         where: { id: questionId, productId, sellerId: seller.id },
-        select: { id: true, userId: true, product: { select: { slug: true, name: true } } },
+        select: { id: true, userId: true, answer: true, product: { select: { slug: true, name: true } } },
       });
-      if (!existing) return null;
-      const question = await tx.productQuestion.update({
-        where: { id: questionId },
+      if (!existing || existing.answer) return null;
+      const changed = await tx.productQuestion.updateMany({
+        where: { id: questionId, productId, sellerId: seller.id, answer: null },
         data: { answer, answeredAt: new Date() },
+      });
+      if (changed.count !== 1) return null;
+      const question = await tx.productQuestion.findUniqueOrThrow({
+        where: { id: questionId },
         select: { id: true, question: true, answer: true, answeredAt: true },
       });
       await tx.notification.create({
         data: { userId: existing.userId, title: "پاسخ جدید درباره محصول", body: "فروشنده به پرسش شما درباره «" + existing.product.name + "» پاسخ داد.", href: "/products/" + existing.product.slug + "#questions" },
       });
       return question;
-    });
-    if (!updated) return NextResponse.json({ error: "پرسش پیدا نشد یا متعلق به فروشگاه شما نیست." }, { status: 404 });
+    }, { isolationLevel: "Serializable" });
+    if (!updated) return NextResponse.json({ error: "پرسش پیدا نشده، متعلق به فروشگاه شما نیست یا قبلاً پاسخ داده شده است." }, { status: 409 });
     return NextResponse.json({ success: true, question: updated });
   } catch (error) {
     console.error("PRODUCT_QUESTIONS_PATCH:", error);

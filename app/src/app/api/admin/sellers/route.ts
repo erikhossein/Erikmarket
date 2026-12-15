@@ -186,6 +186,11 @@ export async function PATCH(request: Request) {
       });
       if (changed.count !== 1) throw new Error("SELLER_STATUS_CONFLICT");
 
+      await tx.user.updateMany({
+        where: { id: seller.userId, role: { in: ["CUSTOMER", "SELLER"] } },
+        data: { role: newStatus === "APPROVED" ? "SELLER" : "CUSTOMER" },
+      });
+
       const result = await tx.sellerProfile.findUniqueOrThrow({
         where: { id: sellerId }
       });
