@@ -46,10 +46,10 @@ export async function GET(request: Request) {
     ]);
 
     const statuses = Object.fromEntries(statusGroups.map(row => [row.status, row._count._all]));
-    const daily = new Map<string, { orders: number; deliveredOrders: number; deliveredRevenue: number }>();
+    const daily = new Map<string, { orders: number; deliveredOrders: number }>();
     for (let offset = 0; offset < rangeDays; offset += 1) {
       const key = new Date(from.getTime() + offset * DAY_MS).toISOString().slice(0, 10);
-      daily.set(key, { orders: 0, deliveredOrders: 0, deliveredRevenue: 0 });
+      daily.set(key, { orders: 0, deliveredOrders: 0 });
     }
     for (const order of trendOrders) {
       const key = order.createdAt.toISOString().slice(0, 10);
@@ -58,7 +58,6 @@ export async function GET(request: Request) {
       bucket.orders += 1;
       if (order.status === "DELIVERED") {
         bucket.deliveredOrders += 1;
-        bucket.deliveredRevenue += Number(order.totalAmount);
       }
     }
 
