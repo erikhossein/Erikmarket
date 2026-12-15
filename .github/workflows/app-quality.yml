@@ -6,7 +6,6 @@ on:
       - feature/technical-seo-foundation
       - chore/prisma-7-migration
       - design/eriksport-premium-storefront
-      - chore/eriksport-branding
   pull_request:
     branches:
       - main
