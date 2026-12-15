@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 type GatewayCode = "ZIBAL" | "TOROBPAY";
-type Gateway = { id: string; name: string; code: GatewayCode; isActive: boolean; isTest: boolean };
+type Gateway = { id: string; name: string; code: GatewayCode; isActive: boolean };
 type Provider = { name: string; configured: boolean };
 
 const definitions: Array<{ code: GatewayCode; title: string; description: string; credentialHint: string }> = [
@@ -81,12 +81,6 @@ export default function PaymentGatewayManager() {
                   <div className="mt-2 font-bold">{provider.configured ? "اطلاعات محرمانه در محیط سرور موجود است" : "اطلاعات اتصال هنوز تنظیم نشده"}</div>
                   <p className="mt-1 text-xs text-gray-500">{definition.credentialHint}</p>
                 </div>
-                {gateway && definition.code === "ZIBAL" && (
-                  <label className="flex items-center gap-3 text-sm">
-                    <input type="checkbox" checked={gateway.isTest} disabled={Boolean(saving)} onChange={(event) => void save(definition.code, "PATCH", { isTest: event.target.checked })}/>
-                    حالت آزمایشی
-                  </label>
-                )}
                 <div className="flex flex-wrap gap-2">
                   {!gateway ? (
                     <button type="button" disabled={busy || !provider.configured} onClick={() => void save(definition.code, "POST")} className="rounded-xl bg-neutral-900 px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
