@@ -1,18 +1,15 @@
 import { createHmac } from "node:crypto";
-import { isIP } from "node:net";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getRateLimitClientIp } from "./auth-rate-limit-ip.mjs";
+
+export { getRateLimitClientIp } from "./auth-rate-limit-ip.mjs";
 
 type RateLimitBucket = {
   scope: string;
   value: string;
   limit: number;
 };
-
-export function getRateLimitClientIp(request: Request): string | null {
-  const value = request.headers.get("x-real-ip")?.trim();
-  return value && isIP(value) ? value : null;
-}
 
 function digestBucket(scope: string, value: string): string {
   const secret = process.env.AUTH_SECRET;

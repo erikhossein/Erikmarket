@@ -8,12 +8,14 @@ on:
       - chore/eriksport-branding
       - design/eriksport-premium-storefront
       - fix/product-review-concurrency
+      - test/auth-rate-limit-ip-validation
   pull_request:
     branches:
       - main
       - chore/prisma-7-migration
       - chore/eriksport-branding
       - design/eriksport-premium-storefront
+      - fix/product-review-concurrency
 
 permissions:
   contents: read
