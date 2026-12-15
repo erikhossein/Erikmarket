@@ -15,6 +15,7 @@ export const adminSections = [
   { title: "مدیریت فروشندگان", href: "/admin/sellers", icon: "🏪", group: "فروشگاه", permission: "sellers.view" },
   { title: "مدیریت مشتریان", href: "/admin/customers", icon: "👥", group: "فروشگاه", permission: "customers.view" },
   { title: "مرکز پشتیبانی", href: "/admin/support", icon: "💬", group: "فروشگاه", permission: "customers.view" },
+  { title: "اعلان‌های مدیریتی", href: "/admin/notifications", icon: "🔔", group: "فروشگاه", permission: "customers.view" },
   { title: "مدیریت سفارش‌ها", href: "/admin/orders", icon: "🛍️", group: "فروشگاه", permission: "orders.view" },
   { title: "درخواست‌های مرجوعی", href: "/admin/returns", icon: "↩️", group: "فروشگاه", superAdminOnly: true },
   { title: "مدیریت روش‌های ارسال", href: "/admin/shipping", icon: "🚚", group: "عملیات", permission: "orders.view" },
