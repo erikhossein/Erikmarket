@@ -127,6 +127,7 @@ export async function PATCH(request: Request) {
           totalRefund: current.refundDraftAmount.toString(),
           shippingRefund: current.refundShippingAmount.toString(),
           orderSubtotal: current.order.subtotal.toString(),
+          orderShipping: current.order.shippingAmount.toString(),
           totalSellerShare: totalSellerShare.toString(),
         });
         if (!refundBreakdown) throw new Error("INVALID_REFUND_BREAKDOWN");
