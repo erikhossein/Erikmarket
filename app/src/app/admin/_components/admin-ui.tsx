@@ -19,16 +19,9 @@ export const adminSections = [
   { title: "تطبیق پرداخت‌های نامشخص", href: "/admin/payment-reconciliation", icon: "🔎", group: "عملیات" },
   { title: "کدهای تخفیف", href: "/admin/coupons", icon: "🎟️", group: "بازاریابی" },
   { title: "مالی و تسویه‌حساب", href: "/admin/finance", icon: "💳", group: "مالی" },
-  { title: "تخفیف و بازاریابی", href: "/admin/marketing", icon: "🎯", group: "بازاریابی" },
   { title: "محتوا و وبلاگ", href: "/admin/content", icon: "📝", group: "محتوا و سئو" },
-  { title: "مدیریت سئو", href: "/admin/seo", icon: "🔎", group: "محتوا و سئو" },
   { title: "کارکنان و دسترسی‌ها", href: "/admin/staff", icon: "🛡️", group: "سیستم" },
-  { title: "افزونه‌ها و ماژول‌ها", href: "/admin/plugins", icon: "🧩", group: "سیستم" },
-  { title: "رسانه‌ها و فایل‌ها", href: "/admin/media", icon: "🖼️", group: "محتوا و سئو" },
-  { title: "گزارش‌ها و آمار", href: "/admin/reports", icon: "📊", group: "مدیریت" },
   { title: "گزارش فعالیت مدیران", href: "/admin/activity-logs", icon: "🔐", group: "سیستم" },
-  { title: "تنظیمات فنی", href: "/admin/settings", icon: "⚙️", group: "سیستم" },
-  { title: "پشتیبان‌گیری و بازیابی", href: "/admin/backups", icon: "🗄️", group: "سیستم" },
 ];
 
 export function AdminShell({
