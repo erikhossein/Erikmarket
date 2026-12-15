@@ -21,6 +21,7 @@ on:
       - feature/seller-review-responses
       - feature/seller-return-clarifications
       - feature/support-team-notifications
+      - feature/customer-profile-editing
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
