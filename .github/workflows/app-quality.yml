@@ -37,6 +37,7 @@ on:
       - test/seller-data-ownership-scope
       - test/seller-api-authorization-coverage
       - test/seller-payout-concurrency-coverage
+      - test/admin-payout-lifecycle-coverage
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -75,6 +76,7 @@ on:
       - test/seller-data-ownership-scope
       - test/seller-api-authorization-coverage
       - test/seller-payout-concurrency-coverage
+      - test/admin-payout-lifecycle-coverage
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
