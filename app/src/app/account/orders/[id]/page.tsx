@@ -7,6 +7,7 @@ import ZibalPaymentButton from "./zibal-payment-button";
 import TorobPayPaymentButton from "./torobpay-payment-button";
 import { canRequestReturn } from "@/lib/return-request.mjs";
 import ReturnRequestForm from "./return-request-form";
+import PrintOrderInvoiceButton from "./print-order-invoice-button";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -83,7 +84,19 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     <main dir="rtl" className="min-h-screen bg-[#faf9f6] px-5 py-10">
       <div className="mx-auto max-w-4xl">
         <Link href="/account/orders" className="text-sm text-gray-500">بازگشت به سفارش‌ها</Link>
-        <h1 className="my-7 text-3xl font-black">جزئیات سفارش</h1>
+        <div className="my-7 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-3xl font-black">جزئیات سفارش</h1>
+          <PrintOrderInvoiceButton />
+        </div>
+        <style jsx global>{`
+          @page { size: A4; margin: 14mm; }
+          @media print {
+            body { background: #fff !important; }
+            main { min-height: 0 !important; padding: 0 !important; background: #fff !important; }
+            section { break-inside: avoid; box-shadow: none !important; }
+            button, form, a { display: none !important; }
+          }
+        `}</style>
 
         <section className="mb-6 rounded-2xl border bg-white p-6">
           <p className="text-sm text-gray-500">شماره سفارش</p>

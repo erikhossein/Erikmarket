@@ -27,6 +27,7 @@ on:
       - feature/customer-order-delivery-address
       - feature/seller-dashboard-navigation
       - feature/customer-return-status-details
+      - feature/customer-order-printable-invoice
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
