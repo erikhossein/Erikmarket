@@ -18,6 +18,7 @@ const menu = [
   { id: "orders", icon: "▣", title: "سفارش‌های من", href: "/account/orders" },
   { id: "addresses", icon: "⌖", title: "آدرس‌های من", href: "/account/addresses" },
   { id: "favorites", icon: "♡", title: "علاقه‌مندی‌ها", href: "/account/favorites" },
+  { id: "recently-viewed", icon: "◷", title: "بازدیدهای اخیر", href: "/account/recently-viewed" },
   { id: "support", icon: "؟", title: "پشتیبانی", href: "/account/support" },
   { id: "notifications", icon: "♧", title: "اعلان‌ها", href: "/account/notifications" },
   { id: "profile", icon: "♙", title: "اطلاعات حساب" },
