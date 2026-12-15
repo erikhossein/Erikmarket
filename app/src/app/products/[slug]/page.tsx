@@ -23,7 +23,7 @@ async function getProduct(slug: string) {
       category: true,
       brand: true,
       images: { orderBy: { sortOrder: "asc" } },
-      seller: { select: { storeName: true } },
+      seller: { select: { storeName: true, slug: true } },
       attributeValues: { include: { attribute: true } },
     },
   });
@@ -130,7 +130,7 @@ export default async function ProductPage({ params }: Props) {
               </div>
               <div className="mt-5 flex flex-wrap gap-3 text-xs text-[#666666]">
                 <span className="rounded-full bg-[#f5f5f5] px-4 py-2">موجود در انبار: {product.stock} عدد</span>
-                <span className="rounded-full bg-[#f5f5f5] px-4 py-2">فروشنده: {product.seller.storeName}</span>
+                <Link href={`/stores/${product.seller.slug}`} className="rounded-full bg-[#f5f5f5] px-4 py-2 transition hover:bg-rose-50 hover:text-rose-700">فروشگاه: {product.seller.storeName}</Link>
               </div>
 
               {product.description && (
