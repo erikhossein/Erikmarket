@@ -8,7 +8,8 @@ export function getAdminApiErrorStatus(error: unknown, fallbackStatus = 500): nu
 
   if (error !== null && typeof error === "object" && "code" in error) {
     const code = (error as { code?: unknown }).code;
-    if (code === "P2002" || code === "P2034") return 409;
+    if (code === "P2025") return 404;
+    if (code === "P2002" || code === "P2003" || code === "P2034") return 409;
   }
 
   return fallbackStatus;
