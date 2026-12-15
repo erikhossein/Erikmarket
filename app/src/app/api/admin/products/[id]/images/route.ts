@@ -137,7 +137,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       return NextResponse.json({ error: "آپلود هم‌زمان دیگری در حال انجام است؛ دوباره تلاش کنید" }, { status: 409 });
     }
     console.error("PRODUCT_IMAGE_UPLOAD:", error);
-    return NextResponse.json({ error: "خطا در آپلود تصاویر" }, { status: 500 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({
+      error: status === 401 ? "ابتدا وارد حساب شوید" :
+        status === 403 ? "دسترسی غیرمجاز" :
+        status === 404 ? "محصول پیدا نشد" :
+        "خطا در آپلود تصاویر"
+    }, { status });
   }
 }
 
