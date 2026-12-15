@@ -10,7 +10,7 @@ type Address = {
   province?: string;
   city?: string;
   postalCode?: string;
-  address?: string;
+  addressLine?: string;
   isDefault?: boolean;
 };
 
@@ -81,7 +81,7 @@ export default function AddressesPage() {
       province: item.province || "",
       city: item.city || "",
       postalCode: item.postalCode || "",
-      address: item.address || "",
+      address: item.addressLine || "",
       isDefault: Boolean(item.isDefault),
     });
     setMessage("");
@@ -107,7 +107,7 @@ export default function AddressesPage() {
           method: editingId ? "PATCH" : "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(form),
+          body: JSON.stringify({ ...form, addressLine: form.address }),
         }
       );
 
@@ -448,7 +448,7 @@ export default function AddressesPage() {
                     <br />
                     {item.province}، {item.city}
                     <br />
-                    {item.address}
+                    {item.addressLine}
                     <br />
                     کد پستی: {item.postalCode}
                   </p>
