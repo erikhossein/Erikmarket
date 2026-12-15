@@ -38,6 +38,8 @@ export default function SellerFinancePage() {
   const [balance, setBalance] = useState<Balance | null>(null);
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [amount, setAmount] = useState("");
+  const [bankDetails, setBankDetails] = useState({ accountHolder: "", bankName: "", shebaNumber: "" });
+  const [savingBank, setSavingBank] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
@@ -56,6 +58,11 @@ export default function SellerFinancePage() {
       }
       setBalance(data.balance);
       setPayouts(data.payouts || []);
+      setBankDetails({
+        accountHolder: data.bankDetails?.accountHolder || "",
+        bankName: data.bankDetails?.bankName || "",
+        shebaNumber: data.bankDetails?.shebaNumber || "",
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطا در دریافت اطلاعات");
     } finally {
@@ -66,6 +73,29 @@ export default function SellerFinancePage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function saveBankDetails(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage("");
+    setError("");
+    setSavingBank(true);
+    try {
+      const response = await fetch("/api/seller/payouts", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(bankDetails),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || "ذخیره اطلاعات بانکی ناموفق بود.");
+      setMessage(data.message || "اطلاعات بانکی ذخیره شد.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ذخیره اطلاعات بانکی ناموفق بود.");
+    } finally {
+      setSavingBank(false);
+    }
+  }
 
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -135,6 +165,25 @@ export default function SellerFinancePage() {
             ))}
           </section>
         )}
+
+        <section aria-labelledby="bank-details-heading" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <h2 id="bank-details-heading" className="text-lg font-bold">حساب بانکی دریافت تسویه</h2>
+          <p className="mt-2 text-sm leading-7 text-slate-500">اطلاعات حساب باید به نام صاحب فروشگاه باشد. شماره شبا پیش از ذخیره از نظر ساختار و رقم کنترلی بررسی می‌شود.</p>
+          <form onSubmit={saveBankDetails} className="mt-4 grid gap-3 sm:grid-cols-3">
+            <label className="text-sm font-medium">نام صاحب حساب
+              <input required minLength={3} maxLength={100} value={bankDetails.accountHolder} onChange={(event) => setBankDetails((old) => ({ ...old, accountHolder: event.target.value }))} className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </label>
+            <label className="text-sm font-medium">نام بانک
+              <input required minLength={2} maxLength={80} value={bankDetails.bankName} onChange={(event) => setBankDetails((old) => ({ ...old, bankName: event.target.value }))} className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </label>
+            <label className="text-sm font-medium">شماره شبا
+              <input required dir="ltr" inputMode="text" autoCapitalize="characters" maxLength={29} placeholder="IR000000000000000000000000" value={bankDetails.shebaNumber} onChange={(event) => setBankDetails((old) => ({ ...old, shebaNumber: event.target.value.toUpperCase() }))} className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-left" />
+            </label>
+            <div className="sm:col-span-3">
+              <button type="submit" disabled={savingBank} className="min-h-11 rounded-xl bg-neutral-900 px-6 py-3 font-bold text-white disabled:opacity-50">{savingBank ? "در حال ذخیره..." : "ذخیره اطلاعات بانکی"}</button>
+            </div>
+          </form>
+        </section>
 
         <section aria-labelledby="payout-request-heading" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <h2 id="payout-request-heading" className="text-lg font-bold">ثبت درخواست تسویه</h2>
