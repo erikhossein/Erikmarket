@@ -9,6 +9,7 @@ on:
       - design/eriksport-premium-storefront
       - fix/product-review-concurrency
       - test/auth-rate-limit-ip-validation
+      - test/auth-rate-limit-core
   pull_request:
     branches:
       - main
@@ -16,6 +17,7 @@ on:
       - chore/eriksport-branding
       - design/eriksport-premium-storefront
       - fix/product-review-concurrency
+      - test/auth-rate-limit-ip-validation
 
 permissions:
   contents: read
