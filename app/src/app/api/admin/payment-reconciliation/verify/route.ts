@@ -132,7 +132,11 @@ export async function POST(request: Request) {
           current.order.status !== "PENDING" || current.order.payments.some((item) => item.id !== current.id && item.status === "SUCCESS")) return "PENDING" as const;
         const changed = await tx.payment.updateMany({
           where: { id: current.id, status: "PENDING", gateway: "TOROBPAY", referenceId: payment.referenceId, transactionId: payment.transactionId },
-          data: { status: "SUCCESS", paidAt: new Date() },
+          data: {
+            status: "SUCCESS",
+            transactionId: String(providerTransactionId),
+            paidAt: new Date(),
+          },
         });
         if (changed.count !== 1) return "PENDING" as const;
         const orderChanged = await tx.order.updateMany({ where: { id: current.orderId, status: "PENDING" }, data: { status: "CONFIRMED" } });
