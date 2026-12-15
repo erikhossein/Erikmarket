@@ -12,7 +12,7 @@ async function readRequestBody(request: Request): Promise<any | null> {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
   } catch { return null; }
 }
-const BLOCK_TYPES = new Set(["heading", "text", "image", "banner", "button", "products", "columns"]);
+const BLOCK_TYPES = new Set(["heading", "text", "image", "slider", "banner", "button", "products", "columns"]);
 function normalizeSlug(value: unknown) {
   return String(value || "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
 }
@@ -38,6 +38,10 @@ function validatePageContent(value: unknown) {
     }
     if ((block.type === "image" || block.type === "banner") && block.imageUrl && !isSafeContentUrl(block.imageUrl)) return false;
     if (block.type === "button" && block.linkUrl && !isSafeContentUrl(block.linkUrl)) return false;
+    if (block.type === "slider" && typeof block.content === "string" && block.content.trim()) {
+      const slides = block.content.split("\n").map(url => url.trim()).filter(Boolean);
+      if (slides.length > 20 || slides.some(url => !isSafeContentUrl(url))) return false;
+    }
     return true;
   });
 }
