@@ -318,6 +318,7 @@ model ReturnRequest {
   status      ReturnRequestStatus @default(PENDING)
   adminNote          String?
   refundDraftAmount  Decimal?            @db.Decimal(12, 2)
+  refundShippingAmount Decimal            @default(0) @db.Decimal(12, 2)
   refundFinancialNote String?
   refundTransferReference String?
   refundPaidAt        DateTime?
