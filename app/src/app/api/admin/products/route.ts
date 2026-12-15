@@ -170,12 +170,15 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const admin = await requirePermission("products.manage");
     const body = await readAdminProductBody(request);
     if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
 
     const productId = String(body.productId || "");
     const action = String(body.action || "");
+    const reviewActions = ["APPROVE", "REJECT", "REQUEST_CHANGES", "APPROVE_REVISION", "REJECT_REVISION"];
+    const admin = await requirePermission(
+      reviewActions.includes(action) ? "products.approve" : "products.manage"
+    );
     const reason = String(body.reason || "").trim();
 
     if (!productId) {
