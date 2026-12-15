@@ -128,6 +128,7 @@ model User {
   productQuestions   ProductQuestion[]
   supportTickets     SupportTicket[]
   supportMessages    SupportMessage[]
+  notifications      Notification[]
 }
 
 model SellerProfile {
@@ -709,4 +710,18 @@ model SupportMessage {
   author User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([ticketId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
 }
