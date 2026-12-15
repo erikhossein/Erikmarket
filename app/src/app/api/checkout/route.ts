@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { Prisma } from "@/generated/prisma/client";
 import { parseCheckoutItems } from "@/lib/checkout-validation.mjs";
 import { normalizeCheckoutToken } from "@/lib/checkout-idempotency.mjs";
+import { calculateCouponDiscountCents, normalizeCouponCode } from "@/lib/coupon-discount.mjs";
 
 async function readLimitedRequestText(request: Request, maxBytes: number): Promise<string | null> {
   const reader = request.body?.getReader();
@@ -50,6 +51,12 @@ export async function POST(request: Request) {
     const addressId = typeof input.addressId === "string" ? input.addressId : "";
     const shippingId = typeof input.shippingId === "string" ? input.shippingId : "";
     const checkoutToken = normalizeCheckoutToken(input.checkoutToken);
+    const rawCouponCode = input.couponCode;
+    const couponCode = normalizeCouponCode(rawCouponCode);
+    if (rawCouponCode !== undefined && rawCouponCode !== null &&
+      (typeof rawCouponCode !== "string" || (rawCouponCode.trim().length > 0 && !couponCode))) {
+      return NextResponse.json({ error: "کد تخفیف معتبر نیست." }, { status: 400 });
+    }
 
     if (!checkoutToken) {
       return NextResponse.json({ error: "شناسه یکتای ثبت سفارش معتبر نیست." }, { status: 400 });
@@ -155,6 +162,47 @@ export async function POST(request: Request) {
         });
       }
 
+      let couponId: string | null = null;
+      let discountAmount = new Prisma.Decimal(0);
+      if (couponCode) {
+        const now = new Date();
+        const coupon = await tx.coupon.findFirst({
+          where: {
+            code: couponCode,
+            isActive: true,
+            AND: [
+              { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+              { OR: [{ expiresAt: null }, { expiresAt: { gte: now } }] },
+            ],
+          },
+        });
+        if (!coupon || (coupon.usageLimit !== null && coupon.usedCount >= coupon.usageLimit)) {
+          throw new Error("کد تخفیف معتبر نیست، منقضی شده یا سقف استفاده از آن تکمیل شده است.");
+        }
+        const discountCents = calculateCouponDiscountCents({
+          subtotalCents: subtotal.mul(100).toFixed(0),
+          type: coupon.type,
+          valueCents: coupon.value.mul(100).toFixed(0),
+        });
+        if (discountCents === null) throw new Error("محاسبه تخفیف برای این سفارش امکان‌پذیر نیست.");
+        const reservedCoupon = await tx.coupon.updateMany({
+          where: {
+            id: coupon.id,
+            usedCount: coupon.usedCount,
+            isActive: true,
+            startsAt: coupon.startsAt,
+            expiresAt: coupon.expiresAt,
+            usageLimit: coupon.usageLimit,
+          },
+          data: { usedCount: { increment: 1 } },
+        });
+        if (reservedCoupon.count !== 1) {
+          throw new Error("کد تخفیف هم‌زمان استفاده یا تغییر کرده است؛ دوباره تلاش کنید.");
+        }
+        couponId = coupon.id;
+        discountAmount = new Prisma.Decimal(discountCents).div(100);
+      }
+
       for (const item of orderItems) {
         const updated = await tx.product.updateMany({
           where: {
@@ -176,17 +224,18 @@ export async function POST(request: Request) {
       if (!shippingAmount.isFinite() || shippingAmount.lt(0)) {
         throw new Error("هزینه ارسال معتبر نیست.");
       }
-      const totalAmount = subtotal.add(shippingAmount);
+      const totalAmount = subtotal.sub(discountAmount).add(shippingAmount);
       const orderNumber = `EM-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 
       const createdOrder = await tx.order.create({
         data: {
           orderNumber,
           checkoutToken,
+          couponId,
           userId: session.userId,
           shippingAddressId: address.id,
           subtotal,
-          discountAmount: new Prisma.Decimal(0),
+          discountAmount,
           shippingAmount,
           shippingMethod: shipping.name,
           totalAmount,
