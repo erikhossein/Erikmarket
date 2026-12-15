@@ -34,9 +34,12 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "اطلاعات پاسخ یا وضعیت نامعتبر است." }, { status: 400 });
     }
     const updated = await prisma.$transaction(async (tx) => {
-      const ticket = await tx.supportTicket.findUnique({ where: { id: ticketId }, select: { id: true, status: true } });
+      const ticket = await tx.supportTicket.findUnique({ where: { id: ticketId }, select: { id: true, userId: true, subject: true, status: true } });
       if (!ticket) return false;
-      if (message) await tx.supportMessage.create({ data: { ticketId, authorId: admin.id, body: message, isStaff: true } });
+      if (message) {
+        await tx.supportMessage.create({ data: { ticketId, authorId: admin.id, body: message, isStaff: true } });
+        await tx.notification.create({ data: { userId: ticket.userId, title: "پاسخ جدید پشتیبانی", body: "برای درخواست «" + ticket.subject + "» پاسخ جدیدی ثبت شد.", href: "/account/support" } });
+      }
       await tx.supportTicket.update({ where: { id: ticketId }, data: { status: status as "OPEN" | "WAITING_CUSTOMER" | "RESOLVED" | "CLOSED" } });
       return true;
     });
