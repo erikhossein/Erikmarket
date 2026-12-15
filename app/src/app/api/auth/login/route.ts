@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
 import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { consumeAuthRateLimit, getRateLimitClientIp } from "@/lib/auth-rate-limit";
+import { parseLoginInput } from "@/lib/auth-input-validation.mjs";
 
 export async function POST(request: Request) {
   try {
@@ -29,22 +30,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const input = body as Record<string, unknown>;
-
-    const identifier = String(input.identifier ?? "").trim().toLowerCase();
-    const password = String(input.password ?? "");
-
-    if (
-      !identifier ||
-      identifier.length > 254 ||
-      !password ||
-      Buffer.byteLength(password, "utf8") > 72
-    ) {
+    const parsedInput = parseLoginInput(body as Record<string, unknown>);
+    if (!parsedInput) {
       return NextResponse.json(
         { error: "اطلاعات ورود معتبر نیست." },
         { status: 400 }
       );
     }
+
+    const { identifier, password } = parsedInput;
 
     const identityLimit = await consumeAuthRateLimit(
       [{ scope: "login-identity", value: identifier, limit: 8 }],
