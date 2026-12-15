@@ -68,21 +68,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: "پایان اعتبار باید بعد از شروع اعتبار باشد" }, { status: 400 });
     }
 
-    const coupon = await prisma.coupon.create({
-      data: {
-        code, type, value, usageLimit, startsAt, expiresAt,
-        isActive: body.isActive !== false
-      }
-    });
-
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: "COUPON_CREATED",
-        targetType: "COUPON",
-        targetId: coupon.id,
-        details: { code }
-      }
+    const coupon = await prisma.$transaction(async (tx) => {
+      const created = await tx.coupon.create({
+        data: {
+          code, type, value, usageLimit, startsAt, expiresAt,
+          isActive: body.isActive !== false
+        }
+      });
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "COUPON_CREATED",
+          targetType: "COUPON",
+          targetId: created.id,
+          details: { code }
+        }
+      });
+      return created;
     });
 
     return NextResponse.json({ success: true, coupon });
@@ -120,33 +122,42 @@ export async function PATCH(request: Request) {
     if (body.expiresAt !== undefined) data.expiresAt = toOptionalDate(body.expiresAt);
     if (typeof body.isActive === "boolean") data.isActive = body.isActive;
 
-    const current = await prisma.coupon.findUnique({ where: { id } });
-    if (!current) return NextResponse.json({ success: false, message: "کوپن پیدا نشد" }, { status: 404 });
+    const coupon = await prisma.$transaction(async (tx) => {
+      const current = await tx.coupon.findUnique({ where: { id } });
+      if (!current) throw new Error("COUPON_NOT_FOUND");
 
-    const type = data.type ?? current.type;
-    const value = data.value ?? Number(current.value);
-    const startsAt = data.startsAt !== undefined ? data.startsAt : current.startsAt;
-    const expiresAt = data.expiresAt !== undefined ? data.expiresAt : current.expiresAt;
-    if (!["PERCENTAGE", "FIXED"].includes(type) || !Number.isFinite(value) ||
-        value <= 0 || (type === "PERCENTAGE" && value > 100) ||
-        (data.usageLimit !== undefined && data.usageLimit !== null &&
-        (!Number.isInteger(data.usageLimit) || data.usageLimit < 1)) ||
-        (startsAt && expiresAt && startsAt > expiresAt)) {
+      const type = data.type ?? current.type;
+      const value = data.value ?? Number(current.value);
+      const startsAt = data.startsAt !== undefined ? data.startsAt : current.startsAt;
+      const expiresAt = data.expiresAt !== undefined ? data.expiresAt : current.expiresAt;
+      if (!["PERCENTAGE", "FIXED"].includes(type) || !Number.isFinite(value) ||
+          value <= 0 || (type === "PERCENTAGE" && value > 100) ||
+          (data.usageLimit !== undefined && data.usageLimit !== null &&
+          (!Number.isInteger(data.usageLimit) || data.usageLimit < 1)) ||
+          (startsAt && expiresAt && startsAt > expiresAt)) {
+        throw new Error("INVALID_COUPON");
+      }
+
+      const updated = await tx.coupon.update({ where: { id }, data });
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "COUPON_UPDATED",
+          targetType: "COUPON",
+          targetId: id,
+          details: { code: updated.code }
+        }
+      });
+      return updated;
+    }, { isolationLevel: "Serializable" });
+    return NextResponse.json({ success: true, coupon });
+  } catch (error) {
+    if (error instanceof Error && error.message === "COUPON_NOT_FOUND") {
+      return NextResponse.json({ success: false, message: "کوپن پیدا نشد" }, { status: 404 });
+    }
+    if (error instanceof Error && error.message === "INVALID_COUPON") {
       return NextResponse.json({ success: false, message: "مقادیر کوپن معتبر نیست" }, { status: 400 });
     }
-
-    const coupon = await prisma.coupon.update({ where: { id }, data });
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: "COUPON_UPDATED",
-        targetType: "COUPON",
-        targetId: id,
-        details: { code: coupon.code }
-      }
-    });
-    return NextResponse.json({ success: true, coupon });
-  } catch {
     return NextResponse.json({ success: false, message: "ویرایش کوپن ناموفق بود" }, { status: 400 });
   }
 }
@@ -159,26 +170,33 @@ export async function DELETE(request: Request) {
 
     const body = await readCouponBody(request);
     if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
-    const id = String(body.id || "");
-    const coupon = await prisma.coupon.findUnique({ where: { id } });
-    if (!coupon) return NextResponse.json({ success: false, message: "کوپن پیدا نشد" }, { status: 404 });
+    const id = typeof body.id === "string" ? body.id.trim() : "";
+    if (!id) return NextResponse.json({ success: false, message: "شناسه کوپن معتبر نیست" }, { status: 400 });
 
-    if (coupon.usedCount > 0) {
+    await prisma.$transaction(async (tx) => {
+      const coupon = await tx.coupon.findUnique({ where: { id } });
+      if (!coupon) throw new Error("COUPON_NOT_FOUND");
+      if (coupon.usedCount > 0) throw new Error("COUPON_ALREADY_USED");
+      const deleted = await tx.coupon.deleteMany({ where: { id, usedCount: 0 } });
+      if (deleted.count !== 1) throw new Error("COUPON_ALREADY_USED");
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "COUPON_DELETED",
+          targetType: "COUPON",
+          targetId: id,
+          details: { code: coupon.code }
+        }
+      });
+    }, { isolationLevel: "Serializable" });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    if (error instanceof Error && error.message === "COUPON_NOT_FOUND") {
+      return NextResponse.json({ success: false, message: "کوپن پیدا نشد" }, { status: 404 });
+    }
+    if (error instanceof Error && error.message === "COUPON_ALREADY_USED") {
       return NextResponse.json({ success: false, message: "کوپن استفاده‌شده قابل حذف نیست؛ آن را غیرفعال کنید" }, { status: 409 });
     }
-
-    await prisma.coupon.delete({ where: { id } });
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: "COUPON_DELETED",
-        targetType: "COUPON",
-        targetId: id,
-        details: { code: coupon.code }
-      }
-    });
-    return NextResponse.json({ success: true });
-  } catch {
     return NextResponse.json({ success: false, message: "حذف کوپن ناموفق بود" }, { status: 400 });
   }
 }
