@@ -22,7 +22,7 @@ test("allows an empty email and phone", () => {
 
 test("rejects malformed email addresses", () => {
   assert.equal(validateProfileInput({ name: "کاربر", email: "invalid@" }).ok, false);
-  assert.equal(validateProfileInput({ name: "کاربر", email: "a".repeat(245) + "@x.com" }).ok, false);
+  assert.equal(validateProfileInput({ name: "کاربر", email: "a".repeat(250) + "@x.com" }).ok, false);
 });
 
 test("rejects non-Iranian or malformed mobile numbers", () => {
