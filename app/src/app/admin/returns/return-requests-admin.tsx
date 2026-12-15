@@ -14,7 +14,7 @@ type ReturnRequest = {
   refundTransferReference: string | null;
   refundPaidAt: string | null;
   createdAt: string;
-  items: { id: string; orderItemId: string; quantity: number; productName: string; purchasedQuantity: number; unitPrice: string }[];
+  items: { id: string; orderItemId: string; quantity: number; productName: string; purchasedQuantity: number; unitPrice: string | null }[];
   user: { name: string; phone: string | null; email: string | null };
   order: { orderNumber: string; status: string; totalAmount: string | number; shippingAmount: string | number };
 };
@@ -163,7 +163,7 @@ export default function ReturnRequestsAdmin() {
                 <p className="text-sm font-bold">اقلام انتخاب‌شده برای مرجوعی</p>
                 {item.items.map((entry) => (
                   <p key={entry.id} className="mt-2 break-words text-sm">
-                    {entry.productName} · تعداد مرجوعی: {entry.quantity} از {entry.purchasedQuantity} · قیمت واحد: {Number(entry.unitPrice).toLocaleString("fa-IR")} تومان
+                    {entry.productName} · تعداد مرجوعی: {entry.quantity} از {entry.purchasedQuantity}{entry.unitPrice !== null ? ` · قیمت واحد: ${Number(entry.unitPrice).toLocaleString("fa-IR")} تومان` : ""}
                   </p>
                 ))}
               </div>
