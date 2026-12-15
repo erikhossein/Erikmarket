@@ -6,6 +6,7 @@ import { normalizePayoutAmount, normalizeTransferReference } from "@/lib/payout-
 import { allocateSellerRefund, calculateIncrementalSellerShare } from "@/lib/seller-refund-allocation.mjs";
 import { calculateRefundBreakdown } from "@/lib/refund-breakdown.mjs";
 import { calculateRemainingRefundBudget } from "@/lib/refund-budget.mjs";
+import { isReturnRefundProcessable } from "@/lib/return-refund-policy.mjs";
 import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 
@@ -131,8 +132,10 @@ export async function PATCH(request: Request) {
           },
         });
         if (!current) throw new Error("RETURN_REQUEST_NOT_FOUND");
-        if (current.status !== "RECEIVED" || current.refundPaidAt) throw new Error("RETURN_NOT_READY_FOR_REFUND");
-        if (!current.refundDraftAmount || current.refundDraftAmount.lte(0)) throw new Error("REFUND_DRAFT_REQUIRED");
+        if (!isReturnRefundProcessable({ status: current.status, refundPaidAt: current.refundPaidAt, refundDraftAmount: current.refundDraftAmount?.toString() ?? null })) {
+          if (!current.refundDraftAmount || current.refundDraftAmount.lte(0)) throw new Error("REFUND_DRAFT_REQUIRED");
+          throw new Error("RETURN_NOT_READY_FOR_REFUND");
+        }
 
         const paidAmount = current.order.payments.reduce(
           (sum, payment) => sum.add(payment.amount),
