@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mkdir, readdir, stat, writeFile } from "fs/promises";
+import { mkdir, readdir, stat, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
 import { requirePermission } from "@/lib/permissions";
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
     }));
     return NextResponse.json({ success: true, files: uploaded }, { status: 201 });
   } catch (error) {
-    await Promise.all(written.map(file => import("fs/promises").then(fs => fs.unlink(file)).catch(() => {})));
+    await Promise.all(written.map(file => unlink(file).catch(() => {})));
     console.error("ADMIN_MEDIA_UPLOAD:", error);
     return errorResponse(error, "آپلود تصاویر ناموفق بود");
   }
