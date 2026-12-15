@@ -14,6 +14,7 @@ export async function GET() {
         OR: [
           { gateway: { in: ["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"] }, createdAt: { lt: cutoff } },
           { gateway: { in: ["ZIBAL", "TOROBPAY"] }, referenceId: { not: null }, createdAt: { lt: cutoff } },
+          { gateway: "TOROBPAY_SETTLING", referenceId: { not: null }, createdAt: { lt: cutoff } },
         ],
       },
       select: {
@@ -42,7 +43,11 @@ export async function GET() {
         ...payment,
         amount: payment.amount.toString(),
         ageMinutes: Math.max(0, Math.floor((Date.now() - payment.createdAt.getTime()) / 60000)),
-        reconciliationType: ["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(payment.gateway || "") ? "REQUEST_RESULT_UNKNOWN" : "CALLBACK_OR_VERIFY_PENDING",
+        reconciliationType: ["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(payment.gateway || "")
+          ? "REQUEST_RESULT_UNKNOWN"
+          : payment.gateway === "TOROBPAY_SETTLING"
+            ? "SETTLEMENT_RESULT_UNKNOWN"
+            : "CALLBACK_OR_VERIFY_PENDING",
       })),
     });
   } catch (error) {
