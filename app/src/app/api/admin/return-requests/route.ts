@@ -31,7 +31,7 @@ export async function GET() {
     const requests = await prisma.returnRequest.findMany({
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
-        order: { select: { id: true, orderNumber: true, status: true, totalAmount: true } },
+        order: { select: { id: true, orderNumber: true, status: true, totalAmount: true, shippingAmount: true } },
       },
       orderBy: { createdAt: "desc" },
       take: 300,
@@ -41,6 +41,7 @@ export async function GET() {
       returnRequests: requests.map((item) => ({
         ...item,
         refundDraftAmount: canViewFinance ? item.refundDraftAmount?.toString() ?? null : null,
+        refundShippingAmount: canViewFinance ? item.refundShippingAmount.toString() : null,
         refundFinancialNote: canViewFinance ? item.refundFinancialNote : null,
         refundTransferReference: canViewFinance ? item.refundTransferReference : null,
         refundPaidAt: canViewFinance ? item.refundPaidAt : null,
