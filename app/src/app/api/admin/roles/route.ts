@@ -196,6 +196,15 @@ export async function POST(request: Request) {
       });
 
       await prisma.$transaction(async tx => {
+        const role = await tx.staffRole.findUnique({ where: { id: roleId }, select: { id: true } });
+        if (!role) throw new Error("ROLE_NOT_FOUND");
+        if (!access.isSuperAdmin) {
+          const selfAssignment = await tx.userStaffRole.findUnique({
+            where: { userId_roleId: { userId: session.userId, roleId } },
+            select: { userId: true }
+          });
+          if (selfAssignment) throw new Error("SELF_ROLE_PERMISSION_UPDATE");
+        }
         await tx.staffRolePermission.deleteMany({ where: { roleId } });
         if (permissions.length) {
           await tx.staffRolePermission.createMany({
@@ -282,6 +291,18 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { success: false, message: "اختصاص نقشی با دسترسی‌های حساس فقط توسط سوپر ادمین مجاز است" },
         { status: 403 }
+      );
+    }
+    if (error instanceof Error && error.message === "SELF_ROLE_PERMISSION_UPDATE") {
+      return NextResponse.json(
+        { success: false, message: "ویرایش دسترسی‌های نقشی که خودتان عضو آن هستید فقط توسط سوپر ادمین مجاز است" },
+        { status: 403 }
+      );
+    }
+    if (error instanceof Error && error.message === "ROLE_NOT_FOUND") {
+      return NextResponse.json(
+        { success: false, message: "نقش موردنظر پیدا نشد" },
+        { status: 404 }
       );
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
