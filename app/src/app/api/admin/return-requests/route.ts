@@ -324,6 +324,14 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ success: false, message: "درخواست هم‌زمان تغییر کرده است؛ دوباره تلاش کنید" }, { status: 409 });
     }
     console.error("ADMIN_RETURN_REQUESTS_PATCH:", error);
-    return NextResponse.json({ success: false, message: "تغییر وضعیت درخواست مرجوعی انجام نشد" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({
+      success: false,
+      message: status === 401 ? "ابتدا وارد حساب شوید" :
+        status === 403 ? "دسترسی غیرمجاز" :
+        status === 404 ? "درخواست مرجوعی پیدا نشد" :
+        status === 409 ? "درخواست هم‌زمان تغییر کرده است؛ دوباره تلاش کنید" :
+        "تغییر وضعیت درخواست مرجوعی انجام نشد"
+    }, { status });
   }
 }
