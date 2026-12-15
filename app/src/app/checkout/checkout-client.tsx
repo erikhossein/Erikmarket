@@ -28,6 +28,7 @@ export default function CheckoutClient() {
   const [shipping, setShipping] = useState<Shipping[]>([]);
   const [addressId, setAddressId] = useState("");
   const [shippingId, setShippingId] = useState("");
+  const [couponCode, setCouponCode] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -164,7 +165,8 @@ export default function CheckoutClient() {
         productId: item.id,
         quantity: item.quantity,
       })).sort((a, b) => a.productId.localeCompare(b.productId));
-      const fingerprint = JSON.stringify({ addressId, shippingId, items: checkoutItems });
+      const normalizedCouponCode = couponCode.trim().toUpperCase();
+      const fingerprint = JSON.stringify({ addressId, shippingId, couponCode: normalizedCouponCode, items: checkoutItems });
       const tokenStorageKey = "eriksport_checkout_attempt";
       let checkoutToken = "";
       try {
@@ -191,6 +193,7 @@ export default function CheckoutClient() {
           addressId,
           shippingId,
           checkoutToken,
+          couponCode: normalizedCouponCode,
           items: checkoutItems,
         }),
       });
@@ -246,6 +249,22 @@ export default function CheckoutClient() {
               <strong className="shrink-0 text-sm">{method.price.toLocaleString("fa-IR")} تومان</strong>
             </label>
           ))}
+        </section>
+
+        <section aria-labelledby="checkout-coupon-heading" className="mb-6 rounded-2xl border bg-white p-4 sm:p-5">
+          <label id="checkout-coupon-heading" htmlFor="checkout-coupon" className="mb-3 block text-lg font-bold">کد تخفیف</label>
+          <input
+            id="checkout-coupon"
+            type="text"
+            value={couponCode}
+            onChange={(event) => setCouponCode(event.target.value)}
+            maxLength={40}
+            autoComplete="off"
+            dir="ltr"
+            placeholder="مثلاً WELCOME10"
+            className="min-h-12 w-full rounded-xl border border-neutral-300 px-4 text-left outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-200"
+          />
+          <p className="mt-2 text-xs leading-6 text-gray-500">اعتبار کد، سقف استفاده و مبلغ تخفیف هنگام ثبت سفارش در سرور بررسی می‌شود.</p>
         </section>
 
         <CheckoutOrderSummary shippingPrice={shipping.find((method) => method.id === shippingId)?.price ?? 0} />
