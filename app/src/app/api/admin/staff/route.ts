@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { getSession } from "@/lib/auth";
+import { canChangeStaffStatus } from "@/lib/role-security.mjs";
 
 
 async function readRequestBody(request: Request): Promise<any | null> {
@@ -89,7 +90,7 @@ export async function PATCH(request: Request) {
       );
     }
 
-    if (staffId === session.userId && action === "SUSPEND") {
+    if (!canChangeStaffStatus({ actorId: session.userId, targetId: staffId, action })) {
       return NextResponse.json(
         { success: false, message: "تعلیق حساب کاربری خودتان مجاز نیست" },
         { status: 403 }
