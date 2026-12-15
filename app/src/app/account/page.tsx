@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ProfileEditor from "./profile-editor";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -8,8 +9,8 @@ import { useRouter } from "next/navigation";
 type User = {
   id?: string;
   name?: string;
-  email?: string;
-  phone?: string;
+  email?: string | null;
+  phone?: string | null;
   role?: string;
 };
 
@@ -346,25 +347,7 @@ export default function AccountPage() {
           {active === "profile" && (
             <div className="section-card">
               <div className="section-heading"><h2>اطلاعات شخصی</h2></div>
-              <div className="profile-grid">
-                <div className="field">
-                  <label>نام و نام خانوادگی</label>
-                  <div>{user.name || "ثبت نشده"}</div>
-                </div>
-                <div className="field">
-                  <label>ایمیل</label>
-                  <div>{user.email || "ثبت نشده"}</div>
-                </div>
-                <div className="field">
-                  <label>شماره موبایل</label>
-                  <div>{user.phone || "ثبت نشده"}</div>
-                </div>
-                <div className="field">
-                  <label>نوع حساب</label>
-                  <div>{user.role === "ADMIN" ? "مدیر" : user.role === "SELLER" ? "فروشنده" : "مشتری"}</div>
-                </div>
-              </div>
-              <p className="notice">ویرایش اطلاعات حساب در مرحله بعد به API متصل خواهد شد.</p>
+              <ProfileEditor user={user} onSaved={(updatedUser) => setUser((current) => current ? { ...current, ...updatedUser } : current)} />
             </div>
           )}
 
