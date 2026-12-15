@@ -13,7 +13,19 @@ export async function GET() {
     await requirePermission("sellers.view");
 
     const sellers = await prisma.sellerProfile.findMany({
-      include: {
+      // Seller-directory access is not financial access. Explicitly select
+      // directory fields so bank account and payout identifiers never leak
+      // through Prisma's default scalar-field selection.
+      select: {
+        id: true,
+        storeName: true,
+        slug: true,
+        description: true,
+        status: true,
+        commissionRate: true,
+        rejectionReason: true,
+        createdAt: true,
+        updatedAt: true,
         user: {
           select: {
             id: true,
