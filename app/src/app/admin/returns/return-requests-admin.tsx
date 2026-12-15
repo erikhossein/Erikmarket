@@ -14,6 +14,7 @@ type ReturnRequest = {
   refundTransferReference: string | null;
   refundPaidAt: string | null;
   createdAt: string;
+  items: { id: string; orderItemId: string; quantity: number; productName: string; purchasedQuantity: number; unitPrice: string }[];
   user: { name: string; phone: string | null; email: string | null };
   order: { orderNumber: string; status: string; totalAmount: string | number; shippingAmount: string | number };
 };
@@ -157,6 +158,14 @@ export default function ReturnRequestsAdmin() {
                 <p>دلیل: {reasonLabels[item.reason] || item.reason}</p>
                 <p>مبلغ سفارش: {Number(item.order.totalAmount).toLocaleString("fa-IR")} تومان</p>
                 <p>ثبت: {new Date(item.createdAt).toLocaleDateString("fa-IR")}</p>
+              </div>
+              <div className="mt-3 rounded-lg bg-slate-50 p-3">
+                <p className="text-sm font-bold">اقلام انتخاب‌شده برای مرجوعی</p>
+                {item.items.map((entry) => (
+                  <p key={entry.id} className="mt-2 break-words text-sm">
+                    {entry.productName} · تعداد مرجوعی: {entry.quantity} از {entry.purchasedQuantity} · قیمت واحد: {Number(entry.unitPrice).toLocaleString("fa-IR")} تومان
+                  </p>
+                ))}
               </div>
               {item.description && <p className="mt-3 break-words rounded-lg bg-slate-50 p-3 text-sm">{item.description}</p>}
               {item.adminNote && <p className="mt-2 break-words text-sm text-slate-600">یادداشت قبلی: {item.adminNote}</p>}
