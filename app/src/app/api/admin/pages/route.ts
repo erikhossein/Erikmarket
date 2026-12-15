@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 
 async function readRequestBody(request: Request): Promise<any | null> {
@@ -53,8 +54,9 @@ export async function GET() {
       orderBy: { updatedAt: "desc" },
     });
     return NextResponse.json({ success: true, pages });
-  } catch {
-    return NextResponse.json({ success: false }, { status: 403 });
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت صفحات ناموفق بود" }, { status });
   }
 }
 
@@ -99,10 +101,11 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ success: true, page });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "ساخت صفحه ناموفق بود؛ احتمالاً آدرس تکراری است" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 409 ? "آدرس صفحه تکراری است" : "ساخت صفحه ناموفق بود" },
+      { status }
     );
   }
 }
@@ -160,10 +163,11 @@ export async function PATCH(request: Request) {
     });
 
     return NextResponse.json({ success: true, page });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "ویرایش صفحه ناموفق بود" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "صفحه پیدا نشد" : "ویرایش صفحه ناموفق بود" },
+      { status }
     );
   }
 }
@@ -193,10 +197,11 @@ export async function DELETE(request: Request) {
     });
 
     return NextResponse.json({ success: true });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "حذف صفحه ناموفق بود" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "صفحه پیدا نشد" : "حذف صفحه ناموفق بود" },
+      { status }
     );
   }
 }
