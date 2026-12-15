@@ -29,6 +29,7 @@ on:
       - feature/customer-return-status-details
       - feature/customer-order-printable-invoice
       - feature/customer-order-search-filters
+      - test/customer-order-filter-coverage
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -61,6 +62,7 @@ on:
       - feature/admin-notification-center
       - feature/customer-order-detail-navigation
       - feature/customer-order-printable-invoice
+      - test/customer-order-filter-coverage
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres

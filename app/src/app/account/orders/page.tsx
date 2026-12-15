@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { filterOrders } from "@/lib/order-search.mjs";
 
 type Order = Record<string, any>;
 
@@ -62,13 +63,7 @@ export default function OrdersPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
-  const filteredOrders = orders.filter((order, index) => {
-    const number = findValue(order, ["orderNumber", "number", "code"], `#${index + 1}`);
-    const status = findValue(order, ["status", "orderStatus"], "نامشخص");
-    const items = Array.isArray(order[itemsField]) ? order[itemsField] : [];
-    const searchable = [number, status, ...items.map((item: Order) => findValue(item, ["productName", "name", "title"]))].join(" ").toLocaleLowerCase("fa");
-    return (statusFilter === "ALL" || status === statusFilter) && searchable.includes(search.trim().toLocaleLowerCase("fa"));
-  });
+  const filteredOrders = filterOrders(orders, search, statusFilter, itemsField);
 
   useEffect(() => {
     const controller = new AbortController();
