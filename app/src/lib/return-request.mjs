@@ -17,7 +17,7 @@ export function canRequestReturn(order, existingRequests = []) {
   // Active requests block another submission. Rejected/refunded requests allow
   // a new request only for quantities that have not already been refunded.
   if (!existingRequests.every((request) => request && ["REJECTED", "REFUNDED"].includes(request.status))) return false;
-  if (!Array.isArray(order.items)) return true;
+  if (!Array.isArray(order.items)) return false;
   const refunded = new Map();
   for (const request of existingRequests) {
     if (request.status !== "REFUNDED") continue;
