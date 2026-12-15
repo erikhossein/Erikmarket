@@ -42,7 +42,7 @@ export async function GET() {
       success: true,
       returnRequests: requests.map((item) => ({
         ...item,
-        items: item.items.map((entry) => ({ id: entry.id, orderItemId: entry.orderItemId, quantity: entry.quantity, productName: entry.orderItem.productName, purchasedQuantity: entry.orderItem.quantity, unitPrice: entry.orderItem.unitPrice.toString() })),
+        items: item.items.map((entry) => ({ id: entry.id, orderItemId: entry.orderItemId, quantity: entry.quantity, productName: entry.orderItem.productName, purchasedQuantity: entry.orderItem.quantity, unitPrice: canViewFinance ? entry.orderItem.unitPrice.toString() : null })),
         refundDraftAmount: canViewFinance ? item.refundDraftAmount?.toString() ?? null : null,
         refundShippingAmount: canViewFinance ? item.refundShippingAmount.toString() : null,
         refundFinancialNote: canViewFinance ? item.refundFinancialNote : null,
