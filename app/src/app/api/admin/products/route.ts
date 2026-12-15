@@ -490,6 +490,19 @@ export async function PATCH(request: Request) {
       }
 
       await prisma.$transaction(async tx => {
+        // Atomically claim the pending revision before applying it. Concurrent
+        // approve/reject requests can no longer both act on the same revision.
+        const claimed = await tx.productRevision.updateMany({
+          where: { id: revisionId, productId, status: "PENDING" },
+          data: {
+            status: action === "APPROVE_REVISION" ? "APPROVED" : "REJECTED",
+            reviewedById: admin.id,
+            reviewedAt: new Date(),
+            reviewNote: action === "REJECT_REVISION" ? reason : null
+          }
+        });
+        if (claimed.count !== 1) throw new Error("REVISION_ALREADY_REVIEWED");
+
         if (action === "APPROVE_REVISION") {
           // Product revisions contain catalog fields only. Stock may have changed
           // since the revision was submitted due to sales or inventory operations,
@@ -532,16 +545,6 @@ export async function PATCH(request: Request) {
               }
             }
         }
-
-        await tx.productRevision.update({
-          where: { id: revisionId },
-          data: {
-            status: action === "APPROVE_REVISION" ? "APPROVED" : "REJECTED",
-            reviewedById: admin.id,
-            reviewedAt: new Date(),
-            reviewNote: action === "REJECT_REVISION" ? reason : null
-          }
-        });
 
         await tx.adminLog.create({
           data: {
@@ -623,6 +626,12 @@ export async function PATCH(request: Request) {
       product: updated
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "REVISION_ALREADY_REVIEWED") {
+      return NextResponse.json(
+        { success: false, message: "این تغییرات قبلاً توسط مدیر دیگری بررسی شده است؛ فهرست را تازه‌سازی کنید." },
+        { status: 409 }
+      );
+    }
     console.error("ADMIN_PRODUCTS_PATCH:", error);
     const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
