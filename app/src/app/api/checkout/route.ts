@@ -4,7 +4,7 @@ import { getSession } from "@/lib/auth";
 import { Prisma } from "@/generated/prisma/client";
 import { parseCheckoutItems } from "@/lib/checkout-validation.mjs";
 import { normalizeCheckoutToken } from "@/lib/checkout-idempotency.mjs";
-import { calculateCouponDiscountCents, normalizeCouponCode } from "@/lib/coupon-discount.mjs";
+import { calculateCouponDiscountCents, isCouponAvailable, normalizeCouponCode } from "@/lib/coupon-discount.mjs";
 
 async function readLimitedRequestText(request: Request, maxBytes: number): Promise<string | null> {
   const reader = request.body?.getReader();
@@ -166,17 +166,8 @@ export async function POST(request: Request) {
       let discountAmount = new Prisma.Decimal(0);
       if (couponCode) {
         const now = new Date();
-        const coupon = await tx.coupon.findFirst({
-          where: {
-            code: couponCode,
-            isActive: true,
-            AND: [
-              { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
-              { OR: [{ expiresAt: null }, { expiresAt: { gte: now } }] },
-            ],
-          },
-        });
-        if (!coupon || (coupon.usageLimit !== null && coupon.usedCount >= coupon.usageLimit)) {
+        const coupon = await tx.coupon.findUnique({ where: { code: couponCode } });
+        if (!isCouponAvailable(coupon, now)) {
           throw new Error("کد تخفیف معتبر نیست، منقضی شده یا سقف استفاده از آن تکمیل شده است.");
         }
         const discountCents = calculateCouponDiscountCents({
