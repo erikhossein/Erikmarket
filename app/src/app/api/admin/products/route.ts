@@ -632,9 +632,10 @@ export async function PATCH(request: Request) {
     });
   } catch (error) {
     console.error("ADMIN_PRODUCTS_PATCH:", error);
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "تغییر وضعیت محصول ناموفق بود" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "محصول یا نسخه تغییرات پیدا نشد" : status === 409 ? "تغییر هم‌زمان یا داده تکراری رخ داده است" : "تغییر وضعیت محصول ناموفق بود" },
+      { status }
     );
   }
 }
