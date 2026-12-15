@@ -14,7 +14,7 @@ export async function GET() {
         OR: [
           { gateway: { in: ["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"] }, createdAt: { lt: cutoff } },
           { gateway: { in: ["ZIBAL", "TOROBPAY"] }, referenceId: { not: null }, createdAt: { lt: cutoff } },
-          { gateway: "TOROBPAY_SETTLING", referenceId: { not: null }, createdAt: { lt: cutoff } },
+          { gateway: "TOROBPAY_SETTLING", referenceId: { not: null }, updatedAt: { lt: cutoff } },
         ],
       },
       select: {
