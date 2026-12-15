@@ -20,6 +20,7 @@ export default function MediaPicker({
   const [error, setError] = useState("");
 
   async function show() {
+    setSelected([]);
     setOpen(true);
     setLoading(true);
     setError("");
