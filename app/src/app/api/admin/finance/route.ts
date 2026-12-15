@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma, PayoutStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { normalizeTransferReference } from "@/lib/payout-validation.mjs";
 import { isAllowedPayoutTransition } from "@/lib/payout-transition.mjs";
 
@@ -173,8 +174,8 @@ export async function GET() {
   } catch (error) {
     console.error("ADMIN_FINANCE_GET:", error);
     return NextResponse.json(
-      { success: false, message: "دسترسی غیرمجاز یا خطای دریافت اطلاعات مالی" },
-      { status: 403 }
+      { success: false, message: getAdminApiErrorStatus(error) === 401 ? "ابتدا وارد حساب شوید" : getAdminApiErrorStatus(error) === 403 ? "دسترسی غیرمجاز" : "دریافت اطلاعات مالی ناموفق بود" },
+      { status: getAdminApiErrorStatus(error) }
     );
   }
 }
