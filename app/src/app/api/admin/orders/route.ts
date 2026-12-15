@@ -199,6 +199,14 @@ export async function PATCH(request: Request) {
             },
           });
         }
+
+        if (current.couponId) {
+          const releasedCoupon = await tx.coupon.updateMany({
+            where: { id: current.couponId, usedCount: { gt: 0 } },
+            data: { usedCount: { decrement: 1 } },
+          });
+          if (releasedCoupon.count !== 1) throw new Error("COUPON_USAGE_COUNTER_INCONSISTENT");
+        }
       }
 
       const order = await tx.order.findUniqueOrThrow({
@@ -274,7 +282,7 @@ export async function PATCH(request: Request) {
 
     if (
       error instanceof Error &&
-      ["INVALID_ORDER_TRANSITION", "STOCK_UPDATE_CONFLICT"].includes(error.message)
+      ["INVALID_ORDER_TRANSITION", "STOCK_UPDATE_CONFLICT", "COUPON_USAGE_COUNTER_INCONSISTENT"].includes(error.message)
     ) {
       return NextResponse.json(
         { success: false, message: "تغییر وضعیت مجاز نیست یا موجودی هم‌زمان تغییر کرده است؛ دوباره تلاش کنید" },
