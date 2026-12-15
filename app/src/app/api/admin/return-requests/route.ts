@@ -48,7 +48,8 @@ export async function GET() {
     });
   } catch (error) {
     console.error("ADMIN_RETURN_REQUESTS_GET:", error);
-    return NextResponse.json({ success: false, message: "دسترسی غیرمجاز یا دریافت درخواست‌ها ناموفق بود" }, { status: 403 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت درخواست‌های مرجوعی ناموفق بود" }, { status });
   }
 }
 
