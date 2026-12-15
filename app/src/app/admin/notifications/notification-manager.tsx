@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { getInternalNotificationHref } from "@/lib/notification-href.mjs";
 
 type AdminNotification = {
   id: string;
@@ -99,7 +100,7 @@ export default function AdminNotificationsManager() {
         : visibleItems.length === 0 ? <div className="rounded-2xl border border-dashed bg-white p-12 text-center text-sm text-slate-500">{filter === "unread" ? "اعلان خوانده‌نشده‌ای وجود ندارد." : "هنوز اعلانی برای این حساب ثبت نشده است."}</div>
         : <div className="space-y-3">
           {visibleItems.map((item) => {
-            const internalHref = item.href && item.href.startsWith("/") && !item.href.startsWith("//") ? item.href : null;
+            const internalHref = getInternalNotificationHref(item.href);
             return (
               <article key={item.id} className={item.readAt ? "rounded-2xl border border-slate-200 bg-white p-5" : "rounded-2xl border border-rose-200 bg-rose-50/50 p-5"}>
                 <div className="flex items-start justify-between gap-4">
