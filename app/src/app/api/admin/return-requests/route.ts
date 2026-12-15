@@ -95,7 +95,7 @@ export async function PATCH(request: Request) {
                 payments: { where: { status: "SUCCESS" }, select: { amount: true } },
                 returnRequests: {
                   where: { status: "REFUNDED" },
-                  select: { refundDraftAmount: true },
+                  select: { refundDraftAmount: true, refundShippingAmount: true },
                 },
               },
             },
@@ -113,6 +113,14 @@ export async function PATCH(request: Request) {
           (sum, item) => sum.add(item.refundDraftAmount ?? new Prisma.Decimal(0)),
           new Prisma.Decimal(0)
         );
+        const alreadyRefundedShipping = current.order.returnRequests.reduce(
+          (sum, item) => sum.add(item.refundShippingAmount ?? new Prisma.Decimal(0)),
+          new Prisma.Decimal(0)
+        );
+        const remainingShipping = current.order.shippingAmount.sub(alreadyRefundedShipping);
+        if (remainingShipping.lt(0) || current.refundShippingAmount.gt(remainingShipping)) {
+          throw new Error("REFUND_SHIPPING_EXCEEDS_REMAINING");
+        }
         const ceiling = current.order.totalAmount.lessThan(paidAmount)
           ? current.order.totalAmount
           : paidAmount;
@@ -226,6 +234,10 @@ sellerAmounts
                   where: { status: "SUCCESS" },
                   select: { amount: true },
                 },
+                returnRequests: {
+                  where: { status: "REFUNDED" },
+                  select: { refundDraftAmount: true, refundShippingAmount: true },
+                },
               },
             },
           },
@@ -240,6 +252,16 @@ sellerAmounts
         const refundableCeiling = current.order.totalAmount.lessThan(successfullyPaidAmount)
           ? current.order.totalAmount
           : successfullyPaidAmount;
+        const alreadyRefunded = current.order.returnRequests.reduce(
+          (sum, item) => sum.add(item.refundDraftAmount ?? new Prisma.Decimal(0)),
+          new Prisma.Decimal(0)
+        );
+        const alreadyRefundedShipping = current.order.returnRequests.reduce(
+          (sum, item) => sum.add(item.refundShippingAmount ?? new Prisma.Decimal(0)),
+          new Prisma.Decimal(0)
+        );
+        const remainingRefundable = refundableCeiling.sub(alreadyRefunded);
+        const remainingShipping = current.order.shippingAmount.sub(alreadyRefundedShipping);
         const shippingRefund = new Prisma.Decimal(shippingRefundText);
         const selectedItemSubtotal = current.items.reduce((sum, entry) => {
           if (entry.quantity < 1 || entry.quantity > entry.orderItem.quantity) throw new Error("INVALID_RETURN_ITEM_QUANTITY");
@@ -251,8 +273,11 @@ sellerAmounts
           throw new Error("INVALID_REFUND_BREAKDOWN");
         }
  
-        if (successfullyPaidAmount.lessThanOrEqualTo(0) || amount.greaterThan(refundableCeiling)) {
+        if (successfullyPaidAmount.lessThanOrEqualTo(0) || remainingRefundable.lte(0) || amount.greaterThan(remainingRefundable)) {
           throw new Error("REFUND_AMOUNT_EXCEEDS_PAID");
+        }
+        if (remainingShipping.lt(0) || shippingRefund.gt(remainingShipping)) {
+          throw new Error("REFUND_SHIPPING_EXCEEDS_REMAINING");
         }
         const updated = await tx.returnRequest.update({
           where: { id },
@@ -334,6 +359,9 @@ sellerAmounts
 
     return NextResponse.json({ success: true, message: "وضعیت درخواست مرجوعی به‌روزرسانی شد", returnRequest: updated });
   } catch (error) {
+    if (error instanceof Error && error.message === "REFUND_SHIPPING_EXCEEDS_REMAINING") {
+      return NextResponse.json({ success: false, message: "مبلغ بازپرداخت هزینه ارسال از مانده هزینه ارسال سفارش بیشتر است" }, { status: 409 });
+    }
     if (error instanceof Error && error.message === "RETURN_ITEMS_REQUIRED") {
       return NextResponse.json({ success: false, message: "برای این درخواست کالای مرجوعی ثبت نشده است" }, { status: 409 });
     }
