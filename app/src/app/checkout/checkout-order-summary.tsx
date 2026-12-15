@@ -11,6 +11,13 @@ type CartItem = {
   stock?: number;
 };
 
+type ProductSnapshot = {
+  id: string;
+  name: string;
+  price: number | string;
+  stock: number;
+};
+
 export default function CheckoutOrderSummary({ shippingPrice }: { shippingPrice: number }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -18,14 +25,13 @@ export default function CheckoutOrderSummary({ shippingPrice }: { shippingPrice:
 
   useEffect(() => {
     async function loadSummary() {
-      let cart: CartItem[] = [];
       try {
         const parsed: unknown = JSON.parse(localStorage.getItem("erikmarket_cart") || "[]");
         if (!Array.isArray(parsed)) {
           setItems([]);
           return;
         }
-        cart = parsed.filter((item): item is CartItem =>
+        const cart = parsed.filter((item): item is CartItem =>
           !!item && typeof item === "object" &&
           typeof item.id === "string" && typeof item.name === "string" &&
           typeof item.price === "number" && Number.isFinite(item.price) && item.price >= 0 &&
@@ -41,10 +47,8 @@ export default function CheckoutOrderSummary({ shippingPrice }: { shippingPrice:
           throw new Error("دریافت قیمت و موجودی به‌روز محصولات ناموفق بود.");
         }
 
-        const products = new Map<string, { id: string; name: string; price: number | string; stock: number }>(
-          data.products.map((product: { id: string; name: string; price: number | string; stock: number }) =>
-            [product.id, product]
-          )
+        const products = new Map<string, ProductSnapshot>(
+          data.products.map((product: ProductSnapshot): [string, ProductSnapshot] => [product.id, product])
         );
         const refreshed = cart.map((item) => {
           const product = products.get(item.id);
