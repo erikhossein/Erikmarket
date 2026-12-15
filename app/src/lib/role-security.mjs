@@ -9,3 +9,7 @@ export function roleHasRestrictedPermissions(permissionKeys) {
     RESTRICTED_ROLE_PERMISSIONS.has(key)
   );
 }
+
+export function canChangeStaffStatus({ actorId, targetId, action }) {
+  return !(actorId === targetId && action === "SUSPEND");
+}
