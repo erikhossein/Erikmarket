@@ -29,6 +29,7 @@ test("prevents duplicate active return requests", () => {
   const orderWithLines = { ...deliveredPaidOrder, items: [{ id: "line-a", quantity: 2 }] };
   assert.equal(canRequestReturn(orderWithLines, [{ status: "REFUNDED", items: [{ orderItemId: "line-a", quantity: 2 }] }]), false);
   assert.equal(canRequestReturn(orderWithLines, [{ status: "REFUNDED", items: [{ orderItemId: "line-a", quantity: 1 }] }]), true);
+  assert.equal(canRequestReturn(orderWithLines, [{ status: "REFUNDED", items: [] }]), false);
 });
 
 test("fails closed for malformed payment and return history records", () => {
