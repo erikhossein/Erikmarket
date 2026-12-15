@@ -16,6 +16,7 @@ on:
       - feature/seller-application-flow
       - feature/seller-store-settings
       - feature/seller-return-center
+      - feature/seller-inventory-history
       - feature/seller-store-settings
       - feature/seller-return-center
       - test/auth-rate-limit-ip-validation
