@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 export async function GET() {
   try {
@@ -45,8 +46,7 @@ export async function GET() {
       })),
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "";
-    const status = message === "UNAUTHORIZED" ? 401 : 403;
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json({ success: false, error: "دسترسی غیرمجاز" }, { status });
   }
 }
