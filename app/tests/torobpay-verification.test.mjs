@@ -47,8 +47,8 @@ test("requires a safe positive expected rial amount", () => {
 });
 
 test("accepts a successful settlement response with a valid provider transaction id", () => {
-  assert.equal(getTorobPaySettlementDecision({ successful: true, response: { transactionId: "TP-123" } }), "SETTLE");
-  assert.equal(getTorobPaySettlementDecision({ successful: true, response: { transactionId: 12345 } }), "SETTLE");
+  assert.equal(getTorobPaySettlementDecision({ successful: true, response: { transactionId: "TP-123" } }, "TP-123"), "SETTLE");
+  assert.equal(getTorobPaySettlementDecision({ successful: true, response: { transactionId: 12345 } }, "12345"), "SETTLE");
 });
 
 test("keeps unsuccessful or malformed settlement responses pending for review", () => {
@@ -58,4 +58,7 @@ test("keeps unsuccessful or malformed settlement responses pending for review", 
   assert.equal(getTorobPaySettlementDecision({ successful: true, response: {} }), "REVIEW");
   assert.equal(getTorobPaySettlementDecision({ successful: true, response: { transactionId: "" } }), "REVIEW");
   assert.equal(getTorobPaySettlementDecision({ successful: true, response: { transactionId: "x".repeat(129) } }), "REVIEW");
+  assert.equal(getTorobPaySettlementDecision({ successful: true, response: { transactionId: "OTHER" } }, "EXPECTED"), "REVIEW");
+  assert.equal(getTorobPaySettlementDecision({ successful: true, response: { transactionId: "EXPECTED" } }, "EXPECTED"), "SETTLE");
+  assert.equal(getTorobPaySettlementDecision({ successful: true, response: { transactionId: "TP-123" } }), "REVIEW");
 });
