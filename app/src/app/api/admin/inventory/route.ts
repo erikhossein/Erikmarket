@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma, StockMovementType } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { getSession } from "@/lib/auth";
 
 async function readInventoryBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -54,8 +55,9 @@ export async function GET() {
         totalStock: products.reduce((sum, p) => sum + p.stock, 0)
       }
     }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
-  } catch {
-    return NextResponse.json({ success: false }, { status: 403 });
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت اطلاعات انبار ناموفق بود" }, { status });
   }
 }
 
@@ -156,10 +158,11 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : "";
     const isConflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
     const status =
+      message === "UNAUTHORIZED" ? 401 : message === "FORBIDDEN" ? 403 :
       message === "PRODUCT_NOT_FOUND" ? 404 :
       message === "INVALID_STOCK" ? 400 :
       message === "STOCK_UPDATE_CONFLICT" || isConflict ? 409 :
-      403;
+      500;
 
     return NextResponse.json({
       success: false,
