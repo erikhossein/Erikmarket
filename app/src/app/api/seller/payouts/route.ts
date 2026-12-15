@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { normalizePayoutAmount } from "@/lib/payout-validation.mjs";
+import { normalizeIranianSheba } from "@/lib/iranian-sheba.mjs";
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -42,7 +43,7 @@ async function getApprovedSeller() {
       status: "APPROVED",
       user: { status: "ACTIVE" },
     },
-    select: { id: true },
+    select: { id: true, bankAccountHolder: true, bankName: true, shebaNumber: true },
   });
 }
 
@@ -108,10 +109,37 @@ export async function GET() {
         Object.entries(balance).map(([key, value]) => [key, value.toString()])
       ),
       payouts,
+      bankDetails: { accountHolder: seller.bankAccountHolder, bankName: seller.bankName, shebaNumber: seller.shebaNumber },
     }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("SELLER_PAYOUTS_GET:", error);
     return NextResponse.json({ success: false, message: "دریافت اطلاعات تسویه ناموفق بود." }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const seller = await getApprovedSeller();
+    if (!seller) return NextResponse.json({ success: false, message: "دسترسی فروشنده تأییدشده لازم است." }, { status: 403 });
+    const body = await readRequestBody(request);
+    if (!body) return NextResponse.json({ success: false, message: "اطلاعات درخواست معتبر نیست." }, { status: 400 });
+
+    const accountHolder = typeof body.accountHolder === "string" ? body.accountHolder.trim() : "";
+    const bankName = typeof body.bankName === "string" ? body.bankName.trim() : "";
+    const shebaNumber = normalizeIranianSheba(typeof body.shebaNumber === "string" ? body.shebaNumber : "");
+    if (accountHolder.length < 3 || accountHolder.length > 100 || bankName.length < 2 || bankName.length > 80 || !shebaNumber) {
+      return NextResponse.json({ success: false, message: "نام صاحب حساب، نام بانک و شماره شبای معتبر الزامی است." }, { status: 400 });
+    }
+
+    const updated = await prisma.sellerProfile.update({
+      where: { id: seller.id },
+      data: { bankAccountHolder: accountHolder, bankName, shebaNumber },
+      select: { bankAccountHolder: true, bankName: true, shebaNumber: true },
+    });
+    return NextResponse.json({ success: true, message: "اطلاعات حساب بانکی ذخیره شد.", bankDetails: { accountHolder: updated.bankAccountHolder, bankName: updated.bankName, shebaNumber: updated.shebaNumber } });
+  } catch (error) {
+    console.error("SELLER_PAYOUT_BANK_DETAILS_PATCH:", error);
+    return NextResponse.json({ success: false, message: "ذخیره اطلاعات حساب بانکی ناموفق بود." }, { status: 500 });
   }
 }
 
@@ -135,6 +163,9 @@ export async function POST(request: Request) {
       );
     }
     const amount = new Prisma.Decimal(normalizedAmount);
+    if (!seller.shebaNumber || !seller.bankAccountHolder || !seller.bankName) {
+      return NextResponse.json({ success: false, message: "ابتدا اطلاعات حساب بانکی خود را ثبت کنید." }, { status: 409 });
+    }
 
     const payout = await prisma.$transaction(async (tx) => {
       const balance = await getBalance(seller.id, tx);
