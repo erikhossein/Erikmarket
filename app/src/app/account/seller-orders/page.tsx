@@ -18,6 +18,7 @@ type SellerOrder = {
   orderNumber: string;
   status: string;
   sellerCanManage: boolean;
+  sellerShipment?: { id: string; status: "PROCESSING" | "SHIPPED" | "DELIVERED"; shippingProvider?: string | null; trackingCode?: string | null; shippedAt?: string | null; deliveredAt?: string | null } | null;
   createdAt: string;
   shippingMethod?: string | null;
   shippingProvider?: string | null;
@@ -45,6 +46,8 @@ const orderStatus: Record<string, string> = {
   CANCELLED: "لغو شده",
   REFUNDED: "مرجوع / بازپرداخت شده",
 };
+
+const shipmentStatus: Record<string, string> = { PROCESSING: "در حال آماده‌سازی", SHIPPED: "ارسال شده", DELIVERED: "تحویل شده" };
 
 const money = (value: string | number) => {
   const numericValue = Number(value);
@@ -165,33 +168,34 @@ export default function SellerOrdersPage() {
                     ))}
                   </div>
 
-                  {order.sellerCanManage ? (
+                  {order.sellerCanManage && (
                     <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 p-4">
-                      {order.status === "CONFIRMED" && (
+                      {order.sellerShipment?.status === "SHIPPED" || order.sellerShipment?.status === "DELIVERED" ? (
+                        <div className="w-full rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
+                          وضعیت مرسوله شما: {shipmentStatus[order.sellerShipment.status]}
+                          {order.sellerShipment.shippingProvider && <span> · {order.sellerShipment.shippingProvider}</span>}
+                          {order.sellerShipment.trackingCode && <span> · کد رهگیری: <b dir="ltr">{order.sellerShipment.trackingCode}</b></span>}
+                        </div>
+                      ) : !order.sellerShipment ? (
                         <button type="button" disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "PROCESSING")} className="min-h-11 rounded-xl bg-neutral-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
-                          شروع آماده‌سازی سفارش
+                          شروع آماده‌سازی مرسوله فروشگاه
                         </button>
-                      )}
-                      {order.status === "PROCESSING" && (
+                      ) : (
                         <div className="grid w-full gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                           <label htmlFor={`shipping-provider-${order.id}`} className="block text-xs font-semibold text-slate-600">
                             شرکت یا روش حمل
-                            <input id={`shipping-provider-${order.id}`} name={`shipping-provider-${order.id}`} autoComplete="organization" value={shippingForms[order.id]?.provider ?? order.shippingProvider ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: event.target.value, trackingCode: current[order.id]?.trackingCode ?? order.trackingCode ?? "" } }))} maxLength={100} placeholder="مثلاً پست یا تیپاکس" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-rose-600" />
+                            <input id={`shipping-provider-${order.id}`} name={`shipping-provider-${order.id}`} autoComplete="organization" value={shippingForms[order.id]?.provider ?? order.sellerShipment.shippingProvider ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: event.target.value, trackingCode: current[order.id]?.trackingCode ?? order.sellerShipment?.trackingCode ?? "" } }))} maxLength={100} placeholder="مثلاً پست یا تیپاکس" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-rose-600" />
                           </label>
                           <label htmlFor={`tracking-code-${order.id}`} className="block text-xs font-semibold text-slate-600">
                             کد رهگیری
-                            <input id={`tracking-code-${order.id}`} name={`tracking-code-${order.id}`} aria-label="کد رهگیری مرسوله" dir="ltr" value={shippingForms[order.id]?.trackingCode ?? order.trackingCode ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: current[order.id]?.provider ?? order.shippingProvider ?? "", trackingCode: event.target.value } }))} maxLength={100} placeholder="کد رهگیری مرسوله" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-rose-600" />
+                            <input id={`tracking-code-${order.id}`} name={`tracking-code-${order.id}`} aria-label="کد رهگیری مرسوله" dir="ltr" value={shippingForms[order.id]?.trackingCode ?? order.sellerShipment.trackingCode ?? ""} onChange={(event) => setShippingForms((current) => ({ ...current, [order.id]: { provider: current[order.id]?.provider ?? order.sellerShipment?.shippingProvider ?? "", trackingCode: event.target.value } }))} maxLength={100} placeholder="کد رهگیری مرسوله" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-rose-600" />
                           </label>
-                          <button type="button" disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "SHIPPED")} className="min-h-11 w-full rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50 sm:w-auto">ثبت ارسال سفارش</button>
+                          <button type="button" disabled={busyOrder === order.id} onClick={() => void updateOrder(order, "SHIPPED")} className="min-h-11 w-full rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50 sm:w-auto">ثبت ارسال مرسوله</button>
                         </div>
                       )}
                       {busyOrder === order.id && <span className="text-xs text-slate-500">در حال ثبت تغییر...</span>}
                     </div>
-                  ) : ["CONFIRMED", "PROCESSING"].includes(order.status) ? (
-                    <div className="border-t border-amber-100 bg-amber-50 px-5 py-3 text-xs text-amber-800">
-                      این سفارش شامل محصولات چند فروشگاه است؛ تغییر وضعیت آن برای جلوگیری از تأثیر بر فروشندگان دیگر توسط مدیر انجام می‌شود.
-                    </div>
-                  ) : null}
+                  )}
 
                   <div className="grid gap-3 border-t border-slate-100 bg-slate-50 p-5 sm:grid-cols-2">
                     <div className="space-y-1 text-sm">
