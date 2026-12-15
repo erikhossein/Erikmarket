@@ -8,7 +8,6 @@ export function blocksOrderCancellation(payments) {
   );
 }
 
-
 export function blocksOrderConfirmation(payments) {
   if (!Array.isArray(payments)) return true;
 
@@ -20,5 +19,11 @@ export function blocksOrderConfirmation(payments) {
   );
   if (hasUnresolvedProviderPayment) return true;
 
-  return !payments.some((payment) => payment?.status === "SUCCESS");
+  const hasSuccessfulPayment = payments.some((payment) => payment?.status === "SUCCESS");
+  const hasNonProviderFlow = payments.length === 0 || payments.some((payment) =>
+    payment && payment.status === "PENDING" &&
+    (payment.gateway === null || payment.gateway === undefined)
+  );
+
+  return !(hasSuccessfulPayment || hasNonProviderFlow);
 }
