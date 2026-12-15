@@ -34,7 +34,8 @@ export async function consumeAuthRateLimit(
   const now = new Date();
   const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
   const windowEnd = new Date(windowStart.getTime() + windowMs);
-  let retryAfterSeconds = 1;
+  let retryAfterSeconds = 0;
+  let allowed = true;
 
   for (const bucket of buckets) {
     if (!bucket.scope || !bucket.value.trim() || !Number.isSafeInteger(bucket.limit) || bucket.limit < 1) {
@@ -53,6 +54,7 @@ export async function consumeAuthRateLimit(
     `);
 
     if (!rows[0] || rows[0].count > bucket.limit) {
+      allowed = false;
       retryAfterSeconds = Math.max(
         retryAfterSeconds,
         Math.ceil((windowEnd.getTime() - now.getTime()) / 1000),
@@ -72,6 +74,5 @@ export async function consumeAuthRateLimit(
     }
   }
 
-  const allowed = retryAfterSeconds === 1;
-  return { allowed, retryAfterSeconds: allowed ? 0 : retryAfterSeconds };
+  return { allowed, retryAfterSeconds };
 }
