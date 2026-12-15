@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getUserPermissions, requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
+import { canEditRolePermissions, roleHasRestrictedPermissions } from "@/lib/role-security.mjs";
 
 
 async function readRequestBody(request: Request): Promise<any | null> {
@@ -172,17 +173,15 @@ export async function POST(request: Request) {
 
     if (action === "SAVE_PERMISSIONS") {
       const roleId = String(body.roleId || "");
-      const restrictedKeys = new Set(["staff.manage", "settings.manage"]);
       const keys = Array.isArray(body.permissionKeys)
         ? body.permissionKeys.filter((key: unknown) =>
             typeof key === "string" &&
             catalog.some(item => item[0] === key) &&
-            (access.isSuperAdmin || !restrictedKeys.has(key))
+            (access.isSuperAdmin || !roleHasRestrictedPermissions([key]))
           )
         : [];
 
-      if (!access.isSuperAdmin && Array.isArray(body.permissionKeys) &&
-          body.permissionKeys.some((key: unknown) => typeof key === "string" && restrictedKeys.has(key))) {
+      if (!access.isSuperAdmin && roleHasRestrictedPermissions(body.permissionKeys)) {
         return NextResponse.json({ success: false, message: "اعطای دسترسی‌های حساس فقط توسط سوپر ادمین مجاز است" }, { status: 403 });
       }
 
@@ -203,7 +202,9 @@ export async function POST(request: Request) {
             where: { userId_roleId: { userId: session.userId, roleId } },
             select: { userId: true }
           });
-          if (selfAssignment) throw new Error("SELF_ROLE_PERMISSION_UPDATE");
+          if (!canEditRolePermissions({ isSuperAdmin: access.isSuperAdmin, isAssignedToActor: Boolean(selfAssignment) })) {
+            throw new Error("SELF_ROLE_PERMISSION_UPDATE");
+          }
         }
         await tx.staffRolePermission.deleteMany({ where: { roleId } });
         if (permissions.length) {
@@ -252,9 +253,8 @@ export async function POST(request: Request) {
           });
           if (!role) throw new Error("ROLE_NOT_FOUND");
 
-          const restrictedKeys = new Set(["staff.manage", "settings.manage"]);
-          const hasRestrictedPermission = role.permissions.some(item =>
-            restrictedKeys.has(item.permission.key)
+          const hasRestrictedPermission = roleHasRestrictedPermissions(
+            role.permissions.map(item => item.permission.key)
           );
           if (!access.isSuperAdmin && hasRestrictedPermission) {
             throw new Error("RESTRICTED_ROLE_ASSIGNMENT");
