@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getUserPermissions } from "@/lib/permissions";
 
 export const adminSections = [
-  { title: "داشبورد مرکزی", href: "/admin", icon: "▦", group: "مدیریت" },
+  { title: "داشبورد مرکزی", href: "/admin", icon: "▦", group: "مدیریت", superAdminOnly: true },
   { title: "طراحی سایت و صفحه‌ساز", href: "/admin/appearance", icon: "🎨", group: "طراحی سایت", permission: "appearance.manage" },
   { title: "مدیریت بنرها و اسلایدرها", href: "/admin/banners", icon: "🖼️", group: "طراحی سایت", permission: "content.view" },
   { title: "صفحه‌ساز و صفحات", href: "/admin/pages", icon: "📄", group: "طراحی سایت", permission: "content.manage" },
