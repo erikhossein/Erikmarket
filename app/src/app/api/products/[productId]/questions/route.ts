@@ -24,7 +24,7 @@ export async function GET(_request: Request, { params }: Context) {
       orderBy: { createdAt: "desc" },
       take: 50,
     });
-    return NextResponse.json({ questions, canAnswer: Boolean(seller) }, { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } });
+    return NextResponse.json({ questions, canAnswer: Boolean(seller) }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("PRODUCT_QUESTIONS_GET:", error);
     return NextResponse.json({ error: "دریافت پرسش‌ها ناموفق بود." }, { status: 500 });
