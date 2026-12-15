@@ -5,9 +5,15 @@ import { prisma } from "@/lib/prisma";
 import SiteNavigation from "@/components/site/site-navigation";
 import SiteFooter from "@/components/site/site-footer";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> };
+const PAGE_SIZE = 24;
 
-async function getStore(slug: string) {
+function parsePage(value?: string) {
+  const parsed = Number.parseInt(value || "1", 10);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? Math.min(parsed, 100000) : 1;
+}
+
+async function getStore(slug: string, page: number) {
   return prisma.sellerProfile.findFirst({
     where: { slug, status: "APPROVED", user: { status: "ACTIVE" } },
     select: {
@@ -24,7 +30,8 @@ async function getStore(slug: string) {
           category: { isActive: true },
         },
         orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-        take: 48,
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
         select: {
           id: true,
           name: true,
@@ -39,9 +46,10 @@ async function getStore(slug: string) {
   });
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const store = await getStore(slug);
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const page = parsePage(query.page);
+  const store = await getStore(slug, 1);
   if (!store) return { title: "فروشگاه پیدا نشد", robots: { index: false, follow: false } };
   const description = store.description?.replace(/\s+/g, " ").trim().slice(0, 160) ||
     `مشاهده محصولات و خرید از فروشگاه ${store.storeName} در Eriksport.`;
@@ -49,6 +57,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: store.storeName,
     description,
     alternates: { canonical: `/stores/${store.slug}` },
+    ...(page > 1 ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       type: "website",
       title: store.storeName,
@@ -60,10 +69,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function StorePage({ params }: Props) {
-  const { slug } = await params;
-  const store = await getStore(slug);
+export default async function StorePage({ params, searchParams }: Props) {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const page = parsePage(query.page);
+  const store = await getStore(slug, page);
   if (!store) notFound();
+  const totalProducts = await prisma.product.count({ where: { sellerId: store.id, status: "APPROVED", stock: { gt: 0 }, price: { gt: 0 }, category: { isActive: true } } });
+  const totalPages = Math.max(1, Math.ceil(totalProducts / PAGE_SIZE));
+  const pageHref = (nextPage: number) => nextPage === 1 ? `/stores/${store.slug}` : `/stores/${store.slug}?page=${nextPage}`;
 
   return (
     <main dir="rtl" className="min-h-screen bg-[#faf9f6] text-neutral-900">
@@ -87,7 +100,7 @@ export default async function StorePage({ params }: Props) {
               <div className="min-w-0">
                 <p className="text-xs font-bold text-emerald-700">فروشگاه تأییدشده Eriksport</p>
                 <h1 className="mt-1 break-words text-2xl font-black sm:text-3xl">{store.storeName}</h1>
-                <p className="mt-2 text-sm text-neutral-500">{store.products.length.toLocaleString("fa-IR")} محصول فعال در این صفحه</p>
+                <p className="mt-2 text-sm text-neutral-500">{totalProducts.toLocaleString("fa-IR")} محصول فعال</p>
               </div>
             </div>
             <Link href="/products" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-neutral-200 px-5 text-sm font-bold transition hover:border-neutral-900">
@@ -103,7 +116,7 @@ export default async function StorePage({ params }: Props) {
               <h2 className="text-xl font-black">محصولات این فروشگاه</h2>
               <p className="mt-1 text-sm text-neutral-500">محصولات تأییدشده و موجود برای خرید</p>
             </div>
-            <span className="text-xs text-neutral-500">{store.products.length.toLocaleString("fa-IR")} کالا</span>
+            <span className="text-xs text-neutral-500">{totalProducts.toLocaleString("fa-IR")} کالا</span>
           </div>
 
           {store.products.length === 0 ? (
@@ -136,6 +149,13 @@ export default async function StorePage({ params }: Props) {
                 );
               })}
             </div>
+          )}
+          {totalPages > 1 && (
+            <nav aria-label="صفحه‌بندی محصولات فروشگاه" className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              {page > 1 ? <Link rel="prev" href={pageHref(page - 1)} className="rounded-xl border border-neutral-200 bg-white px-5 py-3 text-sm font-bold hover:border-neutral-900">صفحه قبل</Link> : null}
+              <span className="text-sm text-neutral-500">صفحه {page.toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}</span>
+              {page < totalPages ? <Link rel="next" href={pageHref(page + 1)} className="rounded-xl border border-neutral-200 bg-white px-5 py-3 text-sm font-bold hover:border-neutral-900">صفحه بعد</Link> : null}
+            </nav>
           )}
         </section>
       </div>
