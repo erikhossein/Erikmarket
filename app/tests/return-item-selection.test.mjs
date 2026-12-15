@@ -27,4 +27,6 @@ test("rejects unknown lines, duplicate lines, zero and excessive quantities", ()
   assert.equal(validateReturnItemSelection([{ orderItemId: "line-a", quantity: 0 }], orderItems), null);
   assert.equal(validateReturnItemSelection([{ orderItemId: "line-a", quantity: 4 }], orderItems), null);
   assert.equal(validateReturnItemSelection([], orderItems), null);
+  assert.equal(validateReturnItemSelection([{ orderItemId: "line-a", quantity: 1 }], orderItems, [null]), null);
+  assert.equal(validateReturnItemSelection([{ orderItemId: "line-a", quantity: 1 }], orderItems, [{ status: "APPROVED" }]), null);
 });
