@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { ProductImage } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { mkdir, writeFile, unlink } from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
@@ -43,7 +44,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     return NextResponse.json({ success: true, images });
   } catch (error) {
     console.error("PRODUCT_IMAGE_LIST:", error);
-    return NextResponse.json({ error: "دریافت تصاویر ناموفق بود" }, { status: 500 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت تصاویر ناموفق بود" }, { status });
   }
 }
 
@@ -161,7 +163,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
       return NextResponse.json({ error: "تغییر هم‌زمان دیگری انجام شد؛ دوباره تلاش کنید" }, { status: 409 });
     }
-    return NextResponse.json({ error: "خطا در انتخاب تصویر اصلی" }, { status: 500 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "خطا در انتخاب تصویر اصلی" }, { status });
   }
 }
 
@@ -206,6 +209,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
       return NextResponse.json({ error: "تغییر هم‌زمان دیگری انجام شد؛ دوباره تلاش کنید" }, { status: 409 });
     }
-    return NextResponse.json({ error: "خطا در حذف تصویر" }, { status: 500 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "خطا در حذف تصویر" }, { status });
   }
 }
