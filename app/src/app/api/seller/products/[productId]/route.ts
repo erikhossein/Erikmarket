@@ -86,7 +86,7 @@ export async function PATCH(request: Request, context: Context) {
       const result = await tx.product.update({
         where: { id: productId },
         data: {
-          categoryId, name, description: description || null,
+          categoryId, name, description: description || null, status: "PENDING_REVIEW",
           price: String(price), compareAtPrice: compareAtPrice === null ? null : String(compareAtPrice), stock,
           attributeValues: {
             deleteMany: {},
