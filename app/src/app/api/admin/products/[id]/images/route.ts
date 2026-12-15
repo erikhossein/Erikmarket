@@ -11,6 +11,33 @@ import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 
 const dir = path.join(process.cwd(), "public/uploads/products");
 const maxSize = 5 * 1024 * 1024;
+const maxRequestSize = 52 * 1024 * 1024;
+
+async function readBoundedFormData(request: Request): Promise<FormData | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const chunks: Buffer[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxRequestSize) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(Buffer.from(value));
+  }
+  const headers = new Headers(request.headers);
+  headers.delete("content-length");
+  headers.delete("transfer-encoding");
+  const boundedRequest = new Request(request.url, {
+    method: "POST",
+    headers,
+    body: Buffer.concat(chunks),
+  });
+  return boundedRequest.formData();
+}
 
 function validImage(buffer: Buffer) {
   return (
@@ -55,7 +82,10 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       return NextResponse.json({ error: "حجم درخواست آپلود بیش از حد مجاز است" }, { status: 413 });
     }
 
-    const form = await request.formData();
+    const form = await readBoundedFormData(request);
+    if (!form) {
+      return NextResponse.json({ error: "بدنه درخواست آپلود بیش از ۵۲ مگابایت است یا خالی است" }, { status: 413 });
+    }
     const files = [...form.getAll("files"), ...form.getAll("file")].filter(
       (item): item is File => item instanceof File
     );
