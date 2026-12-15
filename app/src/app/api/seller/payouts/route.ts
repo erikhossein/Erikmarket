@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isPayoutAmountWithinAvailable, normalizePayoutAmount } from "@/lib/payout-validation.mjs";
 import { normalizeIranianSheba } from "@/lib/iranian-sheba.mjs";
+import { calculateSellerPayoutBalance } from "@/lib/seller-payout-balance.mjs";
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -74,17 +75,16 @@ async function getBalance(sellerId: string, db: typeof prisma | Prisma.Transacti
   ]);
 
   const amountFor = (status: string) =>
-    payouts.find((item) => item.status === status)?._sum.amount ?? new Prisma.Decimal(0);
-
-  const earnedGross = earned._sum.sellerAmount ?? new Prisma.Decimal(0);
-  const refunded = refunds._sum.amount ?? new Prisma.Decimal(0);
-  const earnedAmount = earnedGross.sub(refunded);
-  const pending = amountFor("PENDING");
-  const approved = amountFor("APPROVED");
-  const paid = amountFor("PAID");
-  const available = earnedAmount.sub(pending).sub(approved).sub(paid);
-
-  return { earned: earnedAmount, pending, approved, paid, available };
+    payouts.find((item) => item.status === status)?._sum.amount?.toString() ?? "0.00";
+  const balance = calculateSellerPayoutBalance({
+    earnedGross: earned._sum.sellerAmount?.toString() ?? "0.00",
+    refunds: refunds._sum.amount?.toString() ?? "0.00",
+    pending: amountFor("PENDING"),
+    approved: amountFor("APPROVED"),
+    paid: amountFor("PAID"),
+  });
+  if (!balance) throw new Error("INVALID_SELLER_PAYOUT_LEDGER");
+  return balance;
 }
 
 export async function GET() {
