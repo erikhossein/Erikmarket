@@ -48,6 +48,10 @@ export async function GET() {
           },
         },
         payments: true,
+        sellerShipments: {
+          include: { seller: { select: { id: true, storeName: true } } },
+          orderBy: { createdAt: "asc" },
+        },
       },
       orderBy: { createdAt: "desc" },
       take: 300,
