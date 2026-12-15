@@ -330,8 +330,7 @@ export default function OrderManager() {
               {isMultiSeller && (
                 <div className="border-t border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
                   این سفارش شامل {new Intl.NumberFormat("fa-IR").format(sellerGroups.length)} فروشگاه است.
-                  وضعیت سفارش در حال حاضر مشترک است و تغییر آن روی کل سفارش اثر می‌گذارد؛
-                  فروشندگان نمی‌توانند وضعیت این سفارش را جداگانه تغییر دهند.
+                  هر فروشگاه مرسوله و کد رهگیری اقلام خودش را مستقل مدیریت می‌کند؛ وضعیت کلی سفارش همچنان توسط مدیر کنترل می‌شود.
                 </div>
               )}
 
