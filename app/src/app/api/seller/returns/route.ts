@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
+import { buildSellerReturnOwnershipWhere } from "@/lib/seller-ownership-scope.mjs";
 
 export async function GET() {
   try {
@@ -15,7 +16,7 @@ export async function GET() {
     if (!seller) return NextResponse.json({ success: false, message: "دسترسی فروشنده تأییدشده لازم است." }, { status: 403 });
 
     const requests = await prisma.returnRequest.findMany({
-      where: { items: { some: { orderItem: { sellerId: seller.id } } } },
+      where: buildSellerReturnOwnershipWhere(seller.id),
       select: {
         id: true,
         reason: true,
@@ -84,11 +85,7 @@ export async function PATCH(request: Request) {
     }
 
     const returnRequest = await prisma.returnRequest.findFirst({
-      where: {
-        id: returnRequestId,
-        status: { in: ["PENDING", "APPROVED"] },
-        items: { some: { orderItem: { sellerId: seller.id } } },
-      },
+      where: buildSellerReturnOwnershipWhere(seller.id, returnRequestId, ["PENDING", "APPROVED"]),
       select: { id: true },
     });
     if (!returnRequest) {
