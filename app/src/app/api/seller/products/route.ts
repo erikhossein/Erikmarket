@@ -20,9 +20,10 @@ export async function GET() {
     const [products, categories, brands] = await Promise.all([prisma.product.findMany({
       where: { sellerId: seller.id },
       select: {
-        id: true, name: true, slug: true, sku: true, price: true,
+        id: true, name: true, slug: true, sku: true, description: true, price: true,
         compareAtPrice: true, stock: true, status: true, createdAt: true, updatedAt: true,
         category: { select: { id: true, name: true } },
+        attributeValues: { select: { attributeId: true, value: true } },
         brand: { select: { id: true, name: true } },
         images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 5, select: { id: true, url: true, altText: true, isPrimary: true } },
         revisions: { where: { status: "PENDING" }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, createdAt: true } },
