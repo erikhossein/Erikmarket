@@ -110,7 +110,7 @@ export async function PATCH(request: Request) {
           userId: true,
           status: true,
           items: {
-            select: { productId: true, quantity: true },
+            select: { productId: true, quantity: true, sellerId: true },
           },
           payments: {
             select: { id: true, status: true, gateway: true, referenceId: true },
@@ -207,6 +207,24 @@ export async function PATCH(request: Request) {
           href: "/account/orders",
         },
       });
+
+      const sellerIds = [...new Set(current.items.map((item) => item.sellerId).filter((id): id is string => Boolean(id)))];
+      if (sellerIds.length > 0) {
+        const sellers = await tx.sellerProfile.findMany({
+          where: { id: { in: sellerIds } },
+          select: { userId: true },
+        });
+        for (const seller of sellers) {
+          await tx.notification.create({
+            data: {
+              userId: seller.userId,
+              title: "وضعیت یکی از سفارش‌های فروشگاه تغییر کرد",
+              body: "وضعیت سفارش " + current.orderNumber + " به‌روزرسانی شد.",
+              href: "/seller/orders",
+            },
+          });
+        }
+      }
 
       await tx.adminLog.create({
         data: {
