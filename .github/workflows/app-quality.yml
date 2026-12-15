@@ -39,6 +39,7 @@ on:
       - test/seller-payout-concurrency-coverage
       - test/admin-payout-lifecycle-coverage
       - test/seller-balance-calculation-coverage
+      - test/refund-idempotency-coverage
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -79,6 +80,7 @@ on:
       - test/seller-payout-concurrency-coverage
       - test/admin-payout-lifecycle-coverage
       - test/seller-balance-calculation-coverage
+      - test/refund-idempotency-coverage
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
