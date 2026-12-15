@@ -1,18 +1,15 @@
 import { NextResponse } from "next/server";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 
 async function readRequestBody(request: Request): Promise<any | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 262144) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
-  } catch { return null; }
+  return readLimitedJsonObject(request, 262144);
 }
-const BLOCK_TYPES = new Set(["heading", "text", "image", "banner", "button", "products", "columns"]);
+const BLOCK_TYPES = new Set(["heading", "text", "image", "slider", "banner", "button", "products", "columns"]);
 function normalizeSlug(value: unknown) {
   return String(value || "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
 }
@@ -38,19 +35,24 @@ function validatePageContent(value: unknown) {
     }
     if ((block.type === "image" || block.type === "banner") && block.imageUrl && !isSafeContentUrl(block.imageUrl)) return false;
     if (block.type === "button" && block.linkUrl && !isSafeContentUrl(block.linkUrl)) return false;
+    if (block.type === "slider" && typeof block.content === "string" && block.content.trim()) {
+      const slides = block.content.split("\n").map(url => url.trim()).filter(Boolean);
+      if (slides.length > 20 || slides.some(url => !isSafeContentUrl(url))) return false;
+    }
     return true;
   });
 }
 
 export async function GET() {
   try {
-    await requirePermission("content.manage");
+    await requirePermission("content.view");
     const pages = await prisma.sitePage.findMany({
       orderBy: { updatedAt: "desc" },
     });
     return NextResponse.json({ success: true, pages });
-  } catch {
-    return NextResponse.json({ success: false }, { status: 403 });
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت صفحات ناموفق بود" }, { status });
   }
 }
 
@@ -95,10 +97,11 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ success: true, page });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "ساخت صفحه ناموفق بود؛ احتمالاً آدرس تکراری است" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 409 ? "آدرس صفحه تکراری است" : "ساخت صفحه ناموفق بود" },
+      { status }
     );
   }
 }
@@ -156,10 +159,11 @@ export async function PATCH(request: Request) {
     });
 
     return NextResponse.json({ success: true, page });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "ویرایش صفحه ناموفق بود" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "صفحه پیدا نشد" : "ویرایش صفحه ناموفق بود" },
+      { status }
     );
   }
 }
@@ -189,10 +193,11 @@ export async function DELETE(request: Request) {
     });
 
     return NextResponse.json({ success: true });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "حذف صفحه ناموفق بود" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "صفحه پیدا نشد" : "حذف صفحه ناموفق بود" },
+      { status }
     );
   }
 }

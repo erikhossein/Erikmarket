@@ -3,16 +3,38 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, requirePermission } from "@/lib/permissions";
 import { normalizePayoutAmount, normalizeTransferReference } from "@/lib/payout-validation.mjs";
-import { allocateSellerRefund } from "@/lib/seller-refund-allocation.mjs";
+import { allocateSellerRefund, calculateIncrementalSellerShare } from "@/lib/seller-refund-allocation.mjs";
+import { calculateRefundBreakdown } from "@/lib/refund-breakdown.mjs";
+import { calculateRemainingRefundBudget } from "@/lib/refund-budget.mjs";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 16384) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 16 * 1024) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+
   try {
+    const raw = Buffer.concat(chunks).toString("utf8");
     const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
-  } catch { return null; }
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
+  }
 }
 const transitions: Record<string, string[]> = {
   PENDING: ["APPROVED", "REJECTED"],
@@ -29,7 +51,8 @@ export async function GET() {
     const requests = await prisma.returnRequest.findMany({
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
-        order: { select: { id: true, orderNumber: true, status: true, totalAmount: true } },
+        order: { select: { id: true, orderNumber: true, status: true, totalAmount: true, shippingAmount: true } },
+        items: { include: { orderItem: { select: { productName: true, quantity: true, unitPrice: true } } } },
       },
       orderBy: { createdAt: "desc" },
       take: 300,
@@ -38,7 +61,9 @@ export async function GET() {
       success: true,
       returnRequests: requests.map((item) => ({
         ...item,
+        items: item.items.map((entry) => ({ id: entry.id, orderItemId: entry.orderItemId, quantity: entry.quantity, productName: entry.orderItem.productName, purchasedQuantity: entry.orderItem.quantity, unitPrice: canViewFinance ? entry.orderItem.unitPrice.toString() : null })),
         refundDraftAmount: canViewFinance ? item.refundDraftAmount?.toString() ?? null : null,
+        refundShippingAmount: canViewFinance ? item.refundShippingAmount.toString() : null,
         refundFinancialNote: canViewFinance ? item.refundFinancialNote : null,
         refundTransferReference: canViewFinance ? item.refundTransferReference : null,
         refundPaidAt: canViewFinance ? item.refundPaidAt : null,
@@ -48,7 +73,8 @@ export async function GET() {
     });
   } catch (error) {
     console.error("ADMIN_RETURN_REQUESTS_GET:", error);
-    return NextResponse.json({ success: false, message: "دسترسی غیرمجاز یا دریافت درخواست‌ها ناموفق بود" }, { status: 403 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت درخواست‌های مرجوعی ناموفق بود" }, { status });
   }
 }
 
@@ -79,16 +105,23 @@ export async function PATCH(request: Request) {
         const current = await tx.returnRequest.findUnique({
           where: { id },
           include: {
+            items: { include: { orderItem: { select: { id: true, orderId: true, sellerId: true, quantity: true, unitPrice: true, sellerAmount: true } } } },
             order: {
               select: {
                 orderNumber: true,
                 totalAmount: true,
+                subtotal: true,
+                shippingAmount: true,
                 payments: { where: { status: "SUCCESS" }, select: { amount: true } },
-                items: { select: { sellerId: true, sellerAmount: true } },
                 returnRequests: {
                   where: { status: "REFUNDED" },
-                  select: { refundDraftAmount: true },
+                  select: {
+                    refundDraftAmount: true,
+                    refundShippingAmount: true,
+                    items: { select: { orderItemId: true, quantity: true } },
+                  },
                 },
+                items: { select: { id: true, quantity: true, sellerAmount: true } },
               },
             },
           },
@@ -101,35 +134,76 @@ export async function PATCH(request: Request) {
           (sum, payment) => sum.add(payment.amount),
           new Prisma.Decimal(0)
         );
+        const ceiling = current.order.totalAmount.lessThan(paidAmount)
+          ? current.order.totalAmount
+          : paidAmount;
         const alreadyRefunded = current.order.returnRequests.reduce(
           (sum, item) => sum.add(item.refundDraftAmount ?? new Prisma.Decimal(0)),
           new Prisma.Decimal(0)
         );
-        const ceiling = current.order.totalAmount.lessThan(paidAmount)
-          ? current.order.totalAmount
-          : paidAmount;
-        const remaining = ceiling.sub(alreadyRefunded);
+        const alreadyRefundedShipping = current.order.returnRequests.reduce(
+          (sum, item) => sum.add(item.refundShippingAmount ?? new Prisma.Decimal(0)),
+          new Prisma.Decimal(0)
+        );
+        const refundBudget = calculateRemainingRefundBudget({
+          paidCeiling: ceiling.toString(),
+          alreadyRefunded: alreadyRefunded.toString(),
+          orderShipping: current.order.shippingAmount.toString(),
+          shippingAlreadyRefunded: alreadyRefundedShipping.toString(),
+        });
+        if (!refundBudget) throw new Error("INVALID_REFUND_BUDGET");
+        const remaining = new Prisma.Decimal(refundBudget.remainingRefundable);
+        const remainingShipping = new Prisma.Decimal(refundBudget.remainingShipping);
+        if (current.refundShippingAmount.gt(remainingShipping)) throw new Error("REFUND_SHIPPING_EXCEEDS_REMAINING");
         if (remaining.lte(0) || current.refundDraftAmount.greaterThan(remaining)) {
           throw new Error("REFUND_AMOUNT_EXCEEDS_PAID");
         }
 
-        const totalSellerShare = current.order.items.reduce(
-          (sum, item) => sum.add(item.sellerAmount),
-          new Prisma.Decimal(0)
-        );
-        const proportionalSellerRefund = current.refundDraftAmount
-          .mul(totalSellerShare)
-          .div(current.order.totalAmount)
-          .toDecimalPlaces(2, 1);
-        const sellerRefundAmount = proportionalSellerRefund.greaterThan(totalSellerShare)
-          ? totalSellerShare
-          : proportionalSellerRefund;
+        if (current.items.length === 0) throw new Error("RETURN_ITEMS_REQUIRED");
+        const previouslyRefundedQuantities = new Map<string, number>();
+        for (const priorRequest of current.order.returnRequests) {
+          for (const priorItem of priorRequest.items) {
+            previouslyRefundedQuantities.set(
+              priorItem.orderItemId,
+              (previouslyRefundedQuantities.get(priorItem.orderItemId) ?? 0) + priorItem.quantity
+            );
+          }
+        }
+        const orderItemsById = new Map(current.order.items.map((item) => [item.id, item]));
+        let selectedItemSubtotal = new Prisma.Decimal(0);
+        let selectedSellerShare = new Prisma.Decimal(0);
+        const sellerAmounts: Array<{ sellerId: string; amount: string }> = [];
+        for (const returned of current.items) {
+          const orderItem = returned.orderItem;
+          if (orderItem.orderId !== current.orderId) throw new Error("RETURN_ITEM_ORDER_MISMATCH");
+          if (returned.quantity < 1 || returned.quantity > orderItem.quantity) throw new Error("INVALID_RETURN_ITEM_QUANTITY");
+          selectedItemSubtotal = selectedItemSubtotal.add(orderItem.unitPrice.mul(returned.quantity));
+          const orderLine = orderItemsById.get(orderItem.id);
+          if (!orderLine || orderLine.quantity !== orderItem.quantity || orderLine.sellerAmount.toString() !== orderItem.sellerAmount.toString()) {
+            throw new Error("RETURN_ITEM_ORDER_MISMATCH");
+          }
+          const sellerAmount = calculateIncrementalSellerShare({
+            sellerAmount: orderLine.sellerAmount.toString(),
+            purchasedQuantity: orderLine.quantity,
+            previouslyRefundedQuantity: previouslyRefundedQuantities.get(orderItem.id) ?? 0,
+            currentQuantity: returned.quantity,
+          });
+          if (sellerAmount === null) throw new Error("INVALID_RETURN_ITEM_QUANTITY");
+          selectedSellerShare = selectedSellerShare.add(new Prisma.Decimal(sellerAmount));
+          sellerAmounts.push({ sellerId: orderItem.sellerId, amount: sellerAmount });
+        }
+        const refundBreakdown = calculateRefundBreakdown({
+          totalRefund: current.refundDraftAmount.toString(),
+          shippingRefund: current.refundShippingAmount.toString(),
+          orderSubtotal: selectedItemSubtotal.toString(),
+          orderShipping: current.order.shippingAmount.toString(),
+          totalSellerShare: selectedSellerShare.toString(),
+        });
+        if (!refundBreakdown) throw new Error("INVALID_REFUND_BREAKDOWN");
+        const sellerRefundAmount = new Prisma.Decimal(refundBreakdown.sellerRefund);
         const allocations = allocateSellerRefund(
           sellerRefundAmount.toString(),
-          current.order.items.map((item) => ({
-            sellerId: item.sellerId,
-            amount: item.sellerAmount.toString(),
-          }))
+sellerAmounts
         );
         if (!allocations) throw new Error("INVALID_SELLER_REFUND_ALLOCATION");
         const sellerRefundTotal = allocations.reduce(
@@ -166,6 +240,8 @@ export async function PATCH(request: Request) {
             details: {
               orderNumber: current.order.orderNumber,
               refundAmount: current.refundDraftAmount.toString(),
+              shippingRefundAmount: refundBreakdown.shippingRefund,
+              itemRefundAmount: refundBreakdown.itemRefund,
               sellerRefundAmount: sellerRefundTotal.toString(),
               transferReference,
               recordedAt: new Date().toISOString(),
@@ -173,7 +249,7 @@ export async function PATCH(request: Request) {
             },
           },
         });
-        return { refundAmount: current.refundDraftAmount.toString(), sellerRefundAmount: sellerRefundTotal.toString() };
+        return { refundAmount: current.refundDraftAmount.toString(), shippingRefundAmount: refundBreakdown.shippingRefund, itemRefundAmount: refundBreakdown.itemRefund, sellerRefundAmount: sellerRefundTotal.toString() };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
       return NextResponse.json({
@@ -186,21 +262,31 @@ export async function PATCH(request: Request) {
     if (data.action === "SAVE_REFUND_DRAFT") {
       const admin = await requirePermission("finance.manage");
       const amountText = normalizePayoutAmount(data.refundDraftAmount);
+      const shippingRefundRaw = String(data.refundShippingAmount ?? "0").trim();
+      const shippingRefundText = /^0(?:\.0{1,2})?$/.test(shippingRefundRaw)
+        ? "0.00"
+        : normalizePayoutAmount(shippingRefundRaw);
       const refundFinancialNote = typeof data.refundFinancialNote === "string" ? data.refundFinancialNote.trim() : "";
-      if (!amountText || refundFinancialNote.length > 1000) {
+      if (!amountText || !shippingRefundText || refundFinancialNote.length > 1000) {
         return NextResponse.json({ success: false, message: "مبلغ یا یادداشت مالی معتبر نیست" }, { status: 400 });
       }
       const result = await prisma.$transaction(async (tx) => {
         const current = await tx.returnRequest.findUnique({
           where: { id },
           include: {
+            items: { include: { orderItem: { select: { orderId: true, quantity: true, unitPrice: true } } } },
             order: {
               select: {
                 orderNumber: true,
                 totalAmount: true,
+                shippingAmount: true,
                 payments: {
                   where: { status: "SUCCESS" },
                   select: { amount: true },
+                },
+                returnRequests: {
+                  where: { status: "REFUNDED" },
+                  select: { refundDraftAmount: true, refundShippingAmount: true },
                 },
               },
             },
@@ -216,12 +302,44 @@ export async function PATCH(request: Request) {
         const refundableCeiling = current.order.totalAmount.lessThan(successfullyPaidAmount)
           ? current.order.totalAmount
           : successfullyPaidAmount;
-        if (successfullyPaidAmount.lessThanOrEqualTo(0) || amount.greaterThan(refundableCeiling)) {
+        const alreadyRefunded = current.order.returnRequests.reduce(
+          (sum, item) => sum.add(item.refundDraftAmount ?? new Prisma.Decimal(0)),
+          new Prisma.Decimal(0)
+        );
+        const alreadyRefundedShipping = current.order.returnRequests.reduce(
+          (sum, item) => sum.add(item.refundShippingAmount ?? new Prisma.Decimal(0)),
+          new Prisma.Decimal(0)
+        );
+        const refundBudget = calculateRemainingRefundBudget({
+          paidCeiling: refundableCeiling.toString(),
+          alreadyRefunded: alreadyRefunded.toString(),
+          orderShipping: current.order.shippingAmount.toString(),
+          shippingAlreadyRefunded: alreadyRefundedShipping.toString(),
+        });
+        if (!refundBudget) throw new Error("INVALID_REFUND_BUDGET");
+        const remainingRefundable = new Prisma.Decimal(refundBudget.remainingRefundable);
+        const remainingShipping = new Prisma.Decimal(refundBudget.remainingShipping);
+        const shippingRefund = new Prisma.Decimal(shippingRefundText);
+        const selectedItemSubtotal = current.items.reduce((sum, entry) => {
+          if (entry.orderItem.orderId !== current.orderId) throw new Error("RETURN_ITEM_ORDER_MISMATCH");
+          if (entry.quantity < 1 || entry.quantity > entry.orderItem.quantity) throw new Error("INVALID_RETURN_ITEM_QUANTITY");
+          return sum.add(entry.orderItem.unitPrice.mul(entry.quantity));
+        }, new Prisma.Decimal(0));
+        if (current.items.length === 0 || amount.gt(selectedItemSubtotal.add(current.order.shippingAmount))) throw new Error("INVALID_REFUND_BREAKDOWN");
+        if (shippingRefund.lt(0) || shippingRefund.gt(amount) || shippingRefund.gt(current.order.shippingAmount) ||
+            amount.sub(shippingRefund).gt(selectedItemSubtotal)) {
+          throw new Error("INVALID_REFUND_BREAKDOWN");
+        }
+ 
+        if (successfullyPaidAmount.lessThanOrEqualTo(0) || remainingRefundable.lte(0) || amount.greaterThan(remainingRefundable)) {
           throw new Error("REFUND_AMOUNT_EXCEEDS_PAID");
+        }
+        if (remainingShipping.lt(0) || shippingRefund.gt(remainingShipping)) {
+          throw new Error("REFUND_SHIPPING_EXCEEDS_REMAINING");
         }
         const updated = await tx.returnRequest.update({
           where: { id },
-          data: { refundDraftAmount: amount, refundFinancialNote: refundFinancialNote || null },
+          data: { refundDraftAmount: amount, refundShippingAmount: shippingRefund, refundFinancialNote: refundFinancialNote || null },
         });
         await tx.adminLog.create({
           data: {
@@ -233,6 +351,7 @@ export async function PATCH(request: Request) {
               orderNumber: current.order.orderNumber,
               previousAmount: current.refundDraftAmount?.toString() ?? null,
               newAmount: amount.toString(),
+              shippingRefundAmount: shippingRefund.toString(),
               financialNote: refundFinancialNote || null,
               performedAt: new Date().toISOString(),
               isDraftOnly: true,
@@ -245,6 +364,7 @@ export async function PATCH(request: Request) {
         success: true,
         message: "پیش‌نویس مبلغ بازپرداخت ذخیره شد؛ هیچ وجهی منتقل نشده است",
         refundDraftAmount: result.refundDraftAmount?.toString() ?? null,
+        refundShippingAmount: result.refundShippingAmount.toString(),
         refundFinancialNote: result.refundFinancialNote,
       });
     }
@@ -297,6 +417,21 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ success: true, message: "وضعیت درخواست مرجوعی به‌روزرسانی شد", returnRequest: updated });
   } catch (error) {
+    if (error instanceof Error && error.message === "INVALID_REFUND_BUDGET") {
+      return NextResponse.json({ success: false, message: "محاسبه مانده قابل بازپرداخت سفارش معتبر نیست" }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "REFUND_SHIPPING_EXCEEDS_REMAINING") {
+      return NextResponse.json({ success: false, message: "مبلغ بازپرداخت هزینه ارسال از مانده هزینه ارسال سفارش بیشتر است" }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "RETURN_ITEMS_REQUIRED") {
+      return NextResponse.json({ success: false, message: "برای این درخواست کالای مرجوعی ثبت نشده است" }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "RETURN_ITEM_ORDER_MISMATCH") {
+      return NextResponse.json({ success: false, message: "یکی از اقلام مرجوعی متعلق به این سفارش نیست" }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "INVALID_RETURN_ITEM_QUANTITY") {
+      return NextResponse.json({ success: false, message: "تعداد کالای مرجوعی معتبر نیست" }, { status: 409 });
+    }
     if (error instanceof Error && error.message === "RETURN_NOT_RECEIVED") {
       return NextResponse.json({ success: false, message: "ثبت پیش‌نویس مالی فقط پس از دریافت کالا مجاز است" }, { status: 409 });
     }
@@ -322,6 +457,14 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ success: false, message: "درخواست هم‌زمان تغییر کرده است؛ دوباره تلاش کنید" }, { status: 409 });
     }
     console.error("ADMIN_RETURN_REQUESTS_PATCH:", error);
-    return NextResponse.json({ success: false, message: "تغییر وضعیت درخواست مرجوعی انجام نشد" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({
+      success: false,
+      message: status === 401 ? "ابتدا وارد حساب شوید" :
+        status === 403 ? "دسترسی غیرمجاز" :
+        status === 404 ? "درخواست مرجوعی پیدا نشد" :
+        status === 409 ? "درخواست هم‌زمان تغییر کرده است؛ دوباره تلاش کنید" :
+        "تغییر وضعیت درخواست مرجوعی انجام نشد"
+    }, { status });
   }
 }

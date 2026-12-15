@@ -14,6 +14,19 @@ export function canRequestReturn(order, existingRequests = []) {
       !order.payments.some((payment) => payment && payment.status === "SUCCESS")) return false;
   if (!Array.isArray(existingRequests)) return false;
 
-  // A rejected request may be resubmitted. Any other or unknown state fails closed.
-  return existingRequests.every((request) => request && request.status === "REJECTED");
+  // Active requests block another submission. Rejected/refunded requests allow
+  // a new request only for quantities that have not already been refunded.
+  if (!existingRequests.every((request) => request && ["REJECTED", "REFUNDED"].includes(request.status))) return false;
+  if (!Array.isArray(order.items)) return false;
+  const refunded = new Map();
+  for (const request of existingRequests) {
+    if (request.status !== "REFUNDED") continue;
+    if (!Array.isArray(request.items) || request.items.length === 0) return false;
+    for (const item of request.items) {
+      if (!item || typeof item.orderItemId !== "string" || !Number.isSafeInteger(item.quantity) || item.quantity < 1) return false;
+      refunded.set(item.orderItemId, (refunded.get(item.orderItemId) ?? 0) + item.quantity);
+    }
+  }
+  return order.items.some((item) => item && typeof item.id === "string" &&
+    Number.isSafeInteger(item.quantity) && item.quantity > (refunded.get(item.id) ?? 0));
 }

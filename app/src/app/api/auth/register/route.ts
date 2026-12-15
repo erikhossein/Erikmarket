@@ -2,23 +2,26 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
+import { consumeAuthRateLimit, getRateLimitClientIp } from "@/lib/auth-rate-limit";
 
 export async function POST(request: Request) {
   try {
-    const rawBody = await request.text();
-    if (Buffer.byteLength(rawBody, "utf8") > 16 * 1024) {
-      return NextResponse.json(
-        { error: "حجم درخواست بیش از حد مجاز است." },
-        { status: 413 }
+    const clientIp = getRateLimitClientIp(request);
+    if (clientIp) {
+      const ipLimit = await consumeAuthRateLimit(
+        [{ scope: "register-ip", value: clientIp, limit: 10 }],
+        60 * 60 * 1000,
       );
+      if (!ipLimit.allowed) {
+        return NextResponse.json(
+          { error: "تعداد درخواست‌های ثبت‌نام بیش از حد مجاز است. یک ساعت دیگر دوباره تلاش کنید." },
+          { status: 429, headers: { "Retry-After": String(ipLimit.retryAfterSeconds) } },
+        );
+      }
     }
 
-    let body: unknown;
-    try {
-      body = JSON.parse(rawBody);
-    } catch {
-      body = null;
-    }
+    const body = await readLimitedJsonObject(request, 16 * 1024);
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
         { error: "فرمت اطلاعات ثبت‌نام معتبر نیست." },
@@ -56,6 +59,18 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "اطلاعات ثبت‌نام معتبر نیست. رمز عبور باید حداقل ۱۰ نویسه و حداکثر ۷۲ بایت باشد." },
         { status: 400 }
+      );
+    }
+
+    const identityBuckets = [
+      ...(email ? [{ scope: "register-email", value: email, limit: 3 }] : []),
+      ...(phone ? [{ scope: "register-phone", value: phone, limit: 3 }] : []),
+    ];
+    const identityLimit = await consumeAuthRateLimit(identityBuckets, 60 * 60 * 1000);
+    if (!identityLimit.allowed) {
+      return NextResponse.json(
+        { error: "برای این ایمیل یا شماره همراه، درخواست ثبت‌نام بیش از حد مجاز است." },
+        { status: 429, headers: { "Retry-After": String(identityLimit.retryAfterSeconds) } },
       );
     }
 

@@ -5,8 +5,8 @@ on:
     branches:
       - feature/technical-seo-foundation
       - chore/prisma-7-migration
-      - design/eriksport-premium-storefront
       - chore/eriksport-branding
+      - design/eriksport-premium-storefront
   pull_request:
     branches:
       - main
@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: quality-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  group: quality-${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:

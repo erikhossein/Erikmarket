@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import CancelUnpaidOrderButton from "./cancel-unpaid-order-button";
 import ZibalPaymentButton from "./zibal-payment-button";
+import TorobPayPaymentButton from "./torobpay-payment-button";
 import { canRequestReturn } from "@/lib/return-request.mjs";
 import ReturnRequestForm from "./return-request-form";
 
@@ -17,7 +18,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     include: {
       items: true,
       payments: { orderBy: { createdAt: "desc" } },
-      returnRequests: { orderBy: { createdAt: "desc" } },
+      returnRequests: { orderBy: { createdAt: "desc" }, include: { items: { select: { orderItemId: true, quantity: true } } } },
       shippingAddress: true,
     },
   });
@@ -25,9 +26,33 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   if (!order) notFound();
 
   const returnEligible = canRequestReturn(order, order.returnRequests);
+  const returnItemOptions = order.items.map((item) => {
+    const alreadyRequested = order.returnRequests
+      .filter((request) => request.status !== "REJECTED")
+      .flatMap((request) => request.items)
+      .filter((entry) => entry.orderItemId === item.id)
+      .reduce((sum, entry) => sum + entry.quantity, 0);
+    return { id: item.id, productName: item.productName, purchasedQuantity: item.quantity, remainingQuantity: Math.max(0, item.quantity - alreadyRequested) };
+  }).filter((item) => item.remainingQuantity > 0);
+  const torobPayGateway = await prisma.paymentGateway.findUnique({
+    where: { code: "TOROBPAY" },
+    select: { isActive: true },
+  });
+  const torobPayConfigured = Boolean(
+    torobPayGateway?.isActive &&
+    process.env.TOROBPAY_CLIENT_ID?.trim() &&
+    process.env.TOROBPAY_CLIENT_SECRET?.trim() &&
+    process.env.TOROBPAY_USERNAME?.trim() &&
+    process.env.TOROBPAY_PASSWORD?.trim()
+  );
   const hasSuccessfulPayment = order.payments.some((payment) => payment.status === "SUCCESS");
-  const hasUncertainZibalRequest = order.payments.some((payment) => payment.status === "PENDING" && payment.gateway === "ZIBAL_REQUESTING");
-  const hasActiveZibalAttempt = order.payments.some((payment) => payment.status === "PENDING" && (payment.gateway === "ZIBAL_REQUESTING" || (payment.gateway === "ZIBAL" && Boolean(payment.referenceId))));
+  const hasUncertainGatewayRequest = order.payments.some((payment) =>
+    payment.status === "PENDING" && ["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(payment.gateway || "")
+  );
+  const hasActiveGatewayAttempt = order.payments.some((payment) =>
+    payment.status === "PENDING" && ["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(payment.gateway || "") ||
+    payment.status === "PENDING" && ["ZIBAL", "TOROBPAY"].includes(payment.gateway || "") && Boolean(payment.referenceId)
+  );
 
   const statusLabels: Record<string, string> = {
     PENDING: "در انتظار پرداخت",
@@ -108,7 +133,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                       </div>
                       <p className="mt-2">مبلغ: {Number(payment.amount).toLocaleString("fa-IR")} تومان</p>
                       {payment.gateway && <p className="mt-1">درگاه: {payment.gateway}</p>}
-                      {payment.referenceId && <p className="mt-1">شماره پیگیری درگاه: {payment.referenceId}</p>}
+                      {payment.referenceId && payment.gateway !== "TOROBPAY" && <p className="mt-1">شماره پیگیری درگاه: {payment.referenceId}</p>}
                       {payment.transactionId && <p className="mt-1">شناسه تراکنش: {payment.transactionId}</p>}
                       {payment.paidAt && <p className="mt-1">زمان پرداخت: {new Date(payment.paidAt).toLocaleString("fa-IR")}</p>}
                     </div>
@@ -119,13 +144,18 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               <p className="mt-2 text-sm">اطلاعات پرداخت ثبت نشده است</p>
             )}
           </div>
-          {hasUncertainZibalRequest && order.status === "PENDING" && (
+          {hasUncertainGatewayRequest && order.status === "PENDING" && (
             <p role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
               نتیجه درخواست قبلی پرداخت هنوز مشخص نیست. برای جلوگیری از پرداخت تکراری، فعلاً درخواست جدید ثبت نکنید و با پشتیبانی تماس بگیرید.
             </p>
           )}
-          {!hasSuccessfulPayment && !hasUncertainZibalRequest && order.status === "PENDING" && (
-            <ZibalPaymentButton orderId={order.id} />
+          {!hasSuccessfulPayment && !hasUncertainGatewayRequest && order.status === "PENDING" && (
+            <div className="mt-4 space-y-3">
+              <ZibalPaymentButton orderId={order.id} />
+              {torobPayConfigured ? (
+                <TorobPayPaymentButton orderId={order.id} />
+              ) : null}
+            </div>
           )}
           {order.returnRequests.length > 0 && (
             <div className="mt-4 rounded-xl border bg-white p-4 text-sm">
@@ -146,8 +176,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               })}
             </div>
           )}
-          {returnEligible && <ReturnRequestForm orderId={order.id} />}
-          {order.status === "PENDING" && !hasSuccessfulPayment && !hasActiveZibalAttempt && (
+          {returnEligible && returnItemOptions.length > 0 && <ReturnRequestForm orderId={order.id} items={returnItemOptions} />}
+          {order.status === "PENDING" && !hasSuccessfulPayment && !hasActiveGatewayAttempt && (
             <CancelUnpaidOrderButton orderId={order.id} />
           )}
         </section>

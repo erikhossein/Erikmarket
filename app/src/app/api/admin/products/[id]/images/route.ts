@@ -3,22 +3,41 @@ import { Prisma } from "@/generated/prisma/client";
 import type { ProductImage } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { mkdir, writeFile, unlink } from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 
-
-
-async function readRequestBody(request: Request): Promise<any | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
-  } catch { return null; }
-}
 const dir = path.join(process.cwd(), "public/uploads/products");
 const maxSize = 5 * 1024 * 1024;
+const maxRequestSize = 52 * 1024 * 1024;
+
+async function readBoundedFormData(request: Request): Promise<FormData | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const chunks: Buffer[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxRequestSize) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(Buffer.from(value));
+  }
+  const headers = new Headers(request.headers);
+  headers.delete("content-length");
+  headers.delete("transfer-encoding");
+  const boundedRequest = new Request(request.url, {
+    method: "POST",
+    headers,
+    body: Buffer.concat(chunks),
+  });
+  return boundedRequest.formData();
+}
 
 function validImage(buffer: Buffer) {
   return (
@@ -43,7 +62,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     return NextResponse.json({ success: true, images });
   } catch (error) {
     console.error("PRODUCT_IMAGE_LIST:", error);
-    return NextResponse.json({ error: "دریافت تصاویر ناموفق بود" }, { status: 500 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت تصاویر ناموفق بود" }, { status });
   }
 }
 
@@ -51,7 +71,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const writtenFiles: string[] = [];
 
   try {
-    await requirePermission("products.manage");
+    const admin = await requirePermission("products.manage");
     const { id } = await context.params;
 
     const product = await prisma.product.findUnique({ where: { id } });
@@ -62,7 +82,10 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       return NextResponse.json({ error: "حجم درخواست آپلود بیش از حد مجاز است" }, { status: 413 });
     }
 
-    const form = await request.formData();
+    const form = await readBoundedFormData(request);
+    if (!form) {
+      return NextResponse.json({ error: "بدنه درخواست آپلود بیش از ۵۲ مگابایت است یا خالی است" }, { status: 413 });
+    }
     const files = [...form.getAll("files"), ...form.getAll("file")].filter(
       (item): item is File => item instanceof File
     );
@@ -113,6 +136,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           },
         }));
       }
+      await tx.adminLog.create({
+        data: {
+          actorId: admin.id,
+          action: "PRODUCT_IMAGES_UPLOADED",
+          targetType: "PRODUCT",
+          targetId: id,
+          details: { count: created.length, imageIds: created.map(image => image.id) },
+        },
+      });
       return created;
     }, { isolationLevel: "Serializable" });
 
@@ -126,17 +158,26 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       return NextResponse.json({ error: "آپلود هم‌زمان دیگری در حال انجام است؛ دوباره تلاش کنید" }, { status: 409 });
     }
     console.error("PRODUCT_IMAGE_UPLOAD:", error);
-    return NextResponse.json({ error: "خطا در آپلود تصاویر" }, { status: 500 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({
+      error: status === 401 ? "ابتدا وارد حساب شوید" :
+        status === 403 ? "دسترسی غیرمجاز" :
+        status === 404 ? "محصول پیدا نشد" :
+        "خطا در آپلود تصاویر"
+    }, { status });
   }
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    await requirePermission("products.manage");
+    const admin = await requirePermission("products.manage");
     const { id } = await context.params;
-    const body = await readRequestBody(request);
+    const body = await readLimitedJsonObject(request, 16 * 1024);
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
-    const { imageId } = body;
+    const imageId = body.imageId;
+    if (typeof imageId !== "string" || imageId.length === 0 || imageId.length > 128) {
+      return NextResponse.json({ success: false, error: "شناسه تصویر نامعتبر است" }, { status: 400 });
+    }
 
     const updated = await prisma.$transaction(async (tx) => {
       const image = await tx.productImage.findFirst({
@@ -152,6 +193,15 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         where: { id: imageId },
         data: { isPrimary: true },
       });
+      await tx.adminLog.create({
+        data: {
+          actorId: admin.id,
+          action: "PRODUCT_PRIMARY_IMAGE_CHANGED",
+          targetType: "PRODUCT",
+          targetId: id,
+          details: { imageId },
+        },
+      });
       return true;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
@@ -161,13 +211,14 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
       return NextResponse.json({ error: "تغییر هم‌زمان دیگری انجام شد؛ دوباره تلاش کنید" }, { status: 409 });
     }
-    return NextResponse.json({ error: "خطا در انتخاب تصویر اصلی" }, { status: 500 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "خطا در انتخاب تصویر اصلی" }, { status });
   }
 }
 
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    await requirePermission("products.manage");
+    const admin = await requirePermission("products.manage");
     const { id } = await context.params;
     const imageId = new URL(request.url).searchParams.get("imageId");
 
@@ -191,6 +242,15 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
           });
         }
       }
+      await tx.adminLog.create({
+        data: {
+          actorId: admin.id,
+          action: "PRODUCT_IMAGE_DELETED",
+          targetType: "PRODUCT",
+          targetId: id,
+          details: { imageId: current.id, wasPrimary: current.isPrimary },
+        },
+      });
       return current;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
@@ -206,6 +266,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
       return NextResponse.json({ error: "تغییر هم‌زمان دیگری انجام شد؛ دوباره تلاش کنید" }, { status: 409 });
     }
-    return NextResponse.json({ error: "خطا در حذف تصویر" }, { status: 500 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "خطا در حذف تصویر" }, { status });
   }
 }

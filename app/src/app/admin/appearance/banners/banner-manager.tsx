@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import MediaPicker from "../../media/media-picker";
 
 type Banner = {
   id: string;
@@ -100,6 +101,7 @@ export default function BannerManager() {
           onChange={e => setForm({ ...form, title: e.target.value })} />
         <input className={field} placeholder="آدرس تصویر بنر" required value={form.imageUrl}
           onChange={e => setForm({ ...form, imageUrl: e.target.value })} />
+        <MediaPicker buttonLabel="انتخاب تصویر بنر از کتابخانه" onSelect={urls => setForm(current => ({ ...current, imageUrl: urls[0] || current.imageUrl }))} />
         <input className={field} placeholder="لینک مقصد (اختیاری)" value={form.linkUrl}
           onChange={e => setForm({ ...form, linkUrl: e.target.value })} />
         <input className={field} placeholder="متن جایگزین تصویر" value={form.altText}

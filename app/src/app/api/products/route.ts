@@ -15,6 +15,7 @@ export async function GET(request: Request) {
     const where: any = {
       status: "APPROVED",
       stock: { gt: 0 },
+      price: { gt: 0 },
       seller: { status: "APPROVED", user: { status: "ACTIVE" } },
       category: { isActive: true },
     };

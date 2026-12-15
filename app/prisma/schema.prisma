@@ -86,6 +86,16 @@ enum DiscountType {
   FIXED
 }
 
+model AuthRateLimit {
+  key         String
+  windowStart DateTime @db.Timestamp(3)
+  count       Int      @default(0)
+  expiresAt   DateTime @db.Timestamp(3)
+
+  @@id([key, windowStart])
+  @@index([expiresAt])
+}
+
 model User {
   id           String     @id @default(cuid())
   name         String
@@ -289,6 +299,7 @@ model OrderItem {
   order   Order         @relation(fields: [orderId], references: [id])
   product Product       @relation(fields: [productId], references: [id])
   seller  SellerProfile @relation(fields: [sellerId], references: [id])
+  returnItems ReturnRequestItem[]
 
   @@index([sellerId])
 }
@@ -318,6 +329,7 @@ model ReturnRequest {
   status      ReturnRequestStatus @default(PENDING)
   adminNote          String?
   refundDraftAmount  Decimal?            @db.Decimal(12, 2)
+  refundShippingAmount Decimal            @default(0) @db.Decimal(12, 2)
   refundFinancialNote String?
   refundTransferReference String?
   refundPaidAt        DateTime?
@@ -328,9 +340,24 @@ model ReturnRequest {
   order Order @relation(fields: [orderId], references: [id])
   user  User  @relation(fields: [userId], references: [id])
   sellerRefunds SellerRefund[]
+  items ReturnRequestItem[]
 
   @@index([orderId, status])
   @@index([userId, createdAt])
+}
+
+model ReturnRequestItem {
+  id              String   @id @default(cuid())
+  returnRequestId String
+  orderItemId     String
+  quantity        Int
+  createdAt       DateTime @default(now())
+
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  orderItem     OrderItem     @relation(fields: [orderItemId], references: [id])
+
+  @@unique([returnRequestId, orderItemId])
+  @@index([orderItemId])
 }
 
 model SellerPayout {

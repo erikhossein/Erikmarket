@@ -2,23 +2,26 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
+import { consumeAuthRateLimit, getRateLimitClientIp } from "@/lib/auth-rate-limit";
 
 export async function POST(request: Request) {
   try {
-    const rawBody = await request.text();
-    if (Buffer.byteLength(rawBody, "utf8") > 16 * 1024) {
-      return NextResponse.json(
-        { error: "حجم درخواست بیش از حد مجاز است." },
-        { status: 413 }
+    const clientIp = getRateLimitClientIp(request);
+    if (clientIp) {
+      const ipLimit = await consumeAuthRateLimit(
+        [{ scope: "login-ip", value: clientIp, limit: 30 }],
+        15 * 60 * 1000,
       );
+      if (!ipLimit.allowed) {
+        return NextResponse.json(
+          { error: "تعداد تلاش‌های ورود بیش از حد مجاز است. کمی بعد دوباره تلاش کنید." },
+          { status: 429, headers: { "Retry-After": String(ipLimit.retryAfterSeconds) } },
+        );
+      }
     }
 
-    let body: unknown;
-    try {
-      body = JSON.parse(rawBody);
-    } catch {
-      body = null;
-    }
+    const body = await readLimitedJsonObject(request, 16 * 1024);
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
         { error: "فرمت اطلاعات ورود معتبر نیست." },
@@ -40,6 +43,17 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "اطلاعات ورود معتبر نیست." },
         { status: 400 }
+      );
+    }
+
+    const identityLimit = await consumeAuthRateLimit(
+      [{ scope: "login-identity", value: identifier, limit: 8 }],
+      15 * 60 * 1000,
+    );
+    if (!identityLimit.allowed) {
+      return NextResponse.json(
+        { error: "تعداد تلاش برای این حساب بیش از حد مجاز است. کمی بعد دوباره تلاش کنید." },
+        { status: 429, headers: { "Retry-After": String(identityLimit.retryAfterSeconds) } },
       );
     }
 

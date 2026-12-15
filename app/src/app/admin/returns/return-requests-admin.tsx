@@ -9,12 +9,14 @@ type ReturnRequest = {
   status: string;
   adminNote: string | null;
   refundDraftAmount: string | null;
+  refundShippingAmount: string | null;
   refundFinancialNote: string | null;
   refundTransferReference: string | null;
   refundPaidAt: string | null;
   createdAt: string;
+  items: { id: string; orderItemId: string; quantity: number; productName: string; purchasedQuantity: number; unitPrice: string | null }[];
   user: { name: string; phone: string | null; email: string | null };
-  order: { orderNumber: string; status: string; totalAmount: string | number };
+  order: { orderNumber: string; status: string; totalAmount: string | number; shippingAmount: string | number };
 };
 
 const reasonLabels: Record<string, string> = {
@@ -42,6 +44,7 @@ export default function ReturnRequestsAdmin() {
   const [canManageRefundDraft, setCanManageRefundDraft] = useState(false);
   const [canProcessRefund, setCanProcessRefund] = useState(false);
   const [refundAmounts, setRefundAmounts] = useState<Record<string, string>>({});
+  const [refundShippingAmounts, setRefundShippingAmounts] = useState<Record<string, string>>({});
   const [refundNotes, setRefundNotes] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
@@ -115,6 +118,7 @@ export default function ReturnRequestsAdmin() {
           id,
           action: "SAVE_REFUND_DRAFT",
           refundDraftAmount: refundAmounts[id] ?? items.find((item) => item.id === id)?.refundDraftAmount ?? "",
+          refundShippingAmount: refundShippingAmounts[id] ?? items.find((item) => item.id === id)?.refundShippingAmount ?? "0",
           refundFinancialNote: refundNotes[id] ?? items.find((item) => item.id === id)?.refundFinancialNote ?? "",
         }),
       });
@@ -155,6 +159,14 @@ export default function ReturnRequestsAdmin() {
                 <p>مبلغ سفارش: {Number(item.order.totalAmount).toLocaleString("fa-IR")} تومان</p>
                 <p>ثبت: {new Date(item.createdAt).toLocaleDateString("fa-IR")}</p>
               </div>
+              <div className="mt-3 rounded-lg bg-slate-50 p-3">
+                <p className="text-sm font-bold">اقلام انتخاب‌شده برای مرجوعی</p>
+                {item.items.map((entry) => (
+                  <p key={entry.id} className="mt-2 break-words text-sm">
+                    {entry.productName} · تعداد مرجوعی: {entry.quantity} از {entry.purchasedQuantity}{entry.unitPrice !== null ? ` · قیمت واحد: ${Number(entry.unitPrice).toLocaleString("fa-IR")} تومان` : ""}
+                  </p>
+                ))}
+              </div>
               {item.description && <p className="mt-3 break-words rounded-lg bg-slate-50 p-3 text-sm">{item.description}</p>}
               {item.adminNote && <p className="mt-2 break-words text-sm text-slate-600">یادداشت قبلی: {item.adminNote}</p>}
               {["PENDING", "APPROVED"].includes(item.status) && (
@@ -188,6 +200,18 @@ export default function ReturnRequestsAdmin() {
                         className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"
                         placeholder="مبلغ پیشنهادی"
                       />
+                      <label className="mt-3 block text-sm font-medium" htmlFor={"refund-shipping-" + item.id}>از مبلغ بالا، سهم بازپرداخت هزینه ارسال (تومان)</label>
+                      <input
+                        id={"refund-shipping-" + item.id}
+                        type="number"
+                        min="0"
+                        max={Number(item.order.shippingAmount)}
+                        step="0.01"
+                        value={refundShippingAmounts[item.id] ?? item.refundShippingAmount ?? "0"}
+                        onChange={(event) => setRefundShippingAmounts((current) => ({ ...current, [item.id]: event.target.value }))}
+                        className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"
+                        placeholder="در صورت عدم بازپرداخت ارسال، صفر"
+                      />
                       <label className="mt-3 block text-sm font-medium" htmlFor={`refund-note-${item.id}`}>یادداشت مالی</label>
                       <textarea
                         id={`refund-note-${item.id}`}
@@ -207,7 +231,7 @@ export default function ReturnRequestsAdmin() {
                   ) : (
                     <p className="mt-2 text-xs text-slate-600">برای مشاهده یا ویرایش جزئیات مالی، دسترسی مالی لازم است.</p>
                   )}
-                  {item.refundDraftAmount && <p className="mt-2 text-sm font-bold">مبلغ ثبت‌شده: {Number(item.refundDraftAmount).toLocaleString("fa-IR")} تومان</p>}
+                  {item.refundDraftAmount && <p className="mt-2 text-sm font-bold">مبلغ کل: {Number(item.refundDraftAmount).toLocaleString("fa-IR")} تومان · سهم ارسال: {Number(item.refundShippingAmount || 0).toLocaleString("fa-IR")} تومان</p>}
                   {item.refundFinancialNote && <p className="mt-1 text-sm">یادداشت مالی: {item.refundFinancialNote}</p>}
                   {canProcessRefund && item.refundDraftAmount && (
                     <button

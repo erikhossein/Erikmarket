@@ -1,21 +1,14 @@
 import { NextResponse } from "next/server";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const attributeTypes = ["TEXT", "NUMBER", "SELECT", "COLOR", "BOOLEAN"];
 
 async function readCategoryBody(request: Request): Promise<any | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 64 * 1024) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value)
-      ? value as any
-      : null;
-  } catch {
-    return null;
-  }
+  return readLimitedJsonObject(request, 64 * 1024);
 }
 
 
@@ -66,7 +59,8 @@ export async function GET() {
     return NextResponse.json({ success: true, categories }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_CATEGORIES_GET:", error);
-    return NextResponse.json({ success: false, error: "دریافت دسته‌بندی‌ها ناموفق بود" }, { status: 403 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت دسته‌بندی‌ها ناموفق بود" }, { status });
   }
 }
 
@@ -137,7 +131,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, category }, { status: 201 });
   } catch (error) {
     console.error("ADMIN_CATEGORIES_POST:", error);
-    return NextResponse.json({ success: false, error: "ثبت انجام نشد؛ ممکن است نامک تکراری باشد" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت دسته‌بندی را ندارید" : status === 409 ? "نامک تکراری یا تعارض ساختاری/هم‌زمان" : "ثبت دسته‌بندی انجام نشد" }, { status });
   }
 }
 
@@ -211,7 +206,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ success: true, category });
   } catch (error) {
     console.error("ADMIN_CATEGORIES_PATCH:", error);
-    return NextResponse.json({ success: false, error: "ویرایش انجام نشد؛ اطلاعات را بررسی کنید" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه ویرایش دسته‌بندی را ندارید" : status === 404 ? "دسته‌بندی یا ویژگی پیدا نشد" : status === 409 ? "نامک تکراری یا تعارض ساختاری/هم‌زمان" : "ویرایش دسته‌بندی انجام نشد" }, { status });
   }
 }
 
@@ -250,6 +246,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("ADMIN_CATEGORIES_DELETE:", error);
-    return NextResponse.json({ success: false, error: "حذف انجام نشد" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه حذف دسته‌بندی را ندارید" : status === 404 ? "دسته‌بندی یا ویژگی پیدا نشد" : status === 409 ? "دسته‌بندی دارای زیرمجموعه یا محصول مرتبط است" : "حذف دسته‌بندی انجام نشد" }, { status });
   }
 }

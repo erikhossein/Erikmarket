@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 
 async function readRequestBody(request: Request): Promise<any | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 16384) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
-  } catch { return null; }
+  return readLimitedJsonObject(request, 16384);
 }
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -27,7 +24,8 @@ export async function GET() {
     return NextResponse.json({ success: true, brands });
   } catch (error) {
     console.error("ADMIN_BRANDS_GET:", error);
-    return NextResponse.json({ success: false, error: "دریافت برندها ناموفق بود" }, { status: 403 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت برندها ناموفق بود" }, { status });
   }
 }
 
@@ -35,11 +33,7 @@ export async function POST(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return NextResponse.json({ success: false, error: "درخواست نامعتبر است" }, { status: 400 });
-    }
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
     const description = typeof body.description === "string" ? body.description.trim() : "";
@@ -62,7 +56,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, brand }, { status: 201 });
   } catch (error) {
     console.error("ADMIN_BRANDS_POST:", error);
-    return NextResponse.json({ success: false, error: "ثبت برند انجام نشد؛ نامک ممکن است تکراری باشد" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه ثبت برند را ندارید" : status === 409 ? "نامک برند تکراری است یا عملیات هم‌زمان تداخل دارد" : "ثبت برند انجام نشد" }, { status });
   }
 }
 
@@ -70,9 +65,8 @@ export async function PATCH(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
-    if (!body || typeof body !== "object" || Array.isArray(body) || typeof body.id !== "string" || !body.id) {
+    if (typeof body.id !== "string" || !body.id) {
       return NextResponse.json({ success: false, error: "شناسه برند نامعتبر است" }, { status: 400 });
     }
     const existing = await prisma.brand.findUnique({ where: { id: body.id } });
@@ -107,7 +101,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ success: true, brand: updated });
   } catch (error) {
     console.error("ADMIN_BRANDS_PATCH:", error);
-    return NextResponse.json({ success: false, error: "ویرایش برند انجام نشد؛ اطلاعات را بررسی کنید" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه ویرایش برند را ندارید" : status === 404 ? "برند پیدا نشد" : status === 409 ? "نامک تکراری یا تعارض هم‌زمان" : "ویرایش برند انجام نشد" }, { status });
   }
 }
 
@@ -115,9 +110,8 @@ export async function DELETE(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
-    if (!body || typeof body !== "object" || typeof body.id !== "string" || !body.id) {
+    if (typeof body.id !== "string" || !body.id) {
       return NextResponse.json({ success: false, error: "شناسه برند نامعتبر است" }, { status: 400 });
     }
     const existing = await prisma.brand.findUnique({ where: { id: body.id }, select: { id: true, name: true, slug: true } });
@@ -131,6 +125,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("ADMIN_BRANDS_DELETE:", error);
-    return NextResponse.json({ success: false, error: "حذف برند انجام نشد" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه حذف برند را ندارید" : status === 404 ? "برند پیدا نشد" : status === 409 ? "برند دارای محصول مرتبط است یا عملیات تداخل دارد" : "حذف برند انجام نشد" }, { status });
   }
 }

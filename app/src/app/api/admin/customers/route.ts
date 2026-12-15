@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 
 async function readRequestBody(request: Request): Promise<any | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
-  } catch { return null; }
+  return readLimitedJsonObject(request, 16 * 1024);
 }
 export async function GET(request: Request) {
   try {
@@ -63,9 +60,10 @@ export async function GET(request: Request) {
     }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_CUSTOMERS_GET:", error);
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "دریافت مشتریان ناموفق بود" },
-      { status: 403 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت مشتریان ناموفق بود" },
+      { status }
     );
   }
 }
@@ -144,9 +142,10 @@ export async function PATCH(request: Request) {
     });
   } catch (error) {
     console.error("ADMIN_CUSTOMERS_PATCH:", error);
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "تغییر وضعیت مشتری ناموفق بود" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "مشتری پیدا نشد" : "تغییر وضعیت مشتری ناموفق بود" },
+      { status }
     );
   }
 }

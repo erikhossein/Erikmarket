@@ -66,7 +66,7 @@ export default async function Home() {
               <span className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-[#27372c]/15 bg-white/55 px-4 py-2 text-xs font-bold text-[#303030]">
                 <span className="h-2 w-2 rounded-full bg-[#e11d48]" /> {home.heroEyebrow || "انتخاب‌های تازه، حال‌وهوای تازه"}
               </span>
-              <h1 className="max-w-xl text-4xl font-black leading-[1.45] tracking-tight text-[#202c24] sm:text-5xl md:text-[3.7rem]">
+              <h1 className="max-w-xl text-4xl font-black leading-[1.45] tracking-tight text-[#171717] sm:text-5xl md:text-[3.7rem]">
                 {home.heroTitle || "استایل تو،\nانتخاب تو."}
               </h1>
               <p className="mt-5 max-w-lg text-sm leading-8 text-[#555555] sm:text-base">
@@ -86,7 +86,7 @@ export default async function Home() {
               {products[0]?.images[0]?.url ? (
                 <div className="absolute inset-5 overflow-hidden rounded-[1.5rem] border border-white/50 shadow-2xl sm:inset-8">
                   <img src={products[0].images[0].url} alt={products[0].images[0].altText || products[0].name} fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#18251d]/65 via-transparent to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#241b1e]/65 via-transparent to-transparent" />
                   <div className="absolute bottom-5 right-5 left-5 rounded-2xl border border-white/30 bg-white/80 p-4 shadow-xl backdrop-blur-md sm:bottom-7 sm:right-7 sm:left-7">
                     <p className="text-[10px] font-bold tracking-[.18em] text-[#8a7667]">SELECTED FOR YOU</p>
                     <p className="mt-1 line-clamp-1 text-base font-black text-[#171717] sm:text-lg">{products[0].name}</p>
@@ -118,7 +118,7 @@ export default async function Home() {
             {(categories.length ? categories.map((c, i) => ({ id: c.id, title: c.name, image: c.image, href: `/products?categoryId=${c.id}`, symbol: ["✳", "↗", "✧", "◇"][i % 4], tone: ["from-[#e9dfd2] to-[#f8f4ed]", "from-[#e8e8e8] to-[#fafafa]", "from-[#fce7eb] to-[#fff5f6]", "from-[#efedf5] to-[#faf9fc]"][i % 4] })) : categoryFallback.map(c => ({ ...c, image: null, href: "/products" }))).map((category, i) => (
               <Link key={"id" in category ? category.id : category.title} href={category.href} className={`group relative flex min-h-44 flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br ${category.tone} p-5 transition duration-300 hover:-translate-y-1 hover:shadow-lg sm:min-h-52 sm:p-7`}>
                 {category.image ? <img src={category.image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" /> : null}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#17251c]/80 via-[#17251c]/10 to-black/5" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#211a1b]/80 via-[#211a1b]/10 to-black/5" />
                 <span className="relative z-10 text-xs font-bold text-white/80">۰{i + 1}</span>
                 <span className="absolute left-4 top-5 z-10 text-6xl font-light text-white/35 transition duration-300 group-hover:scale-110 sm:left-7 sm:top-7 sm:text-7xl">{category.symbol}</span>
                 <div className="relative z-10"><h3 className="text-lg font-black text-white sm:text-xl">{category.title}</h3><p className="mt-1 text-xs text-white/80">مشاهده و انتخاب <span className="inline-block transition group-hover:-translate-x-1">←</span></p></div>
@@ -137,8 +137,8 @@ export default async function Home() {
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
               {brands.map(brand => (
-                <Link key={brand.id} href={`/products?brandId=${brand.id}`} className="group flex min-w-0 flex-col items-center justify-center gap-3 rounded-2xl border border-[#e7e7e7] bg-white px-3 py-5 text-center transition hover:-translate-y-1 hover:border-[#c9d2c8] hover:shadow-md">
-                  <span className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-[#f1f3ef] text-xl font-black text-[#333333]">
+                <Link key={brand.id} href={`/products?brandId=${brand.id}`} className="group flex min-w-0 flex-col items-center justify-center gap-3 rounded-2xl border border-[#e7e7e7] bg-white px-3 py-5 text-center transition hover:-translate-y-1 hover:border-[#e11d48] hover:shadow-md">
+                  <span className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-[#f5f5f5] text-xl font-black text-[#333333]">
                     {brand.logoUrl ? <img src={brand.logoUrl} alt={brand.name} className="h-full w-full object-contain p-2" /> : brand.name.slice(0, 1)}
                   </span>
                   <span className="line-clamp-1 w-full text-xs font-bold text-[#303030] group-hover:text-[#e11d48]">{brand.name}</span>
@@ -159,7 +159,7 @@ export default async function Home() {
                 <Link key={product.id} href={`/products/${product.slug}`} className="product-card group overflow-hidden rounded-3xl border border-[#e7e7e7] bg-white">
                   <div className="relative aspect-[4/4.7] overflow-hidden bg-[#f4f4f5]">
                     {product.images[0]?.url ? <img src={product.images[0].url} alt={product.images[0].altText || product.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center text-sm text-[#8a8a8a]">تصویر محصول</div>}
-                    <span className="absolute right-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-bold text-[#536257]">تازه رسیده</span>
+                    <span className="absolute right-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-bold text-[#555555]">تازه رسیده</span>
                     {product.compareAtPrice && Number(product.compareAtPrice) > Number(product.price) ? <span className="absolute left-3 top-3 rounded-full bg-[#e11d48] px-3 py-1.5 text-[10px] font-bold text-white">پیشنهاد ویژه</span> : null}
                   </div>
                   <div className="p-4 sm:p-5"><p className="text-[11px] text-[#8a8a8a]">{product.category.name}</p><h3 className="mt-2 line-clamp-2 min-h-12 text-sm font-bold leading-6 text-[#262626]">{product.name}</h3><div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1"><p className="text-sm font-black text-[#171717]">{Number(product.price).toLocaleString("fa-IR")} <span className="text-[10px] font-medium text-[#737373]">تومان</span></p>{product.compareAtPrice && Number(product.compareAtPrice) > Number(product.price) ? <del className="text-[11px] text-[#a3a3a3]">{Number(product.compareAtPrice).toLocaleString("fa-IR")}</del> : null}</div></div>
@@ -168,7 +168,7 @@ export default async function Home() {
             </div>
           ) : (
             <div className="rounded-3xl border border-dashed border-[#e5e5e5] bg-white/70 px-6 py-12 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f5f5f5] text-2xl text-[#536b59]">✳</div>
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f5f5f5] text-2xl text-[#e11d48]">✳</div>
               <h3 className="mt-4 font-black">به‌زودی، انتخاب‌های تازه اینجا هستند</h3>
               <p className="mt-2 text-sm text-[#737373]">در حال آماده‌سازی ویترین محصولات هستیم.</p>
               <Link href="/products" className="mt-5 inline-flex rounded-full bg-[#171717] px-6 py-3 text-xs font-bold text-white">رفتن به فروشگاه</Link>
@@ -187,7 +187,7 @@ export default async function Home() {
         <section className="mb-16 overflow-hidden rounded-[2rem] bg-[#171717] px-7 py-10 text-white sm:mb-20 sm:px-12 sm:py-14">
           <div className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
             <div><p className="text-xs font-bold tracking-widest text-[#e11d48]">GROW WITH ERIKSPORT</p><h2 className="mt-3 text-2xl font-black sm:text-3xl">فروشنده‌ای؟ جای تو اینجاست.</h2><p className="mt-3 max-w-xl text-sm leading-7 text-white/70">فروشگاهت را بساز، محصولاتت را معرفی کن و به جمع فروشندگان اریـک‌اسپورت بپیوند.</p></div>
-            <Link href="/seller/register" className="inline-flex w-fit items-center gap-3 rounded-full bg-[#e11d48] px-7 py-4 text-sm font-black text-[#171717] transition hover:bg-[#fb7185]">شروع همکاری <span>←</span></Link>
+            <Link href="/seller/register" className="inline-flex w-fit items-center gap-3 rounded-full bg-[#e11d48] px-7 py-4 text-sm font-black text-white shadow-lg shadow-rose-900/15 transition hover:-translate-y-0.5 hover:bg-[#be123c]">شروع همکاری <span>←</span></Link>
           </div>
         </section>
       </div>

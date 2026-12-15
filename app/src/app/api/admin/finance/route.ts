@@ -2,17 +2,37 @@ import { NextResponse } from "next/server";
 import { Prisma, PayoutStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { normalizeTransferReference } from "@/lib/payout-validation.mjs";
 import { isAllowedPayoutTransition } from "@/lib/payout-transition.mjs";
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 16 * 1024) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+
   try {
+    const raw = Buffer.concat(chunks).toString("utf8");
     const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
-  } catch { return null; }
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
+  }
 }
 export async function GET() {
   try {
@@ -93,7 +113,7 @@ export async function GET() {
       }),
       prisma.returnRequest.aggregate({
         where: { status: "REFUNDED" },
-        _sum: { refundDraftAmount: true }
+        _sum: { refundDraftAmount: true, refundShippingAmount: true }
       })
     ]);
 
@@ -113,7 +133,9 @@ export async function GET() {
     const approvedBySeller = sumBySeller(payoutsApproved);
     const paidBySeller = sumBySeller(payoutsPaid);
     const refundedBySeller = sumBySeller(sellerRefunds);
-    const totalRefunded = refundedReturns._sum.refundDraftAmount ?? zero;
+    const totalRefunded = (refundedReturns._sum.refundDraftAmount ?? zero)
+      .sub(refundedReturns._sum.refundShippingAmount ?? zero);
+    const totalShippingRefunded = refundedReturns._sum.refundShippingAmount ?? zero;
     const totalSellerRefunded = sellerRefunds.reduce(
       (sum, row) => sum.add(row._sum.amount ?? zero),
       zero
@@ -154,6 +176,7 @@ export async function GET() {
       sellerBalances,
       summary: {
         grossSales: grossSales.sub(totalRefunded).toString(),
+        shippingRefunded: totalShippingRefunded.toString(),
         sellerShare: sellerShare.sub(totalSellerRefunded).toString(),
         platformShare: grossSales.sub(totalRefunded).sub(sellerShare.sub(totalSellerRefunded)).toString(),
         deliveredItems: items.length,
@@ -173,8 +196,8 @@ export async function GET() {
   } catch (error) {
     console.error("ADMIN_FINANCE_GET:", error);
     return NextResponse.json(
-      { success: false, message: "دسترسی غیرمجاز یا خطای دریافت اطلاعات مالی" },
-      { status: 403 }
+      { success: false, message: getAdminApiErrorStatus(error) === 401 ? "ابتدا وارد حساب شوید" : getAdminApiErrorStatus(error) === 403 ? "دسترسی غیرمجاز" : "دریافت اطلاعات مالی ناموفق بود" },
+      { status: getAdminApiErrorStatus(error) }
     );
   }
 }
@@ -414,9 +437,17 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "عملیات مالی انجام نشد" },
-      { status: 400 }
+      {
+        success: false,
+        message: status === 401 ? "ابتدا وارد حساب شوید" :
+          status === 403 ? "اجازه مدیریت امور مالی را ندارید" :
+          status === 404 ? "رکورد موردنظر پیدا نشد" :
+          status === 409 ? "اطلاعات مالی هم‌زمان تغییر کرده است؛ صفحه را تازه‌سازی کنید" :
+          "عملیات مالی انجام نشد"
+      },
+      { status }
     );
   }
 }

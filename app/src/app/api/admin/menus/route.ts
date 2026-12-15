@@ -1,16 +1,13 @@
 import { NextResponse } from "next/server";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { getSession } from "@/lib/auth";
 
 
 async function readRequestBody(request: Request): Promise<any | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 65536) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
-  } catch { return null; }
+  return readLimitedJsonObject(request, 65536);
 }
 const MENU_LOCATIONS = new Set(["HEADER", "FOOTER", "MOBILE"]);
 function isSafeMenuUrl(value: string) {
@@ -31,8 +28,9 @@ export async function GET() {
       orderBy: { name: "asc" },
     });
     return NextResponse.json({ success: true, menus });
-  } catch {
-    return NextResponse.json({ success: false }, { status: 403 });
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت منوها ناموفق بود" }, { status });
   }
 }
 
@@ -43,7 +41,6 @@ export async function POST(request: Request) {
     if (!session) throw new Error("UNAUTHORIZED");
 
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const name = String(body.name || "").trim();
     const location = String(body.location || "").trim();
@@ -55,25 +52,26 @@ export async function POST(request: Request) {
       );
     }
 
-    const menu = await prisma.siteMenu.create({
-      data: { name, location },
-    });
-
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: "MENU_CREATED",
-        targetType: "SITE_MENU",
-        targetId: menu.id,
-        details: { name, location },
-      },
+    const menu = await prisma.$transaction(async tx => {
+      const created = await tx.siteMenu.create({ data: { name, location } });
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "MENU_CREATED",
+          targetType: "SITE_MENU",
+          targetId: created.id,
+          details: { name, location },
+        },
+      });
+      return created;
     });
 
     return NextResponse.json({ success: true, menu });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "ساخت منو ناموفق بود؛ احتمالاً محل آن تکراری است" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت منو را ندارید" : status === 409 ? "محل منو تکراری است" : "ساخت منو ناموفق بود" },
+      { status }
     );
   }
 }
@@ -85,7 +83,6 @@ export async function PATCH(request: Request) {
     if (!session) throw new Error("UNAUTHORIZED");
 
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const menuId = String(body.menuId || "");
     const action = String(body.action || "");
@@ -111,18 +108,20 @@ export async function PATCH(request: Request) {
       if (body.target !== undefined && body.target !== "_self" && body.target !== "_blank") {
         return NextResponse.json({ success: false, message: "نحوه باز شدن پیوند نامعتبر است" }, { status: 400 });
       }
-      const item = await prisma.siteMenuItem.create({
-        data: { menuId, label, url, parentId, sortOrder, target: body.target || "_self" },
-      });
-
-      await prisma.adminLog.create({
-        data: {
-          actorId: session.userId,
-          action: "MENU_ITEM_ADDED",
-          targetType: "SITE_MENU_ITEM",
-          targetId: item.id,
-          details: { menuId, label, url },
-        },
+      const item = await prisma.$transaction(async tx => {
+        const created = await tx.siteMenuItem.create({
+          data: { menuId, label, url, parentId, sortOrder, target: body.target || "_self" },
+        });
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: "MENU_ITEM_ADDED",
+            targetType: "SITE_MENU_ITEM",
+            targetId: created.id,
+            details: { menuId, label, url },
+          },
+        });
+        return created;
       });
 
       return NextResponse.json({ success: true, item });
@@ -166,16 +165,18 @@ export async function PATCH(request: Request) {
         data.parentId = parentId;
       }
 
-      const item = await prisma.siteMenuItem.update({ where: { id: itemId }, data });
-
-      await prisma.adminLog.create({
-        data: {
-          actorId: session.userId,
-          action: "MENU_ITEM_UPDATED",
-          targetType: "SITE_MENU_ITEM",
-          targetId: item.id,
-          details: data,
-        },
+      const item = await prisma.$transaction(async tx => {
+        const updated = await tx.siteMenuItem.update({ where: { id: itemId }, data });
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: "MENU_ITEM_UPDATED",
+            targetType: "SITE_MENU_ITEM",
+            targetId: updated.id,
+            details: data,
+          },
+        });
+        return updated;
       });
 
       return NextResponse.json({ success: true, item });
@@ -186,16 +187,17 @@ export async function PATCH(request: Request) {
       if (!menuId || !itemId) return NextResponse.json({ success: false }, { status: 400 });
       const existing = await prisma.siteMenuItem.findFirst({ where: { id: itemId, menuId } });
       if (!existing) return NextResponse.json({ success: false, message: "پیوند پیدا نشد" }, { status: 404 });
-      await prisma.siteMenuItem.delete({ where: { id: itemId } });
-
-      await prisma.adminLog.create({
-        data: {
-          actorId: session.userId,
-          action: "MENU_ITEM_DELETED",
-          targetType: "SITE_MENU_ITEM",
-          targetId: itemId,
-          details: {},
-        },
+      await prisma.$transaction(async tx => {
+        await tx.siteMenuItem.delete({ where: { id: itemId } });
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: "MENU_ITEM_DELETED",
+            targetType: "SITE_MENU_ITEM",
+            targetId: itemId,
+            details: {},
+          },
+        });
       });
 
       return NextResponse.json({ success: true });
@@ -205,10 +207,11 @@ export async function PATCH(request: Request) {
       { success: false, message: "عملیات نامعتبر است" },
       { status: 400 }
     );
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "عملیات منو ناموفق بود" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت منو را ندارید" : status === 404 ? "منو یا پیوند پیدا نشد" : status === 409 ? "عملیات با داده‌های موجود تداخل دارد" : "عملیات منو ناموفق بود" },
+      { status }
     );
   }
 }
@@ -223,20 +226,22 @@ export async function DELETE(request: Request) {
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ success: false }, { status: 400 });
 
-    await prisma.siteMenu.delete({ where: { id } });
-
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: "MENU_DELETED",
-        targetType: "SITE_MENU",
-        targetId: id,
-        details: {},
-      },
+    await prisma.$transaction(async tx => {
+      await tx.siteMenu.delete({ where: { id } });
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "MENU_DELETED",
+          targetType: "SITE_MENU",
+          targetId: id,
+          details: {},
+        },
+      });
     });
 
     return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ success: false }, { status: 400 });
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه حذف منو را ندارید" : status === 404 ? "منو پیدا نشد" : "حذف منو ناموفق بود" }, { status });
   }
 }

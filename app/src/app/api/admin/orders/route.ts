@@ -1,19 +1,14 @@
 import { NextResponse } from "next/server";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { OrderStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { blocksOrderCancellation, blocksOrderConfirmation } from "@/lib/order-payment-guards.mjs";
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value)
-      ? value as Record<string, unknown>
-      : null;
-  } catch { return null; }
+  return readLimitedJsonObject(request, 16 * 1024);
 }
 const orderStatuses = Object.values(OrderStatus);
 
@@ -66,8 +61,8 @@ export async function GET() {
   } catch (error) {
     console.error("ADMIN_ORDERS_GET:", error);
     return NextResponse.json(
-      { success: false, message: "دسترسی غیرمجاز یا خطای دریافت سفارش‌ها" },
-      { status: 403 }
+      { success: false, message: getAdminApiErrorStatus(error) === 401 ? "ابتدا وارد حساب شوید" : getAdminApiErrorStatus(error) === 403 ? "دسترسی غیرمجاز" : "دریافت سفارش‌ها ناموفق بود" },
+      { status: getAdminApiErrorStatus(error) }
     );
   }
 }

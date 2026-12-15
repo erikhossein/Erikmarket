@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Eriksport
 
-## Getting Started
+فروشگاه اینترنتی چندفروشنده‌ای Eriksport برای عرضه محصولات پوشاک، کفش و آرایشی و بهداشتی.
 
-First, run the development server:
+## فناوری‌ها
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- Next.js 16 و React 19
+- TypeScript
+- PostgreSQL
+- Prisma ORM
+- Tailwind CSS 4
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## اجرای محلی
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+پیش‌نیازها: Node.js 22 یا بالاتر و PostgreSQL.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. وارد پوشه برنامه شوید: `cd app`
+2. فایل نمونه محیط را کپی و مقادیر آن را تکمیل کنید: `cp .env.example .env`
+3. وابستگی‌ها را نصب کنید: `npm ci`
+4. کلاینت Prisma را بسازید: `npm run db:generate`
+5. دیتابیس توسعه را آماده کنید.
+6. برنامه را اجرا کنید: `npm run dev`
 
-## Learn More
+## دامنه تست
 
-To learn more about Next.js, take a look at the following resources:
+نام برند و نام نمایشی برنامه **Eriksport** است. برای دوره تست، دامنه‌های فعلی زیر عمداً بدون تغییر باقی می‌مانند:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `https://erikmarket.ir`
+- `https://www.erikmarket.ir`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+نشانی عمومی برنامه در `APP_URL` باید با دامنه تست فعلی هماهنگ باشد تا callback پرداخت زیبال درست کار کند.
 
-## Deploy on Vercel
+## متغیرهای محیطی
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- `DATABASE_URL`: آدرس اتصال PostgreSQL
+- `AUTH_SECRET`: کلید محرمانه نشست‌ها؛ در محیط واقعی با مقدار تصادفی قوی تنظیم شود
+- `SUPER_ADMIN_EMAIL`: ایمیل حساب سوپرادمین
+- `ZIBAL_MERCHANT`: کلید پذیرنده زیبال؛ فقط در Secretهای محیط اجرا تنظیم شود و هرگز در Git قرار نگیرد
+- `APP_URL`: نشانی عمومی HTTPS دامنه تست، در حال حاضر `https://erikmarket.ir`
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+فایل واقعی `.env` را هرگز در Git ثبت نکنید.
+
+## استقرار
+
+راهنمای استقرار، پشتیبان‌گیری و حفظ دامنه تست در [راهنمای استقرار](../docs/DEPLOYMENT.md) قرار دارد.

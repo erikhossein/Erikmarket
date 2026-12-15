@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { canRequestReturn, validateReturnRequestInput } from "../src/lib/return-request.mjs";
 
-const deliveredPaidOrder = { status: "DELIVERED", payments: [{ status: "SUCCESS" }] };
+const deliveredPaidOrder = { status: "DELIVERED", payments: [{ status: "SUCCESS" }], items: [{ id: "line-a", quantity: 1 }] };
 
 test("accepts supported return reasons and trims description", () => {
   assert.deepEqual(validateReturnRequestInput({ reason: "DAMAGED", description: "  بسته آسیب‌دیده  " }), {
@@ -26,11 +26,15 @@ test("prevents duplicate active return requests", () => {
   assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "PENDING" }]), false);
   assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "APPROVED" }]), false);
   assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "REJECTED" }]), true);
-  assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "REFUNDED" }]), false);
+  const orderWithLines = { ...deliveredPaidOrder, items: [{ id: "line-a", quantity: 2 }] };
+  assert.equal(canRequestReturn(orderWithLines, [{ status: "REFUNDED", items: [{ orderItemId: "line-a", quantity: 2 }] }]), false);
+  assert.equal(canRequestReturn(orderWithLines, [{ status: "REFUNDED", items: [{ orderItemId: "line-a", quantity: 1 }] }]), true);
+  assert.equal(canRequestReturn(orderWithLines, [{ status: "REFUNDED", items: [] }]), false);
 });
 
 test("fails closed for malformed payment and return history records", () => {
-  assert.equal(canRequestReturn({ status: "DELIVERED", payments: [null] }), false);
+  assert.equal(canRequestReturn({ status: "DELIVERED", payments: [null], items: [] }), false);
+  assert.equal(canRequestReturn({ status: "DELIVERED", payments: [{ status: "SUCCESS" }] }), false);
   assert.equal(canRequestReturn(deliveredPaidOrder, null), false);
   assert.equal(canRequestReturn(deliveredPaidOrder, [null]), false);
   assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "UNKNOWN" }]), false);

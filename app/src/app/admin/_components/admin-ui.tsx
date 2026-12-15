@@ -1,37 +1,33 @@
 import Link from "next/link";
+import { getUserPermissions } from "@/lib/permissions";
 
 export const adminSections = [
-  { title: "داشبورد مرکزی", href: "/admin", icon: "▦", group: "مدیریت" },
-  { title: "طراحی سایت و صفحه‌ساز", href: "/admin/appearance", icon: "🎨", group: "طراحی سایت" },
-  { title: "مدیریت بنرها و اسلایدرها", href: "/admin/banners", icon: "🖼️", group: "طراحی سایت" },
-  { title: "صفحه‌ساز و صفحات", href: "/admin/pages", icon: "📄", group: "طراحی سایت" },
-  { title: "مدیریت منوها", href: "/admin/menus", icon: "☰", group: "طراحی سایت" },
-  { title: "مدیریت محصولات", href: "/admin/products", icon: "📦", group: "فروشگاه" },
-  { title: "مدیریت انبار", href: "/admin/inventory", icon: "📦", group: "فروشگاه" },
-  { title: "دسته‌بندی و ویژگی‌ها", href: "/admin/categories", icon: "🗂️", group: "فروشگاه" },
-  { title: "مدیریت برندها", href: "/admin/brands", icon: "🏷️", group: "فروشگاه" },
-  { title: "مدیریت فروشندگان", href: "/admin/sellers", icon: "🏪", group: "فروشگاه" },
-  { title: "مدیریت مشتریان", href: "/admin/customers", icon: "👥", group: "فروشگاه" },
-  { title: "مدیریت سفارش‌ها", href: "/admin/orders", icon: "🛍️", group: "فروشگاه" },
-  { title: "درخواست‌های مرجوعی", href: "/admin/returns", icon: "↩️", group: "فروشگاه" },
-  { title: "مدیریت روش‌های ارسال", href: "/admin/shipping", icon: "🚚", group: "عملیات" },
-  { title: "درگاه‌های پرداخت", href: "/admin/payment-gateways", icon: "💳", group: "عملیات" },
-  { title: "تطبیق پرداخت‌های نامشخص", href: "/admin/payment-reconciliation", icon: "🔎", group: "عملیات" },
-  { title: "کدهای تخفیف", href: "/admin/coupons", icon: "🎟️", group: "بازاریابی" },
-  { title: "مالی و تسویه‌حساب", href: "/admin/finance", icon: "💳", group: "مالی" },
-  { title: "تخفیف و بازاریابی", href: "/admin/marketing", icon: "🎯", group: "بازاریابی" },
-  { title: "محتوا و وبلاگ", href: "/admin/content", icon: "📝", group: "محتوا و سئو" },
-  { title: "مدیریت سئو", href: "/admin/seo", icon: "🔎", group: "محتوا و سئو" },
-  { title: "کارکنان و دسترسی‌ها", href: "/admin/staff", icon: "🛡️", group: "سیستم" },
-  { title: "افزونه‌ها و ماژول‌ها", href: "/admin/plugins", icon: "🧩", group: "سیستم" },
-  { title: "رسانه‌ها و فایل‌ها", href: "/admin/media", icon: "🖼️", group: "محتوا و سئو" },
-  { title: "گزارش‌ها و آمار", href: "/admin/reports", icon: "📊", group: "مدیریت" },
-  { title: "گزارش فعالیت مدیران", href: "/admin/activity-logs", icon: "🔐", group: "سیستم" },
-  { title: "تنظیمات فنی", href: "/admin/settings", icon: "⚙️", group: "سیستم" },
-  { title: "پشتیبان‌گیری و بازیابی", href: "/admin/backups", icon: "🗄️", group: "سیستم" },
+  { title: "داشبورد مرکزی", href: "/admin", icon: "▦", group: "مدیریت", superAdminOnly: true },
+  { title: "طراحی سایت و صفحه‌ساز", href: "/admin/appearance", icon: "🎨", group: "طراحی سایت", permission: "appearance.manage" },
+  { title: "مدیریت بنرها و اسلایدرها", href: "/admin/banners", icon: "🖼️", group: "طراحی سایت", permission: "content.view" },
+  { title: "کتابخانه رسانه", href: "/admin/media", icon: "🗃️", group: "طراحی سایت", permission: "content.view" },
+  { title: "صفحه‌ساز و صفحات", href: "/admin/pages", icon: "📄", group: "طراحی سایت", permission: "content.manage" },
+  { title: "مدیریت منوها", href: "/admin/menus", icon: "☰", group: "طراحی سایت", permission: "appearance.manage" },
+  { title: "مدیریت محصولات", href: "/admin/products", icon: "📦", group: "فروشگاه", permission: "products.view" },
+  { title: "مدیریت انبار", href: "/admin/inventory", icon: "📦", group: "فروشگاه", permission: "products.view" },
+  { title: "دسته‌بندی و ویژگی‌ها", href: "/admin/categories", icon: "🗂️", group: "فروشگاه", permission: "products.view" },
+  { title: "مدیریت برندها", href: "/admin/brands", icon: "🏷️", group: "فروشگاه", permission: "products.view" },
+  { title: "مدیریت فروشندگان", href: "/admin/sellers", icon: "🏪", group: "فروشگاه", permission: "sellers.view" },
+  { title: "مدیریت مشتریان", href: "/admin/customers", icon: "👥", group: "فروشگاه", permission: "customers.view" },
+  { title: "مدیریت سفارش‌ها", href: "/admin/orders", icon: "🛍️", group: "فروشگاه", permission: "orders.view" },
+  { title: "درخواست‌های مرجوعی", href: "/admin/returns", icon: "↩️", group: "فروشگاه", superAdminOnly: true },
+  { title: "مدیریت روش‌های ارسال", href: "/admin/shipping", icon: "🚚", group: "عملیات", permission: "orders.view" },
+  { title: "درگاه‌های پرداخت", href: "/admin/payment-gateways", icon: "💳", group: "عملیات", permission: "orders.view" },
+  { title: "تطبیق پرداخت‌های نامشخص", href: "/admin/payment-reconciliation", icon: "🔎", group: "عملیات", permission: "finance.view" },
+  { title: "کدهای تخفیف", href: "/admin/coupons", icon: "🎟️", group: "بازاریابی", permission: "finance.view" },
+  { title: "مالی و تسویه‌حساب", href: "/admin/finance", icon: "💳", group: "مالی", permission: "finance.view" },
+  { title: "محتوا و وبلاگ", href: "/admin/content", icon: "📝", group: "محتوا و سئو", permission: "content.manage" },
+  { title: "کارکنان و دسترسی‌ها", href: "/admin/staff", icon: "🛡️", group: "سیستم", permission: "staff.view" },
+  { title: "مدیریت نقش‌ها و مجوزها", href: "/admin/staff/roles", icon: "🔑", group: "سیستم", permission: "staff.manage" },
+  { title: "گزارش فعالیت مدیران", href: "/admin/activity-logs", icon: "🔐", group: "سیستم", permission: "staff.manage" },
 ];
 
-export function AdminShell({
+export async function AdminShell({
   children,
   activeHref = "/admin",
   adminName = "مدیر ارشد",
@@ -40,7 +36,14 @@ export function AdminShell({
   activeHref?: string;
   adminName?: string;
 }) {
-  const groups = [...new Set(adminSections.map((item) => item.group))];
+  const access = await getUserPermissions();
+  const visibleSections = adminSections.filter((item) =>
+    access.isSuperAdmin || (!item.superAdminOnly && (
+      access.permissions.includes("*") ||
+      (item.permission ? access.permissions.includes(item.permission) : false)
+    ))
+  );
+  const groups = [...new Set(visibleSections.map((item) => item.group))];
 
   return (
     <div dir="rtl" className="min-h-screen bg-slate-100 text-slate-900">
@@ -55,13 +58,13 @@ export function AdminShell({
               <div key={group}>
                 <div className="mb-2 px-3 text-xs font-bold text-slate-500">{group}</div>
                 <div className="space-y-1">
-                  {adminSections.filter((item) => item.group === group).map((item) => (
+                  {visibleSections.filter((item) => item.group === group).map((item) => (
                     <Link
                       key={item.href}
                       href={item.href}
                       className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${
                         activeHref === item.href
-                          ? "bg-emerald-500 font-bold text-white"
+                          ? "bg-rose-500 font-bold text-white"
                           : "text-slate-300 hover:bg-white/10 hover:text-white"
                       }`}
                     >
@@ -83,16 +86,16 @@ export function AdminShell({
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <Link href="/" className="rounded-xl border px-2.5 py-2 text-[11px] font-bold sm:px-3 sm:text-xs">مشاهده سایت</Link>
-              <div className="max-w-[42vw] truncate rounded-xl bg-emerald-50 px-2.5 py-2 text-[11px] font-bold text-emerald-800 sm:max-w-none sm:px-3 sm:text-xs">{adminName}</div>
+              <div className="max-w-[42vw] truncate rounded-xl bg-rose-50 px-2.5 py-2 text-[11px] font-bold text-rose-800 sm:max-w-none sm:px-3 sm:text-xs">{adminName}</div>
             </div>
           </header>
 
           <div className="border-b bg-white px-3 py-2 lg:hidden">
             <div className="flex gap-2 overflow-x-auto pb-1">
-              {adminSections.map((item) => (
+              {visibleSections.map((item) => (
                 <Link key={item.href} href={item.href}
                   className={`shrink-0 rounded-lg px-3 py-2 text-xs ${
-                    activeHref === item.href ? "bg-emerald-600 text-white" : "bg-slate-100"
+                    activeHref === item.href ? "bg-rose-600 text-white" : "bg-slate-100"
                   }`}>
                   {item.title}
                 </Link>
@@ -119,14 +122,14 @@ export function ModulePlaceholder({
   return (
     <section className="space-y-6">
       <div>
-        <div className="text-sm font-bold text-emerald-700">مدیریت Eriksport</div>
+        <div className="text-sm font-bold text-rose-700">مدیریت Eriksport</div>
         <h1 className="mt-2 text-2xl font-black md:text-3xl">{title}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600">{description}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {features.map((feature, index) => (
           <div key={feature} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 font-black text-emerald-700">{index + 1}</div>
+            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 font-black text-rose-700">{index + 1}</div>
             <div className="font-bold">{feature}</div>
             <div className="mt-2 text-xs text-slate-500">بخش برنامه‌ریزی‌شده پنل مدیریت</div>
           </div>

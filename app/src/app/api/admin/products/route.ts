@@ -1,18 +1,11 @@
 import { NextResponse } from "next/server";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 async function readAdminProductBody(request: Request): Promise<Record<string, any> | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 64 * 1024) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value)
-      ? value as Record<string, any>
-      : null;
-  } catch {
-    return null;
-  }
+  return readLimitedJsonObject(request, 64 * 1024);
 }
 
 export async function GET(request: Request) {
@@ -72,9 +65,10 @@ export async function GET(request: Request) {
     }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_PRODUCTS_GET:", error);
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "دریافت محصولات ناموفق بود" },
-      { status: 403 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت محصولات ناموفق بود" },
+      { status }
     );
   }
 }
@@ -169,18 +163,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, message: "محصول با موفقیت ایجاد شد", product }, { status: 201 });
   } catch (error) {
     console.error("ADMIN_PRODUCTS_POST:", error);
-    return NextResponse.json({ success: false, message: "ساخت محصول ناموفق بود؛ احتمالاً شناسه یا اطلاعات تکراری است" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه ساخت محصول را ندارید" : status === 404 ? "فروشنده، دسته‌بندی یا برند پیدا نشد" : status === 409 ? "شناسه یا نامک محصول تکراری است" : "ساخت محصول ناموفق بود" }, { status });
   }
 }
 
 export async function PATCH(request: Request) {
   try {
-    const admin = await requirePermission("products.manage");
     const body = await readAdminProductBody(request);
     if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
 
     const productId = String(body.productId || "");
     const action = String(body.action || "");
+    const reviewActions = ["APPROVE", "REJECT", "REQUEST_CHANGES", "APPROVE_REVISION", "REJECT_REVISION"];
+    const admin = await requirePermission(
+      reviewActions.includes(action) ? "products.approve" : "products.manage"
+    );
     const reason = String(body.reason || "").trim();
 
     if (!productId) {
@@ -495,6 +493,19 @@ export async function PATCH(request: Request) {
       }
 
       await prisma.$transaction(async tx => {
+        // Atomically claim the pending revision before applying it. Concurrent
+        // approve/reject requests can no longer both act on the same revision.
+        const claimed = await tx.productRevision.updateMany({
+          where: { id: revisionId, productId, status: "PENDING" },
+          data: {
+            status: action === "APPROVE_REVISION" ? "APPROVED" : "REJECTED",
+            reviewedById: admin.id,
+            reviewedAt: new Date(),
+            reviewNote: action === "REJECT_REVISION" ? reason : null
+          }
+        });
+        if (claimed.count !== 1) throw new Error("REVISION_ALREADY_REVIEWED");
+
         if (action === "APPROVE_REVISION") {
           // Product revisions contain catalog fields only. Stock may have changed
           // since the revision was submitted due to sales or inventory operations,
@@ -537,16 +548,6 @@ export async function PATCH(request: Request) {
               }
             }
         }
-
-        await tx.productRevision.update({
-          where: { id: revisionId },
-          data: {
-            status: action === "APPROVE_REVISION" ? "APPROVED" : "REJECTED",
-            reviewedById: admin.id,
-            reviewedAt: new Date(),
-            reviewNote: action === "REJECT_REVISION" ? reason : null
-          }
-        });
 
         await tx.adminLog.create({
           data: {
@@ -628,10 +629,17 @@ export async function PATCH(request: Request) {
       product: updated
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "REVISION_ALREADY_REVIEWED") {
+      return NextResponse.json(
+        { success: false, message: "این تغییرات قبلاً توسط مدیر دیگری بررسی شده است؛ فهرست را تازه‌سازی کنید." },
+        { status: 409 }
+      );
+    }
     console.error("ADMIN_PRODUCTS_PATCH:", error);
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "تغییر وضعیت محصول ناموفق بود" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "محصول یا نسخه تغییرات پیدا نشد" : status === 409 ? "تغییر هم‌زمان یا داده تکراری رخ داده است" : "تغییر وضعیت محصول ناموفق بود" },
+      { status }
     );
   }
 }

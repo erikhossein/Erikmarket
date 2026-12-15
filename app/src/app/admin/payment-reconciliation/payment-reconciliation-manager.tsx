@@ -59,9 +59,9 @@ export default function PaymentReconciliationManager() {
   }
 
   async function markFailedManually(paymentId: string) {
-    const evidence = window.prompt("پس از بررسی پنل پذیرنده زیبال و اطمینان از اینکه هیچ وجهی دریافت نشده، نتیجه بررسی را بنویسید:");
+    const evidence = window.prompt("پس از بررسی پنل پذیرنده درگاه مربوط و اطمینان از اینکه هیچ وجهی دریافت نشده، نتیجه بررسی را بنویسید:");
     if (!evidence?.trim() || evidence.trim().length < 10) return;
-    if (!window.confirm("تأیید می‌کنی که در پنل زیبال هیچ پرداختی برای این سفارش ثبت نشده و اجازه می‌دهی تلاش پرداخت ناموفق شود؟")) return;
+    if (!window.confirm("تأیید می‌کنی که در پنل پذیرنده هیچ پرداختی برای این سفارش ثبت نشده و اجازه می‌دهی تلاش پرداخت ناموفق شود؟")) return;
 
     setVerifyingId(paymentId);
     setError("");
@@ -89,7 +89,7 @@ export default function PaymentReconciliationManager() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="break-words text-xl font-black sm:text-2xl">تطبیق پرداخت‌های نامشخص</h1>
-          <p className="mt-2 text-sm text-gray-500">تلاش‌های پرداختی که بیش از ده دقیقه در انتظار نتیجه مانده‌اند</p>
+          <p className="mt-2 text-sm text-gray-500">تلاش‌های پرداختی زیبال و ترب‌پی که بیش از ده دقیقه در انتظار نتیجه مانده‌اند</p>
         </div>
         <button onClick={() => void load()} disabled={loading || verifyingId !== null} className="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-50">
           تازه‌سازی
@@ -97,7 +97,7 @@ export default function PaymentReconciliationManager() {
       </header>
 
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
-        برای پرداخت‌هایی که شناسه پیگیری زیبال دارند، می‌توانی استعلام امن انجام بدهی. فقط پاسخ قطعی زیبال با مبلغ دقیقاً برابر باعث ثبت پرداخت می‌شود. نتیجه‌های مبهم یا قبلاً تأییدشده برای بررسی دستی باقی می‌مانند. پرداخت‌های بدون شناسه پیگیری باید از پنل پذیرنده زیبال بررسی شوند.
+        برای پرداخت‌های دارای شناسه پیگیری، استعلام از سرویس مربوط انجام می‌شود. پرداخت ترب‌پی فقط پس از تأیید و تسویه سمت سرور نهایی می‌شود. نتیجه‌های مبهم یا بدون شناسه پیگیری تا بررسی پنل پذیرنده باز می‌مانند.
       </div>
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
@@ -125,27 +125,27 @@ export default function PaymentReconciliationManager() {
                 <p>زمان ثبت: {new Date(payment.createdAt).toLocaleString("fa-IR")}</p>
               </div>
               <p className="break-all text-xs text-gray-400">شناسه داخلی پرداخت: {payment.id}</p>
-              {canVerifyPayments && payment.gateway === "ZIBAL" && payment.referenceId ? (
+              {canVerifyPayments && (payment.gateway === "ZIBAL" || payment.gateway === "TOROBPAY") && payment.referenceId ? (
                 <button
                   onClick={() => void verify(payment.id)}
                   disabled={verifyingId !== null}
                   className="rounded-xl bg-gray-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
                 >
-                  {verifyingId === payment.id ? "در حال استعلام از زیبال..." : "استعلام و تطبیق با زیبال"}
+                  {verifyingId === payment.id ? "در حال استعلام..." : payment.gateway === "TOROBPAY" ? "استعلام و تسویه با ترب‌پی" : "استعلام و تطبیق با زیبال"}
                 </button>
-              ) : payment.gateway === "ZIBAL_REQUESTING" && !payment.referenceId && canVerifyPayments ? (
+              ) : ["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(payment.gateway || "") && !payment.referenceId && canVerifyPayments ? (
                 <div className="space-y-2">
-                  <p className="text-xs font-medium text-amber-700">ابتدا پنل پذیرنده زیبال را بررسی کن. فقط اگر مطمئن شدی وجهی دریافت نشده، نتیجه را ثبت کن.</p>
+                  <p className="text-xs font-medium text-amber-700">ابتدا پنل پذیرنده مربوط را بررسی کن. فقط اگر مطمئن شدی وجهی دریافت نشده، نتیجه را ثبت کن.</p>
                   <button
                     onClick={() => void markFailedManually(payment.id)}
                     disabled={verifyingId !== null || payment.ageMinutes < 10}
                     className="rounded-xl border border-amber-600 px-4 py-2 text-sm font-bold text-amber-800 disabled:opacity-50"
                   >
-                    {verifyingId === payment.id ? "در حال ثبت..." : "ثبت عدم پرداخت پس از بررسی زیبال"}
+                    {verifyingId === payment.id ? "در حال ثبت..." : "ثبت عدم پرداخت پس از بررسی درگاه"}
                   </button>
                 </div>
-              ) : payment.gateway !== "ZIBAL" || !payment.referenceId ? (
-                <p className="text-xs font-medium text-amber-700">این مورد شناسه پیگیری ندارد؛ از پنل پذیرنده زیبال بررسی شود.</p>
+              ) : !["ZIBAL", "TOROBPAY"].includes(payment.gateway || "") || !payment.referenceId ? (
+                <p className="text-xs font-medium text-amber-700">این مورد شناسه پیگیری ندارد؛ از پنل پذیرنده مربوط بررسی شود.</p>
               ) : !canVerifyPayments ? (
                 <p className="text-xs text-gray-500">برای استعلام پرداخت، دسترسی مالی لازم است.</p>
               ) : null}

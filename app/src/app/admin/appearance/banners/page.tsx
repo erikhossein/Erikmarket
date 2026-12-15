@@ -7,7 +7,7 @@ import BannerManager from "./banner-manager";
 
 export default async function BannersPage() {
   await connection();
-  await requirePermission("appearance.manage");
+  await requirePermission("content.view");
 
   const session = await getSession();
   const admin = session

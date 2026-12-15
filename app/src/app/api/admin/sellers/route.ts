@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
-  } catch { return null; }
+  return readLimitedJsonObject(request, 16 * 1024);
 }
 export async function GET() {
   try {
@@ -45,9 +42,10 @@ export async function GET() {
     }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_SELLERS_GET:", error);
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "دریافت فروشندگان ناموفق بود" },
-      { status: 403 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت فروشندگان ناموفق بود" },
+      { status }
     );
   }
 }
@@ -176,13 +174,20 @@ export async function PATCH(request: Request) {
     }
 
     const updated = await prisma.$transaction(async tx => {
-      const result = await tx.sellerProfile.update({
-        where: { id: sellerId },
+      // Compare-and-set the state so concurrent reviews cannot overwrite
+      // each other after both admins read the same previous status.
+      const changed = await tx.sellerProfile.updateMany({
+        where: { id: sellerId, status: seller.status },
         data: {
           status: newStatus,
           rejectionReason: action === "REJECT" ? reason : null,
           reviewedAt: new Date()
         }
+      });
+      if (changed.count !== 1) throw new Error("SELLER_STATUS_CONFLICT");
+
+      const result = await tx.sellerProfile.findUniqueOrThrow({
+        where: { id: sellerId }
       });
 
       await tx.adminLog.create({
@@ -210,9 +215,10 @@ export async function PATCH(request: Request) {
     });
   } catch (error) {
     console.error("ADMIN_SELLERS_PATCH:", error);
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "تغییر وضعیت فروشنده انجام نشد" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "فروشنده پیدا نشد" : status === 409 ? "تغییرات فروشنده با داده‌های موجود تداخل دارد" : "تغییر وضعیت فروشنده ناموفق بود" },
+      { status }
     );
   }
 }

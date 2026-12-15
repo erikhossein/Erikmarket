@@ -1,16 +1,13 @@
 import { NextResponse } from "next/server";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { getSession } from "@/lib/auth";
 
 
 async function readRequestBody(request: Request): Promise<any | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 262144) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
-  } catch { return null; }
+  return readLimitedJsonObject(request, 262144);
 }
 const FONT_FAMILIES = new Set(["Vazirmatn", "Tahoma", "Arial", "sans-serif"]);
 const COLOR_KEYS = ["primaryColor", "secondaryColor", "accentColor"] as const;
@@ -27,10 +24,11 @@ export async function GET() {
       where: { id: "main" },
     });
     return NextResponse.json({ success: true, settings });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "دسترسی غیرمجاز" },
-      { status: 403 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت تنظیمات ظاهر ناموفق بود" },
+      { status }
     );
   }
 }
@@ -42,7 +40,6 @@ export async function PATCH(request: Request) {
     if (!session) throw new Error("UNAUTHORIZED");
 
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const data: any = {};
 
@@ -110,20 +107,22 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const settings = await prisma.siteAppearance.upsert({
-      where: { id: "main" },
-      create: { id: "main", ...data },
-      update: data,
-    });
-
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: "APPEARANCE_UPDATED",
-        targetType: "SITE_APPEARANCE",
-        targetId: "main",
-        details: { changedFields: Object.keys(data) },
-      },
+    const settings = await prisma.$transaction(async tx => {
+      const updated = await tx.siteAppearance.upsert({
+        where: { id: "main" },
+        create: { id: "main", ...data },
+        update: data,
+      });
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "APPEARANCE_UPDATED",
+          targetType: "SITE_APPEARANCE",
+          targetId: "main",
+          details: { changedFields: Object.keys(data) },
+        },
+      });
+      return updated;
     });
 
     return NextResponse.json({
@@ -131,10 +130,11 @@ export async function PATCH(request: Request) {
       message: "تنظیمات ظاهر ذخیره شد",
       settings,
     });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "خطا در ذخیره تنظیمات" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه تغییر ظاهر را ندارید" : "خطا در ذخیره تنظیمات" },
+      { status }
     );
   }
 }

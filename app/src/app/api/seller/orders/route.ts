@@ -2,16 +2,8 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 
-
-async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
-  } catch { return null; }
-}
 export async function GET() {
   try {
     const session = await getSession();
@@ -119,7 +111,7 @@ export async function PATCH(request: Request) {
     if (!session?.userId) return NextResponse.json({ success: false, message: "ابتدا وارد حساب کاربری شوید." }, { status: 401 });
     const seller = await prisma.sellerProfile.findFirst({ where: { userId: session.userId, status: "APPROVED", user: { status: "ACTIVE" } }, select: { id: true } });
     if (!seller) return NextResponse.json({ success: false, message: "دسترسی فروشنده تأییدشده لازم است." }, { status: 403 });
-    const body = await readRequestBody(request);
+    const body = await readLimitedJsonObject(request, 16 * 1024);
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ success: false, message: "اطلاعات درخواست نامعتبر است." }, { status: 400 });
     const input = body;
     const orderId = typeof input.orderId === "string" ? input.orderId : "";

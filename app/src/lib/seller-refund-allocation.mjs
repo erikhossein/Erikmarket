@@ -64,3 +64,16 @@ export function allocateSellerRefund(refundAmount, sellerAmounts) {
     .filter((item) => item.cents > 0n)
     .map((item) => ({ sellerId: item.sellerId, amount: fromCents(item.cents) }));
 }
+
+export function calculateIncrementalSellerShare({ sellerAmount, purchasedQuantity, previouslyRefundedQuantity, currentQuantity }) {
+  const cents = toCents(sellerAmount);
+  if (cents === null || !Number.isSafeInteger(purchasedQuantity) || purchasedQuantity < 1 ||
+      !Number.isSafeInteger(previouslyRefundedQuantity) || previouslyRefundedQuantity < 0 ||
+      !Number.isSafeInteger(currentQuantity) || currentQuantity < 1 ||
+      previouslyRefundedQuantity + currentQuantity > purchasedQuantity) return null;
+  const roundRatio = (quantity) => (cents * BigInt(quantity) * 2n + BigInt(purchasedQuantity)) /
+    (2n * BigInt(purchasedQuantity));
+  const before = roundRatio(previouslyRefundedQuantity);
+  const after = roundRatio(previouslyRefundedQuantity + currentQuantity);
+  return fromCents(after - before);
+}

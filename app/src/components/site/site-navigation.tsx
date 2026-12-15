@@ -22,7 +22,7 @@ export default async function SiteNavigation() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="flex min-h-[76px] items-center gap-3 sm:gap-6">
           <Link href="/" className="flex shrink-0 items-center gap-2.5 text-lg font-black tracking-tight text-neutral-950 sm:text-xl">
-            {logoUrl ? <img src={logoUrl} alt={siteName} className="h-10 w-auto max-w-32 object-contain" /> : <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-neutral-950 text-lg font-black text-white"><span className="text-[#e11d48]">E</span></span>}
+            {logoUrl ? <img src={logoUrl} alt={siteName} className="h-10 w-auto max-w-32 object-contain" /> : <img src="/icon.svg" alt="" aria-hidden="true" className="h-10 w-10 rounded-xl" />}
             <span className="hidden min-[380px]:inline">{siteName}</span>
           </Link>
 
