@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 
 export async function GET() {
   try {
@@ -40,7 +41,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const body = await readLimitedJsonObject(request, 16 * 1024);
+    if (!body) return NextResponse.json({ error: "اطلاعات درخواست نامعتبر است." }, { status: 400 });
     const productId = String(body.productId || "").trim();
 
     if (!productId) {
@@ -97,7 +99,8 @@ export async function DELETE(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const body = await readLimitedJsonObject(request, 16 * 1024);
+    if (!body) return NextResponse.json({ error: "اطلاعات درخواست نامعتبر است." }, { status: 400 });
     const productId = String(body.productId || "").trim();
 
     if (!productId) {
