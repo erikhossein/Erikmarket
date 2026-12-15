@@ -13,6 +13,7 @@ on:
       - test/auth-rate-limit-postgres
       - test/auth-input-validation
       - test/auth-request-body-validation
+      - test/auth-route-http-integration
   pull_request:
     branches:
       - main
@@ -24,6 +25,7 @@ on:
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
       - test/auth-input-validation
+      - test/auth-request-body-validation
 
 permissions:
   contents: read
@@ -110,3 +112,8 @@ jobs:
       - name: Build production application
         if: always() && steps.typecheck.outcome == 'success'
         run: npm run build
+
+      - name: Run authentication HTTP integration tests
+        env:
+          AUTH_HTTP_TEST_PORT: "4179"
+        run: node scripts/auth-routes-http.integration.mjs
