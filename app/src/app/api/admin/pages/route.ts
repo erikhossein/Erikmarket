@@ -44,7 +44,7 @@ function validatePageContent(value: unknown) {
 
 export async function GET() {
   try {
-    await requirePermission("content.manage");
+    await requirePermission("content.view");
     const pages = await prisma.sitePage.findMany({
       orderBy: { updatedAt: "desc" },
     });
