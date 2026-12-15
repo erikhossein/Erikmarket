@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { canRequestReturn, validateReturnRequestInput } from "@/lib/return-request.mjs";
+import { validateReturnItemSelection } from "@/lib/return-item-selection.mjs";
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -30,14 +31,26 @@ export async function POST(
     const result = await prisma.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
         where: { id, userId: session.userId },
-        include: { payments: true, returnRequests: true },
+        include: {
+          payments: true,
+          items: { select: { id: true, quantity: true } },
+          returnRequests: { include: { items: { select: { orderItemId: true, quantity: true } } } },
+        },
       });
       if (!order) return { error: "سفارش پیدا نشد.", status: 404 };
       if (!canRequestReturn(order, order.returnRequests)) {
         return { error: "این سفارش در حال حاضر شرایط ثبت درخواست مرجوعی را ندارد.", status: 409 };
       }
+      const selectedItems = validateReturnItemSelection(body.items, order.items, order.returnRequests);
+      if (!selectedItems) return { error: "کالا یا تعداد انتخاب‌شده معتبر نیست یا تعداد قابل مرجوعی کافی نیست.", status: 400 };
       const created = await tx.returnRequest.create({
-        data: { orderId: order.id, userId: session.userId, reason: input.reason, description: input.description },
+        data: {
+          orderId: order.id,
+          userId: session.userId,
+          reason: input.reason,
+          description: input.description,
+          items: { create: selectedItems },
+        },
         select: { id: true, status: true, createdAt: true },
       });
       return { request: created };
