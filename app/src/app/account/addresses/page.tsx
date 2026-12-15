@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, FormEvent } from "react";
+import { addressToForm, toAddressPayload } from "@/lib/address-form.mjs";
 
 type Address = {
   id: string;
@@ -74,16 +75,7 @@ export default function AddressesPage() {
 
   function startEdit(item: Address) {
     setEditingId(item.id);
-    setForm({
-      title: item.title || "",
-      recipient: item.recipient || "",
-      phone: item.phone || "",
-      province: item.province || "",
-      city: item.city || "",
-      postalCode: item.postalCode || "",
-      address: item.addressLine || "",
-      isDefault: Boolean(item.isDefault),
-    });
+    setForm(addressToForm(item));
     setMessage("");
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -107,7 +99,7 @@ export default function AddressesPage() {
           method: editingId ? "PATCH" : "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...form, addressLine: form.address }),
+          body: JSON.stringify(toAddressPayload(form)),
         }
       );
 
