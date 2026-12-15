@@ -84,7 +84,7 @@ export async function PATCH(req: Request) {
       return updated;
     });
     return NextResponse.json({ method });
-  } catch {
+  } catch (error) {
     const status = getAdminApiErrorStatus(error);
     return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت ارسال را ندارید" : status === 404 ? "روش ارسال پیدا نشد" : status === 409 ? "کد روش ارسال تکراری یا عملیات هم‌زمان متداخل است" : "خطا در ویرایش روش ارسال" }, { status });
   }
@@ -101,7 +101,7 @@ export async function DELETE(req: Request) {
       await tx.adminLog.create({ data: { actorId: admin.id, action: "SHIPPING_METHOD_DELETED", targetType: "ShippingMethod", targetId: String(body.id) } });
     });
     return NextResponse.json({ success: true });
-  } catch {
+  } catch (error) {
     const status = getAdminApiErrorStatus(error);
     return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت ارسال را ندارید" : status === 404 ? "روش ارسال پیدا نشد" : status === 409 ? "روش ارسال در سفارش‌ها استفاده شده یا عملیات تداخل دارد" : "خطا در حذف روش ارسال" }, { status });
   }
