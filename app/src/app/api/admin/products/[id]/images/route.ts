@@ -53,7 +53,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const writtenFiles: string[] = [];
 
   try {
-    await requirePermission("products.manage");
+    const admin = await requirePermission("products.manage");
     const { id } = await context.params;
 
     const product = await prisma.product.findUnique({ where: { id } });
@@ -115,6 +115,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           },
         }));
       }
+      await tx.adminLog.create({
+        data: {
+          actorId: admin.id,
+          action: "PRODUCT_IMAGES_UPLOADED",
+          targetType: "PRODUCT",
+          targetId: id,
+          details: { count: created.length, imageIds: created.map(image => image.id) },
+        },
+      });
       return created;
     }, { isolationLevel: "Serializable" });
 
@@ -134,7 +143,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    await requirePermission("products.manage");
+    const admin = await requirePermission("products.manage");
     const { id } = await context.params;
     const body = await readRequestBody(request);
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
@@ -154,6 +163,15 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         where: { id: imageId },
         data: { isPrimary: true },
       });
+      await tx.adminLog.create({
+        data: {
+          actorId: admin.id,
+          action: "PRODUCT_PRIMARY_IMAGE_CHANGED",
+          targetType: "PRODUCT",
+          targetId: id,
+          details: { imageId },
+        },
+      });
       return true;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
@@ -170,7 +188,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    await requirePermission("products.manage");
+    const admin = await requirePermission("products.manage");
     const { id } = await context.params;
     const imageId = new URL(request.url).searchParams.get("imageId");
 
@@ -194,6 +212,15 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
           });
         }
       }
+      await tx.adminLog.create({
+        data: {
+          actorId: admin.id,
+          action: "PRODUCT_IMAGE_DELETED",
+          targetType: "PRODUCT",
+          targetId: id,
+          details: { imageId: current.id, wasPrimary: current.isPrimary },
+        },
+      });
       return current;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
