@@ -36,13 +36,15 @@ export async function GET(request: Request) {
       prisma.sellerProfile.findMany({
         select: { id: true, storeName: true, status: true, commissionRate: true },
         orderBy: { storeName: "asc" },
-        take: 1000,
       }),
       prisma.orderItem.groupBy({
         by: ["sellerId"],
         where: {
-          createdAt: { gte: from, lt: toExclusive },
-          order: { status: "DELIVERED", payments: { some: { status: "SUCCESS" } } },
+          order: {
+            status: { in: ["DELIVERED", "REFUNDED"] },
+            deliveredAt: { gte: from, lt: toExclusive },
+            payments: { some: { status: "SUCCESS" } },
+          },
         },
         _sum: { quantity: true, unitPrice: true, sellerAmount: true },
         _count: { _all: true },
