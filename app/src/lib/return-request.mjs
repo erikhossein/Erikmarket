@@ -20,7 +20,8 @@ export function canRequestReturn(order, existingRequests = []) {
   if (!Array.isArray(order.items)) return true;
   const refunded = new Map();
   for (const request of existingRequests) {
-    if (request.status !== "REFUNDED" || !Array.isArray(request.items)) continue;
+    if (request.status !== "REFUNDED") continue;
+    if (!Array.isArray(request.items) || request.items.length === 0) return false;
     for (const item of request.items) {
       if (!item || typeof item.orderItemId !== "string" || !Number.isSafeInteger(item.quantity) || item.quantity < 1) return false;
       refunded.set(item.orderItemId, (refunded.get(item.orderItemId) ?? 0) + item.quantity);
