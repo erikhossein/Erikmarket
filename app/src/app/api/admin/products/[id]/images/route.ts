@@ -144,7 +144,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const { id } = await context.params;
     const body = await readLimitedJsonObject(request, 16 * 1024);
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
-    const { imageId } = body;
+    const imageId = body.imageId;
+    if (typeof imageId !== "string" || imageId.length === 0 || imageId.length > 128) {
+      return NextResponse.json({ success: false, error: "شناسه تصویر نامعتبر است" }, { status: 400 });
+    }
 
     const updated = await prisma.$transaction(async (tx) => {
       const image = await tx.productImage.findFirst({
