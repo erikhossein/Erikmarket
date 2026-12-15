@@ -16,6 +16,8 @@ export async function GET(_request: Request, { params }: Context) {
           rating: true,
           title: true,
           comment: true,
+          sellerReply: true,
+          sellerRepliedAt: true,
           createdAt: true,
           user: { select: { name: true } },
         },

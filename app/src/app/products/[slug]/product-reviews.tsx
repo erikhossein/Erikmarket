@@ -7,6 +7,8 @@ type Review = {
   rating: number;
   title: string | null;
   comment: string;
+  sellerReply: string | null;
+  sellerRepliedAt: string | null;
   createdAt: string;
   user: { name: string };
 };
@@ -116,6 +118,13 @@ export default function ProductReviews({ productId }: { productId: string }) {
               </div>
               {review.title && <h4 className="mt-3 font-bold text-neutral-900">{review.title}</h4>}
               <p className="mt-2 whitespace-pre-line text-sm leading-7 text-neutral-600">{review.comment}</p>
+              {review.sellerReply && (
+                <div className="mt-4 rounded-xl border border-rose-100 bg-rose-50 p-4">
+                  <div className="text-xs font-black text-rose-800">پاسخ فروشگاه</div>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-7 text-rose-950">{review.sellerReply}</p>
+                  {review.sellerRepliedAt && <time className="mt-2 block text-xs text-rose-700/70" dateTime={review.sellerRepliedAt}>{new Date(review.sellerRepliedAt).toLocaleDateString("fa-IR")}</time>}
+                </div>
+              )}
               <time className="mt-3 block text-xs text-neutral-400" dateTime={review.createdAt}>{new Date(review.createdAt).toLocaleDateString("fa-IR")}</time>
             </article>
           ))
