@@ -55,9 +55,11 @@ export async function POST(request: Request) {
 
     if (!/^[A-Z0-9_-]{3,40}$/.test(code) ||
         !["PERCENTAGE", "FIXED"].includes(type) ||
-        !Number.isFinite(value) || value <= 0 ||
+        !Number.isFinite(value) || value <= 0 || value > 9_999_999_999.99 ||
+        Math.round(value * 100) !== value * 100 ||
         (type === "PERCENTAGE" && value > 100) ||
-        (usageLimit !== null && (!Number.isInteger(usageLimit) || usageLimit < 1)) ||
+        (usageLimit !== null && (!Number.isInteger(usageLimit) || usageLimit < 1 || usageLimit > 2_147_483_647)) ||
+        (body.isActive !== undefined && typeof body.isActive !== "boolean") ||
         !isValidOptionalDate(body.startsAt) || !isValidOptionalDate(body.expiresAt)) {
       return NextResponse.json({ success: false, message: "اطلاعات کوپن معتبر نیست" }, { status: 400 });
     }
