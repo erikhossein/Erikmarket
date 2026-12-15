@@ -107,6 +107,12 @@ export default function SellerDashboardPage() {
             </section>
 
             <section aria-label="دسترسی‌های پنل فروشنده" className="grid gap-4 md:grid-cols-2">
+              <Link href="/account/seller-products" className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-rose-300 sm:p-6">
+                <div className="text-2xl">🛍️</div>
+                <h2 className="mt-3 text-lg font-black">مدیریت محصولات</h2>
+                <p className="mt-2 text-sm leading-7 text-slate-500">ثبت کالا، تعریف ویژگی‌ها و پیگیری تأیید محصولات فروشگاه</p>
+                <span className="mt-4 inline-block text-sm font-bold text-rose-700">مدیریت کالاها ←</span>
+              </Link>
               <Link href="/account/seller-orders" className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-rose-300 sm:p-6">
                 <div className="text-2xl">📦</div>
                 <h2 className="mt-3 text-lg font-black">مدیریت سفارش‌ها</h2>
