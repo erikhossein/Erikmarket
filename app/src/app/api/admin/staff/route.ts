@@ -89,6 +89,13 @@ export async function PATCH(request: Request) {
       );
     }
 
+    if (staffId === session.userId && action === "SUSPEND") {
+      return NextResponse.json(
+        { success: false, message: "تعلیق حساب کاربری خودتان مجاز نیست" },
+        { status: 403 }
+      );
+    }
+
     const updated = await prisma.$transaction(async tx => {
       const changed = await tx.user.update({
         where: { id: staffId },
