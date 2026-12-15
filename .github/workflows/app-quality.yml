@@ -40,6 +40,7 @@ on:
       - test/admin-payout-lifecycle-coverage
       - test/seller-balance-calculation-coverage
       - test/refund-idempotency-coverage
+      - security/superadmin-only-wildcard-permission
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -81,6 +82,7 @@ on:
       - test/admin-payout-lifecycle-coverage
       - test/seller-balance-calculation-coverage
       - test/refund-idempotency-coverage
+      - security/superadmin-only-wildcard-permission
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres

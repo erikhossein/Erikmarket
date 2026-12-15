@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/auth";
+import { hasPermissionAccess } from "@/lib/permission-access.mjs";
 import { prisma } from "@/lib/prisma";
 
 export async function getUserPermissions() {
@@ -67,11 +68,7 @@ export async function getUserPermissions() {
 export async function hasPermission(key: string) {
   const access = await getUserPermissions();
 
-  return (
-    access.isSuperAdmin ||
-    access.permissions.includes("*") ||
-    access.permissions.includes(key)
-  );
+  return hasPermissionAccess(access, key);
 }
 
 export async function requirePermission(key: string) {
@@ -81,11 +78,7 @@ export async function requirePermission(key: string) {
     throw new Error("UNAUTHORIZED");
   }
 
-  if (
-    !access.isSuperAdmin &&
-    !access.permissions.includes("*") &&
-    !access.permissions.includes(key)
-  ) {
+  if (!hasPermissionAccess(access, key)) {
     throw new Error("FORBIDDEN");
   }
 
