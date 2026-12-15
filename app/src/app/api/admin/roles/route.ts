@@ -314,9 +314,21 @@ export async function POST(request: Request) {
       );
     }
     console.error("ROLE API ERROR:", error);
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "عملیات انجام نشد؛ اطلاعات را بررسی کن" },
-      { status: 400 }
+      {
+        success: false,
+        message: status === 401
+          ? "ابتدا وارد حساب شوید"
+          : status === 403
+            ? "دسترسی غیرمجاز"
+            : status === 404
+              ? "منبع درخواستی پیدا نشد"
+              : status === 409
+                ? "اطلاعات هم‌زمان تغییر کرده است؛ دوباره تلاش کنید"
+                : "عملیات نقش‌ها ناموفق بود",
+      },
+      { status }
     );
   }
 }
