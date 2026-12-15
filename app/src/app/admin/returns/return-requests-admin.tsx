@@ -9,13 +9,13 @@ type ReturnRequest = {
   status: string;
   adminNote: string | null;
   refundDraftAmount: string | null;
-  refundShippingAmount: string;
+  refundShippingAmount: string | null;
   refundFinancialNote: string | null;
   refundTransferReference: string | null;
   refundPaidAt: string | null;
   createdAt: string;
   user: { name: string; phone: string | null; email: string | null };
-  order: { orderNumber: string; status: string; totalAmount: string | number };
+  order: { orderNumber: string; status: string; totalAmount: string | number; shippingAmount: string | number };
 };
 
 const reasonLabels: Record<string, string> = {
@@ -196,7 +196,7 @@ export default function ReturnRequestsAdmin() {
                         id={"refund-shipping-" + item.id}
                         type="number"
                         min="0"
-                        max={Number(item.order.totalAmount)}
+                        max={Number(item.order.shippingAmount)}
                         step="0.01"
                         value={refundShippingAmounts[item.id] ?? item.refundShippingAmount ?? "0"}
                         onChange={(event) => setRefundShippingAmounts((current) => ({ ...current, [item.id]: event.target.value }))}
