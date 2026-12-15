@@ -35,11 +35,7 @@ export async function POST(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return NextResponse.json({ success: false, error: "درخواست نامعتبر است" }, { status: 400 });
-    }
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
     const description = typeof body.description === "string" ? body.description.trim() : "";
@@ -70,9 +66,8 @@ export async function PATCH(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
-    if (!body || typeof body !== "object" || Array.isArray(body) || typeof body.id !== "string" || !body.id) {
+    if (typeof body.id !== "string" || !body.id) {
       return NextResponse.json({ success: false, error: "شناسه برند نامعتبر است" }, { status: 400 });
     }
     const existing = await prisma.brand.findUnique({ where: { id: body.id } });
@@ -115,9 +110,8 @@ export async function DELETE(request: Request) {
   try {
     const admin = await requirePermission("products.manage");
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
-    if (!body || typeof body !== "object" || typeof body.id !== "string" || !body.id) {
+    if (typeof body.id !== "string" || !body.id) {
       return NextResponse.json({ success: false, error: "شناسه برند نامعتبر است" }, { status: 400 });
     }
     const existing = await prisma.brand.findUnique({ where: { id: body.id }, select: { id: true, name: true, slug: true } });
