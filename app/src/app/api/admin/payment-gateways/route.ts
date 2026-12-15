@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 const PROVIDERS = {
   ZIBAL: {
@@ -48,8 +49,8 @@ export async function GET() {
       ])),
     }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "";
-    return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: message === "UNAUTHORIZED" ? 401 : 403 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت تنظیمات درگاه ناموفق بود" }, { status });
   }
 }
 
@@ -79,8 +80,9 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ success: true, gateway, message: `${PROVIDERS[code].name} به‌عنوان درگاه فعال ثبت شد.` });
   } catch (error) {
-    console.error("ADMIN_PAYMENT_GATEWAY_ENABLE:", error instanceof Error ? error.message : "unknown");
-    return NextResponse.json({ error: "ثبت تنظیمات درگاه انجام نشد." }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    const message = status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت درگاه را ندارید" : status === 409 ? "عملیات هم‌زمان تداخل دارد؛ دوباره تلاش کنید" : "ثبت تنظیمات درگاه انجام نشد.";
+    return NextResponse.json({ error: message }, { status });
   }
 }
 
@@ -117,7 +119,8 @@ export async function PATCH(request: Request) {
     });
     return NextResponse.json({ success: true, gateway });
   } catch (error) {
-    console.error("ADMIN_PAYMENT_GATEWAY_UPDATE:", error instanceof Error ? error.message : "unknown");
-    return NextResponse.json({ error: "به‌روزرسانی تنظیمات درگاه انجام نشد." }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    const message = status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت درگاه را ندارید" : status === 404 ? "درگاه پیدا نشد" : status === 409 ? "عملیات هم‌زمان تداخل دارد؛ دوباره تلاش کنید" : "به‌روزرسانی تنظیمات درگاه انجام نشد.";
+    return NextResponse.json({ error: message }, { status });
   }
 }
