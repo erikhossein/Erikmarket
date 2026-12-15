@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { normalizePayoutAmount } from "@/lib/payout-validation.mjs";
+import { isPayoutAmountWithinAvailable, normalizePayoutAmount } from "@/lib/payout-validation.mjs";
 import { normalizeIranianSheba } from "@/lib/iranian-sheba.mjs";
 
 
@@ -169,7 +169,7 @@ export async function POST(request: Request) {
 
     const payout = await prisma.$transaction(async (tx) => {
       const balance = await getBalance(seller.id, tx);
-      if (amount.gt(balance.available)) {
+      if (!isPayoutAmountWithinAvailable(normalizedAmount, balance.available.toString())) {
         throw new Error("INSUFFICIENT_AVAILABLE_BALANCE");
       }
 
