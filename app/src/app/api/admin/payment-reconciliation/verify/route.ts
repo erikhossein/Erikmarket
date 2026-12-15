@@ -129,7 +129,7 @@ export async function POST(request: Request) {
         if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
         if (current.status !== "PENDING" || current.gateway !== "TOROBPAY_SETTLING" ||
           !current.referenceId || !current.transactionId ||
-          Date.now() - current.createdAt.getTime() < 10 * 60 * 1000 ||
+          Date.now() - current.updatedAt.getTime() < 10 * 60 * 1000 ||
           current.order.status !== "PENDING" ||
           !current.amount.equals(current.order.totalAmount) ||
           current.order.payments.some((item) => item.id !== current.id && item.status === "SUCCESS")) {
