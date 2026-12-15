@@ -415,9 +415,17 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "عملیات مالی انجام نشد" },
-      { status: 400 }
+      {
+        success: false,
+        message: status === 401 ? "ابتدا وارد حساب شوید" :
+          status === 403 ? "اجازه مدیریت امور مالی را ندارید" :
+          status === 404 ? "رکورد موردنظر پیدا نشد" :
+          status === 409 ? "اطلاعات مالی هم‌زمان تغییر کرده است؛ صفحه را تازه‌سازی کنید" :
+          "عملیات مالی انجام نشد"
+      },
+      { status }
     );
   }
 }
