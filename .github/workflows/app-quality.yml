@@ -17,8 +17,7 @@ on:
       - feature/seller-store-settings
       - feature/seller-return-center
       - feature/seller-inventory-history
-      - feature/seller-store-settings
-      - feature/seller-return-center
+      - feature/seller-performance-dashboard
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -38,6 +37,10 @@ on:
       - feature/seller-payout-bank-details
       - feature/seller-question-center
       - feature/seller-application-flow
+      - feature/seller-store-settings
+      - feature/seller-return-center
+      - feature/seller-inventory-history
+      - feature/seller-performance-dashboard
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
