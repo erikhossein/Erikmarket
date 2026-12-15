@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { getSession } from "@/lib/auth";
 
 
@@ -27,10 +28,11 @@ export async function GET() {
       where: { id: "main" },
     });
     return NextResponse.json({ success: true, settings });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "دسترسی غیرمجاز" },
-      { status: 403 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت تنظیمات ظاهر ناموفق بود" },
+      { status }
     );
   }
 }
@@ -132,10 +134,11 @@ export async function PATCH(request: Request) {
       message: "تنظیمات ظاهر ذخیره شد",
       settings,
     });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "خطا در ذخیره تنظیمات" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه تغییر ظاهر را ندارید" : "خطا در ذخیره تنظیمات" },
+      { status }
     );
   }
 }
