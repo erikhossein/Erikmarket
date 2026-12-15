@@ -20,6 +20,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       payments: { orderBy: { createdAt: "desc" } },
       returnRequests: { orderBy: { createdAt: "desc" }, include: { items: { select: { orderItemId: true, quantity: true } } } },
       shippingAddress: true,
+      sellerShipments: {
+        include: { seller: { select: { storeName: true } } },
+        orderBy: { createdAt: "asc" },
+      },
     },
   });
 
@@ -97,6 +101,23 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             ))}
           </div>
         </section>
+
+        {order.sellerShipments.length > 0 && (
+          <section className="mb-6 rounded-2xl border bg-white p-6">
+            <h2 className="mb-4 text-lg font-bold">مرسوله‌های فروشگاه‌ها</h2>
+            <div className="space-y-3">
+              {order.sellerShipments.map((shipment) => (
+                <div key={shipment.id} className="rounded-xl border border-gray-100 bg-gray-50 p-4">
+                  <div className="font-bold">{shipment.seller.storeName}</div>
+                  <div className="mt-1 text-sm text-gray-600">{shipment.status === "PROCESSING" ? "در حال آماده‌سازی" : shipment.status === "SHIPPED" ? "ارسال شده" : shipment.status === "DELIVERED" ? "تحویل شده" : shipment.status}</div>
+                  {shipment.shippingProvider && <div className="mt-1 text-sm text-gray-600">روش ارسال: {shipment.shippingProvider}</div>}
+                  {shipment.trackingCode && <div className="mt-1 text-sm text-gray-600">کد رهگیری: <b dir="ltr">{shipment.trackingCode}</b></div>}
+                  {shipment.shippedAt && <div className="mt-1 text-xs text-gray-400">تاریخ ارسال: {new Date(shipment.shippedAt).toLocaleString("fa-IR")}</div>}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="mb-6 rounded-2xl border bg-white p-6">
           <h2 className="mb-4 text-lg font-bold">پیگیری ارسال سفارش</h2>
