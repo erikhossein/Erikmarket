@@ -4,11 +4,11 @@ import { prisma } from "@/lib/prisma";
 import SiteNavigation from "@/components/site/site-navigation";
 import SiteFooter from "@/components/site/site-footer";
 
-type ProductsPageProps = { searchParams: Promise<{ search?: string; categoryId?: string; brandId?: string; sort?: string; page?: string }> };
+type ProductsPageProps = { searchParams: Promise<{ search?: string; categoryId?: string; brandId?: string; minPrice?: string; maxPrice?: string; sort?: string; page?: string }> };
 
 export async function generateMetadata({ searchParams }: ProductsPageProps): Promise<Metadata> {
   const params = await searchParams;
-  const hasFilters = Boolean(params.search?.trim() || params.categoryId || params.brandId || (params.sort && params.sort !== "newest") || (params.page && params.page !== "1"));
+  const hasFilters = Boolean(params.search?.trim() || params.categoryId || params.brandId || params.minPrice || params.maxPrice || (params.sort && params.sort !== "newest") || (params.page && params.page !== "1"));
   return {
     title: hasFilters ? "نتایج جستجو و محصولات" : "فروشگاه محصولات",
     description: "مشاهده و خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک در فروشگاه Eriksport.",
@@ -23,6 +23,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const search = params.search?.trim() || "";
   const categoryId = params.categoryId || "";
   const brandId = params.brandId || "";
+  const parsePrice = (value?: string) => {
+    if (!value || !/^[0-9]{1,12}$/.test(value)) return undefined;
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
+  };
+  const minPrice = parsePrice(params.minPrice);
+  const maxPrice = parsePrice(params.maxPrice);
+  const validPriceRange = minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice;
   const sort = ["newest", "price-asc", "price-desc"].includes(params.sort || "") ? params.sort || "newest" : "newest";
   const pageSize = 24;
   const requestedPage = Number.parseInt(params.page || "1", 10);
@@ -45,6 +53,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     category: { isActive: true },
     ...(categoryId ? { categoryId } : {}),
     ...(brandId ? { brandId, brand: { isActive: true } } : {}),
+    ...(validPriceRange && (minPrice !== undefined || maxPrice !== undefined) ? { price: { gt: 0, ...(minPrice !== undefined ? { gte: minPrice } : {}), ...(maxPrice !== undefined ? { lte: maxPrice } : {}) } } : {}),
     ...(search ? { OR: [
       { name: { contains: search, mode: "insensitive" as const } },
       { description: { contains: search, mode: "insensitive" as const } },
@@ -93,6 +102,21 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                 {brands.map(brand => <Link key={brand.id} href={productsUrl(categoryId, brand.id)} className={`block rounded-xl px-3 py-2.5 text-sm ${brandId === brand.id ? "bg-[#f5f5f5] font-bold text-[#171717]" : "text-[#666666] hover:bg-[#fafafa]"}`}>{brand.name}</Link>)}
               </div>
             </div>
+            <div className="mt-7 border-t border-[#eeeeee] pt-6">
+              <h2 className="font-black">محدوده قیمت (تومان)</h2>
+              <form action="/products" method="get" className="mt-3 grid grid-cols-2 gap-2">
+                {search && <input type="hidden" name="search" value={search} />}
+                {categoryId && <input type="hidden" name="categoryId" value={categoryId} />}
+                {brandId && <input type="hidden" name="brandId" value={brandId} />}
+                {sort !== "newest" && <input type="hidden" name="sort" value={sort} />}
+                <label className="col-span-2 text-xs text-[#737373]" htmlFor="min-price">حداقل قیمت</label>
+                <input id="min-price" name="minPrice" inputMode="numeric" pattern="[0-9]*" defaultValue={minPrice === undefined ? "" : String(minPrice)} placeholder="از" className="min-w-0 rounded-xl border border-[#e5e5e5] px-3 py-2.5 text-sm" />
+                <label className="col-span-2 text-xs text-[#737373]" htmlFor="max-price">حداکثر قیمت</label>
+                <input id="max-price" name="maxPrice" inputMode="numeric" pattern="[0-9]*" defaultValue={maxPrice === undefined ? "" : String(maxPrice)} placeholder="تا" className="min-w-0 rounded-xl border border-[#e5e5e5] px-3 py-2.5 text-sm" />
+                <button className="col-span-2 rounded-xl bg-[#171717] px-3 py-2.5 text-xs font-bold text-white">اعمال محدوده قیمت</button>
+              </form>
+              {!validPriceRange && <p className="mt-2 text-xs text-[#e11d48]">حداقل قیمت نباید از حداکثر بیشتر باشد.</p>}
+            </div>
           </aside>
 
           <section aria-label="فهرست محصولات" className="min-w-0">
@@ -103,6 +127,8 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                   {search && <input type="hidden" name="search" value={search} />}
                   {categoryId && <input type="hidden" name="categoryId" value={categoryId} />}
                   {brandId && <input type="hidden" name="brandId" value={brandId} />}
+                  {minPrice !== undefined && <input type="hidden" name="minPrice" value={String(minPrice)} />}
+                  {maxPrice !== undefined && <input type="hidden" name="maxPrice" value={String(maxPrice)} />}
                   <label htmlFor="product-sort" className="text-[#737373]">مرتب‌سازی:</label>
                   <select id="product-sort" name="sort" defaultValue={sort} className="max-w-40 rounded-xl border border-[#e5e5e5] bg-white px-3 py-2.5 font-bold text-[#333]">
                     <option value="newest">جدیدترین</option>
@@ -111,7 +137,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                   </select>
                   <button className="rounded-xl bg-[#171717] px-3 py-2.5 font-bold text-white">اعمال</button>
                 </form>
-                {(search || categoryId || brandId || sort !== "newest") ? <Link href="/products" className="text-xs font-bold text-[#e11d48]">حذف فیلترها</Link> : null}
+                {(search || categoryId || brandId || minPrice !== undefined || maxPrice !== undefined || sort !== "newest") ? <Link href="/products" className="text-xs font-bold text-[#e11d48]">حذف فیلترها</Link> : null}
               </div>
             </div>
             {products.length ? (
