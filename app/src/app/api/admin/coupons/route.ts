@@ -16,6 +16,17 @@ async function readCouponBody(request: Request): Promise<any | null> {
   }
 }
 
+function isValidOptionalDate(value: unknown) {
+  return value === undefined || value === null || value === "" ||
+    (typeof value === "string" && Number.isFinite(new Date(value).getTime()));
+}
+
+function toOptionalDate(value: unknown): Date | null {
+  return value === undefined || value === null || value === ""
+    ? null
+    : new Date(value as string);
+}
+
 export async function GET() {
   try {
     await requirePermission("finance.view");
@@ -46,15 +57,20 @@ export async function POST(request: Request) {
         !["PERCENTAGE", "FIXED"].includes(type) ||
         !Number.isFinite(value) || value <= 0 ||
         (type === "PERCENTAGE" && value > 100) ||
-        (usageLimit !== null && (!Number.isInteger(usageLimit) || usageLimit < 1))) {
+        (usageLimit !== null && (!Number.isInteger(usageLimit) || usageLimit < 1)) ||
+        !isValidOptionalDate(body.startsAt) || !isValidOptionalDate(body.expiresAt)) {
       return NextResponse.json({ success: false, message: "اطلاعات کوپن معتبر نیست" }, { status: 400 });
+    }
+
+    const startsAt = toOptionalDate(body.startsAt);
+    const expiresAt = toOptionalDate(body.expiresAt);
+    if (startsAt && expiresAt && startsAt > expiresAt) {
+      return NextResponse.json({ success: false, message: "پایان اعتبار باید بعد از شروع اعتبار باشد" }, { status: 400 });
     }
 
     const coupon = await prisma.coupon.create({
       data: {
-        code, type, value, usageLimit,
-        startsAt: body.startsAt ? new Date(body.startsAt) : null,
-        expiresAt: body.expiresAt ? new Date(body.expiresAt) : null,
+        code, type, value, usageLimit, startsAt, expiresAt,
         isActive: body.isActive !== false
       }
     });
@@ -87,12 +103,21 @@ export async function PATCH(request: Request) {
     if (!id) return NextResponse.json({ success: false }, { status: 400 });
 
     const data: any = {};
-    if (typeof body.code === "string") data.code = body.code.trim().toUpperCase();
+    if (typeof body.code === "string") {
+      const code = body.code.trim().toUpperCase();
+      if (!/^[A-Z0-9_-]{3,40}$/.test(code)) {
+        return NextResponse.json({ success: false, message: "کد کوپن معتبر نیست" }, { status: 400 });
+      }
+      data.code = code;
+    }
     if (body.type !== undefined) data.type = body.type;
     if (body.value !== undefined) data.value = Number(body.value);
     if (body.usageLimit !== undefined) data.usageLimit = body.usageLimit === null ? null : Number(body.usageLimit);
-    if (body.startsAt !== undefined) data.startsAt = body.startsAt ? new Date(body.startsAt) : null;
-    if (body.expiresAt !== undefined) data.expiresAt = body.expiresAt ? new Date(body.expiresAt) : null;
+    if (!isValidOptionalDate(body.startsAt) || !isValidOptionalDate(body.expiresAt)) {
+      return NextResponse.json({ success: false, message: "تاریخ اعتبار کوپن معتبر نیست" }, { status: 400 });
+    }
+    if (body.startsAt !== undefined) data.startsAt = toOptionalDate(body.startsAt);
+    if (body.expiresAt !== undefined) data.expiresAt = toOptionalDate(body.expiresAt);
     if (typeof body.isActive === "boolean") data.isActive = body.isActive;
 
     const current = await prisma.coupon.findUnique({ where: { id } });
@@ -100,10 +125,13 @@ export async function PATCH(request: Request) {
 
     const type = data.type ?? current.type;
     const value = data.value ?? Number(current.value);
+    const startsAt = data.startsAt !== undefined ? data.startsAt : current.startsAt;
+    const expiresAt = data.expiresAt !== undefined ? data.expiresAt : current.expiresAt;
     if (!["PERCENTAGE", "FIXED"].includes(type) || !Number.isFinite(value) ||
         value <= 0 || (type === "PERCENTAGE" && value > 100) ||
         (data.usageLimit !== undefined && data.usageLimit !== null &&
-        (!Number.isInteger(data.usageLimit) || data.usageLimit < 1))) {
+        (!Number.isInteger(data.usageLimit) || data.usageLimit < 1)) ||
+        (startsAt && expiresAt && startsAt > expiresAt)) {
       return NextResponse.json({ success: false, message: "مقادیر کوپن معتبر نیست" }, { status: 400 });
     }
 
