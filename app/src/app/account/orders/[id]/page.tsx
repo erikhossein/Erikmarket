@@ -18,7 +18,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     include: {
       items: true,
       payments: { orderBy: { createdAt: "desc" } },
-      returnRequests: { orderBy: { createdAt: "desc" } },
+      returnRequests: { orderBy: { createdAt: "desc" }, include: { items: { select: { orderItemId: true, quantity: true } } } },
       shippingAddress: true,
     },
   });
@@ -26,6 +26,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   if (!order) notFound();
 
   const returnEligible = canRequestReturn(order, order.returnRequests);
+  const returnItemOptions = order.items.map((item) => {
+    const alreadyRequested = order.returnRequests
+      .filter((request) => request.status !== "REJECTED")
+      .flatMap((request) => request.items)
+      .filter((entry) => entry.orderItemId === item.id)
+      .reduce((sum, entry) => sum + entry.quantity, 0);
+    return { id: item.id, productName: item.productName, purchasedQuantity: item.quantity, remainingQuantity: Math.max(0, item.quantity - alreadyRequested) };
+  }).filter((item) => item.remainingQuantity > 0);
   const torobPayGateway = await prisma.paymentGateway.findUnique({
     where: { code: "TOROBPAY" },
     select: { isActive: true },
@@ -168,7 +176,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               })}
             </div>
           )}
-          {returnEligible && <ReturnRequestForm orderId={order.id} />}
+          {returnEligible && returnItemOptions.length > 0 && <ReturnRequestForm orderId={order.id} items={returnItemOptions} />}
           {order.status === "PENDING" && !hasSuccessfulPayment && !hasActiveGatewayAttempt && (
             <CancelUnpaidOrderButton orderId={order.id} />
           )}
