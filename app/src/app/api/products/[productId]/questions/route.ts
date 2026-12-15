@@ -10,16 +10,21 @@ export async function GET(_request: Request, { params }: Context) {
     const { productId } = await params;
     const product = await prisma.product.findFirst({
       where: { id: productId, status: "APPROVED", seller: { status: "APPROVED", user: { status: "ACTIVE" } } },
-      select: { id: true },
+      select: { id: true, sellerId: true },
     });
     if (!product) return NextResponse.json({ error: "محصول پیدا نشد." }, { status: 404 });
+    const session = await getSession();
+    const seller = session?.userId ? await prisma.sellerProfile.findFirst({
+      where: { id: product.sellerId, userId: session.userId, status: "APPROVED", user: { status: "ACTIVE" } },
+      select: { id: true },
+    }) : null;
     const questions = await prisma.productQuestion.findMany({
       where: { productId },
       select: { id: true, question: true, answer: true, answeredAt: true, createdAt: true, user: { select: { name: true } } },
       orderBy: { createdAt: "desc" },
       take: 50,
     });
-    return NextResponse.json({ questions }, { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } });
+    return NextResponse.json({ questions, canAnswer: Boolean(seller) }, { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } });
   } catch (error) {
     console.error("PRODUCT_QUESTIONS_GET:", error);
     return NextResponse.json({ error: "دریافت پرسش‌ها ناموفق بود." }, { status: 500 });
