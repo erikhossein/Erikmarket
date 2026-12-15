@@ -35,7 +35,7 @@ on:
       - test/admin-notification-filtering
       - test/seller-shipment-state-coverage
       - test/seller-data-ownership-scope
-      - test/admin-notification-filtering
+      - test/seller-api-authorization-coverage
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -70,9 +70,9 @@ on:
       - feature/customer-order-printable-invoice
       - test/customer-order-filter-coverage
       - test/address-book-contract
-      - test/admin-notification-filtering
       - test/seller-shipment-state-coverage
       - test/seller-data-ownership-scope
+      - test/seller-api-authorization-coverage
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres

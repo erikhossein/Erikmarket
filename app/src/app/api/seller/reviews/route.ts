@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
+import { buildSellerReviewOwnershipWhere } from "@/lib/seller-feedback-scope.mjs";
 
 async function getApprovedSeller() {
   const session = await getSession();
@@ -19,7 +20,7 @@ export async function GET() {
     if (!seller) return NextResponse.json({ success: false, message: "دسترسی فروشنده تأییدشده لازم است." }, { status: 403 });
 
     const reviews = await prisma.productReview.findMany({
-      where: { product: { sellerId: seller.id } },
+      where: buildSellerReviewOwnershipWhere(seller.id),
       select: {
         id: true,
         rating: true,
@@ -59,14 +60,14 @@ export async function PATCH(request: Request) {
 
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.productReview.findFirst({
-        where: { id: reviewId, product: { sellerId: seller.id } },
+        where: buildSellerReviewOwnershipWhere(seller.id, reviewId),
         select: { id: true, userId: true, sellerReply: true, product: { select: { name: true, slug: true } } },
       });
       if (!existing) return { error: "این دیدگاه متعلق به محصولات فروشگاه شما نیست یا پیدا نشد.", status: 404 as const };
       if (existing.sellerReply) return { error: "برای این دیدگاه قبلاً پاسخ ثبت شده است.", status: 409 as const };
 
       const changed = await tx.productReview.updateMany({
-        where: { id: reviewId, sellerReply: null, product: { sellerId: seller.id } },
+        where: { ...buildSellerReviewOwnershipWhere(seller.id, reviewId), sellerReply: null },
         data: { sellerReply: reply, sellerRepliedAt: new Date() },
       });
       if (changed.count !== 1) return { error: "دیدگاه هم‌زمان پاسخ داده شده است؛ فهرست را تازه‌سازی کنید.", status: 409 as const };
