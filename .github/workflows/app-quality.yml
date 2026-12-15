@@ -26,6 +26,7 @@ on:
       - feature/customer-order-detail-navigation
       - feature/customer-order-delivery-address
       - feature/seller-dashboard-navigation
+      - feature/customer-return-status-details
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -34,6 +35,7 @@ on:
       - test/auth-route-http-integration
   pull_request:
     branches:
+      - feature/seller-dashboard-navigation
       - feature/customer-order-delivery-address
       - main
       - chore/prisma-7-migration
