@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { getSession } from "@/lib/auth";
 
 
@@ -31,8 +32,9 @@ export async function GET() {
       orderBy: { name: "asc" },
     });
     return NextResponse.json({ success: true, menus });
-  } catch {
-    return NextResponse.json({ success: false }, { status: 403 });
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت منوها ناموفق بود" }, { status });
   }
 }
 
@@ -69,10 +71,11 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ success: true, menu });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "ساخت منو ناموفق بود؛ احتمالاً محل آن تکراری است" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت منو را ندارید" : status === 409 ? "محل منو تکراری است" : "ساخت منو ناموفق بود" },
+      { status }
     );
   }
 }
@@ -208,10 +211,11 @@ export async function PATCH(request: Request) {
       { success: false, message: "عملیات نامعتبر است" },
       { status: 400 }
     );
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "عملیات منو ناموفق بود" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت منو را ندارید" : status === 404 ? "منو یا پیوند پیدا نشد" : status === 409 ? "عملیات با داده‌های موجود تداخل دارد" : "عملیات منو ناموفق بود" },
+      { status }
     );
   }
 }
@@ -240,7 +244,8 @@ export async function DELETE(request: Request) {
     });
 
     return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ success: false }, { status: 400 });
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه حذف منو را ندارید" : status === 404 ? "منو پیدا نشد" : "حذف منو ناموفق بود" }, { status });
   }
 }
