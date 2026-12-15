@@ -11,10 +11,12 @@ export function getTorobPayVerificationDecision(verified, expectedAmountRial, ex
   return "SETTLE";
 }
 
-export function getTorobPaySettlementDecision(settled) {
+export function getTorobPaySettlementDecision(settled, expectedTransactionId) {
   if (!settled || typeof settled !== "object" || settled.successful !== true) return "REVIEW";
   const transactionId = settled.response?.transactionId;
   if ((typeof transactionId !== "string" && typeof transactionId !== "number") ||
-      !String(transactionId).trim() || String(transactionId).trim().length > 128) return "REVIEW";
+      !String(transactionId).trim() || String(transactionId).trim().length > 128 ||
+      typeof expectedTransactionId !== "string" || !expectedTransactionId ||
+      String(transactionId) !== expectedTransactionId) return "REVIEW";
   return "SETTLE";
 }

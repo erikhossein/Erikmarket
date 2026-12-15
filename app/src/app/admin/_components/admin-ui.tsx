@@ -26,6 +26,8 @@ export const adminSections = [
   { title: "محتوا و وبلاگ", href: "/admin/content", icon: "📝", group: "محتوا و سئو", permission: "content.manage" },
   { title: "مدیریت سئو صفحات", href: "/admin/seo", icon: "🔎", group: "محتوا و سئو", permission: "content.manage" },
   { title: "گزارش فروش و سفارش‌ها", href: "/admin/reports/sales", icon: "📊", group: "گزارش‌ها", permission: "orders.view" },
+  { title: "گزارش موجودی و انبار", href: "/admin/reports/inventory", icon: "📦", group: "گزارش‌ها", permission: "products.view" },
+  { title: "گزارش مالی فروشندگان", href: "/admin/reports/sellers", icon: "💰", group: "گزارش‌ها", permission: "finance.view" },
   { title: "کارکنان و دسترسی‌ها", href: "/admin/staff", icon: "🛡️", group: "سیستم", permission: "staff.view" },
   { title: "مدیریت نقش‌ها و مجوزها", href: "/admin/staff/roles", icon: "🔑", group: "سیستم", permission: "staff.manage" },
   { title: "گزارش فعالیت مدیران", href: "/admin/activity-logs", icon: "🔐", group: "سیستم", permission: "staff.manage" },

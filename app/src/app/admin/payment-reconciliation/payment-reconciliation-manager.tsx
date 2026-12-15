@@ -9,7 +9,7 @@ type Payment = {
   referenceId: string | null;
   createdAt: string;
   ageMinutes: number;
-  reconciliationType: "REQUEST_RESULT_UNKNOWN" | "CALLBACK_OR_VERIFY_PENDING";
+  reconciliationType: "REQUEST_RESULT_UNKNOWN" | "CALLBACK_OR_VERIFY_PENDING" | "SETTLEMENT_RESULT_UNKNOWN";
   order: { orderNumber: string; status: string; user: { name: string } };
 };
 
@@ -82,6 +82,31 @@ export default function PaymentReconciliationManager() {
       setVerifyingId(null);
     }
   }
+  async function markSuccessManually(paymentId: string) {
+    const evidence = window.prompt("پس از بررسی پنل پذیرنده ترب‌پی و اطمینان از تسویه موفق وجه، مستندات بررسی را بنویسید:");
+    if (!evidence?.trim() || evidence.trim().length < 10) return;
+    if (!window.confirm("تأیید می‌کنی که در پنل پذیرنده، همین تراکنش با مبلغ سفارش با موفقیت تسویه شده است و سفارش نهایی شود؟")) return;
+
+    setVerifyingId(paymentId);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/payment-reconciliation/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentId, action: "MARK_SUCCESS_MANUAL", evidence: evidence.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "ثبت تأیید دستی ناموفق بود");
+      setNotice(data.message || "تأیید دستی ثبت شد.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "خطا در ثبت تأیید دستی");
+    } finally {
+      setVerifyingId(null);
+    }
+  }
+
   useEffect(() => { void load(); }, []);
 
   return (
@@ -113,7 +138,11 @@ export default function PaymentReconciliationManager() {
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <strong className="min-w-0 break-words">سفارش {payment.order.orderNumber}</strong>
                 <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
-                  {payment.reconciliationType === "REQUEST_RESULT_UNKNOWN" ? "نتیجه ایجاد درخواست نامشخص" : "در انتظار تأیید نهایی"}
+                  {payment.reconciliationType === "REQUEST_RESULT_UNKNOWN"
+                    ? "نتیجه ایجاد درخواست نامشخص"
+                    : payment.reconciliationType === "SETTLEMENT_RESULT_UNKNOWN"
+                      ? "نتیجه تسویه ترب‌پی نامشخص"
+                      : "در انتظار تأیید نهایی"}
                 </span>
               </div>
               <div className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
@@ -125,7 +154,21 @@ export default function PaymentReconciliationManager() {
                 <p>زمان ثبت: {new Date(payment.createdAt).toLocaleString("fa-IR")}</p>
               </div>
               <p className="break-all text-xs text-gray-400">شناسه داخلی پرداخت: {payment.id}</p>
-              {canVerifyPayments && (payment.gateway === "ZIBAL" || payment.gateway === "TOROBPAY") && payment.referenceId ? (
+              {payment.gateway === "TOROBPAY_SETTLING" && payment.referenceId && canVerifyPayments ? (
+                <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3">
+                  <p className="text-sm leading-6 text-amber-900">درخواست تسویه به ترب‌پی ارسال شده اما ثبت نتیجه در فروشگاه قطعی نشده است. برای جلوگیری از تسویه تکراری، استعلام خودکار غیرفعال است. ابتدا پنل پذیرنده را بررسی کن.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={() => void markSuccessManually(payment.id)} disabled={verifyingId !== null || payment.ageMinutes < 10}
+                      className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                      {verifyingId === payment.id ? "در حال ثبت..." : "تأیید تسویه موفق در پنل"}
+                    </button>
+                    <button onClick={() => void markFailedManually(payment.id)} disabled={verifyingId !== null || payment.ageMinutes < 10}
+                      className="rounded-xl border border-amber-700 px-4 py-2 text-sm font-bold text-amber-900 disabled:opacity-50">
+                      ثبت عدم دریافت وجه
+                    </button>
+                  </div>
+                </div>
+              ) : canVerifyPayments && (payment.gateway === "ZIBAL" || payment.gateway === "TOROBPAY") && payment.referenceId ? (
                 <button
                   onClick={() => void verify(payment.id)}
                   disabled={verifyingId !== null}

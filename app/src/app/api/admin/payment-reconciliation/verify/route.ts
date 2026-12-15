@@ -65,15 +65,26 @@ export async function POST(request: Request) {
       const result = await prisma.$transaction(async (tx) => {
         const current = await tx.payment.findUnique({ where: { id: paymentId } });
         if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
-        if (current.status !== "PENDING" || !["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(current.gateway || "") ||
-          current.referenceId !== null || Date.now() - current.createdAt.getTime() < 10 * 60 * 1000) {
+        const requestResultUnknown = ["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(current.gateway || "") && current.referenceId === null;
+        const torobPaySettlementUnknown = current.gateway === "TOROBPAY_SETTLING" && Boolean(current.referenceId);
+        // For an ambiguous settlement, updatedAt is refreshed by the atomic
+        // TOROBPAY -> TOROBPAY_SETTLING claim. Waiting from createdAt could
+        // allow a manual failure to race a newly-started provider settle call.
+        const recoveryStartedAt = torobPaySettlementUnknown ? current.updatedAt : current.createdAt;
+        if (current.status !== "PENDING" || (!requestResultUnknown && !torobPaySettlementUnknown) ||
+          Date.now() - recoveryStartedAt.getTime() < 10 * 60 * 1000) {
           throw new Error("MANUAL_FAILURE_NOT_ALLOWED");
         }
 
         const previousGateway = current.gateway!;
-        const finalGateway = previousGateway === "TOROBPAY_REQUESTING" ? "TOROBPAY" : "ZIBAL";
+        const finalGateway = previousGateway === "ZIBAL_REQUESTING" ? "ZIBAL" : "TOROBPAY";
         const changed = await tx.payment.updateMany({
-          where: { id: paymentId, status: "PENDING", gateway: previousGateway, referenceId: null },
+          where: {
+            id: paymentId,
+            status: "PENDING",
+            gateway: previousGateway,
+            referenceId: current.referenceId,
+          },
           data: { status: "FAILED", gateway: finalGateway },
         });
         if (changed.count !== 1) throw new Error("MANUAL_FAILURE_NOT_ALLOWED");
@@ -103,6 +114,73 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === "MARK_SUCCESS_MANUAL") {
+      const evidenceValue = (body as Record<string, unknown>).evidence;
+      const evidence = typeof evidenceValue === "string" ? evidenceValue.trim() : "";
+      if (evidence.length < 10 || evidence.length > 500) {
+        return NextResponse.json({ success: false, error: "شرح بررسی پنل پذیرنده باید بین ۱۰ تا ۵۰۰ نویسه باشد." }, { status: 400 });
+      }
+
+      const result = await prisma.$transaction(async (tx) => {
+        const current = await tx.payment.findUnique({
+          where: { id: paymentId },
+          include: { order: { include: { payments: true } } },
+        });
+        if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
+        if (current.status !== "PENDING" || current.gateway !== "TOROBPAY_SETTLING" ||
+          !current.referenceId || !current.transactionId ||
+          Date.now() - current.updatedAt.getTime() < 10 * 60 * 1000 ||
+          current.order.status !== "PENDING" ||
+          !current.amount.equals(current.order.totalAmount) ||
+          current.order.payments.some((item) => item.id !== current.id && item.status === "SUCCESS")) {
+          throw new Error("MANUAL_SUCCESS_NOT_ALLOWED");
+        }
+
+        const changed = await tx.payment.updateMany({
+          where: {
+            id: paymentId,
+            status: "PENDING",
+            gateway: "TOROBPAY_SETTLING",
+            referenceId: current.referenceId,
+            transactionId: current.transactionId,
+          },
+          data: { status: "SUCCESS", gateway: "TOROBPAY", paidAt: new Date() },
+        });
+        if (changed.count !== 1) throw new Error("MANUAL_SUCCESS_NOT_ALLOWED");
+
+        const orderChanged = await tx.order.updateMany({
+          where: { id: current.orderId, status: "PENDING" },
+          data: { status: "CONFIRMED" },
+        });
+        if (orderChanged.count !== 1) throw new Error("MANUAL_SUCCESS_NOT_ALLOWED");
+
+        await tx.adminLog.create({
+          data: {
+            actorId: admin.id,
+            action: "TOROBPAY_PAYMENT_MANUALLY_MARKED_SUCCESS",
+            targetType: "Payment",
+            targetId: paymentId,
+            details: {
+              evidence,
+              confirmation: "Admin checked the TorobPay merchant panel and confirmed the payment was successfully settled",
+              transactionId: current.transactionId,
+              orderNumber: current.order.orderNumber,
+              previousGateway: "TOROBPAY_SETTLING",
+              newStatus: "SUCCESS",
+              performedAt: new Date().toISOString(),
+            },
+          },
+        });
+        return true;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+      return NextResponse.json({
+        success: result,
+        finalStatus: "SUCCESS",
+        message: "پرداخت پس از بررسی پنل پذیرنده به‌صورت دستی تأیید و سفارش نهایی شد.",
+      });
+    }
+
     const payment = await prisma.payment.findUnique({
       where: { id: paymentId },
       include: { order: { include: { payments: true } } },
@@ -119,8 +197,22 @@ export async function POST(request: Request) {
       if (getTorobPayVerificationDecision(verified, Number(payment.amount) * 10, payment.transactionId || "") !== "SETTLE") {
         return NextResponse.json({ success: true, finalStatus: "PENDING", message: "پاسخ تأیید ترب‌پی با سفارش تطبیق ندارد؛ پرداخت برای بررسی دستی باقی ماند." });
       }
+      const claim = await prisma.payment.updateMany({
+        where: {
+          id: payment.id,
+          status: "PENDING",
+          gateway: "TOROBPAY",
+          referenceId: payment.referenceId,
+          transactionId: payment.transactionId,
+        },
+        data: { gateway: "TOROBPAY_SETTLING" },
+      });
+      if (claim.count !== 1) {
+        return NextResponse.json({ success: true, finalStatus: "PENDING", message: "این پرداخت هم‌زمان در مسیر دیگری در حال تسویه یا بررسی است؛ دوباره تلاش نکنید." }, { status: 409 });
+      }
+
       const settled = await settleTorobPayPayment(payment.referenceId);
-      if (getTorobPaySettlementDecision(settled) !== "SETTLE") {
+      if (getTorobPaySettlementDecision(settled, payment.transactionId || "") !== "SETTLE") {
         return NextResponse.json({ success: true, finalStatus: "PENDING", message: "تأیید اولیه انجام شد اما تسویه ترب‌پی قطعی نیست؛ وضعیت پرداخت تغییر نکرد." });
       }
       const providerTransactionId = settled.response?.transactionId;
@@ -128,12 +220,13 @@ export async function POST(request: Request) {
         const current = await tx.payment.findUnique({ where: { id: payment.id }, include: { order: { include: { payments: true } } } });
         if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
         if (current.status === "SUCCESS") return "SUCCESS" as const;
-        if (current.status !== "PENDING" || current.gateway !== "TOROBPAY" || current.referenceId !== payment.referenceId || current.transactionId !== payment.transactionId ||
+        if (current.status !== "PENDING" || current.gateway !== "TOROBPAY_SETTLING" || current.referenceId !== payment.referenceId || current.transactionId !== payment.transactionId ||
           current.order.status !== "PENDING" || current.order.payments.some((item) => item.id !== current.id && item.status === "SUCCESS")) return "PENDING" as const;
         const changed = await tx.payment.updateMany({
-          where: { id: current.id, status: "PENDING", gateway: "TOROBPAY", referenceId: payment.referenceId, transactionId: payment.transactionId },
+          where: { id: current.id, status: "PENDING", gateway: "TOROBPAY_SETTLING", referenceId: payment.referenceId, transactionId: payment.transactionId },
           data: {
             status: "SUCCESS",
+            gateway: "TOROBPAY",
             paidAt: new Date(),
           },
         });
@@ -258,6 +351,9 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : "";
     if (message === "MANUAL_FAILURE_NOT_ALLOWED") {
       return NextResponse.json({ success: false, error: "این پرداخت شرایط ثبت عدم پرداخت دستی را ندارد یا قبلاً تغییر کرده است." }, { status: 409 });
+    }
+    if (message === "MANUAL_SUCCESS_NOT_ALLOWED") {
+      return NextResponse.json({ success: false, error: "این پرداخت شرایط تأیید دستی را ندارد، سفارش تغییر کرده یا قبلاً پرداخت شده است." }, { status: 409 });
     }
     const status = message === "UNAUTHORIZED" ? 401 : message === "FORBIDDEN" ? 403 : 502;
     console.error("ADMIN_ZIBAL_RECONCILIATION_VERIFY:", error);

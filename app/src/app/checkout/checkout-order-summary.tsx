@@ -102,7 +102,7 @@ export default function CheckoutOrderSummary({ shippingPrice }: { shippingPrice:
         <div className="flex justify-between gap-3"><span>هزینه ارسال انتخاب‌شده</span><span>{shippingPrice.toLocaleString("fa-IR")} تومان</span></div>
         <div className="flex justify-between gap-3 border-t pt-3 text-base font-black"><span>جمع تقریبی سفارش</span><span>{total.toLocaleString("fa-IR")} تومان</span></div>
       </div>
-      <p className="mt-3 text-xs leading-6 text-gray-500">مبلغ نهایی در زمان ثبت سفارش، بر اساس قیمت و موجودی معتبر سمت سرور محاسبه می‌شود.</p>
+      <p className="mt-3 text-xs leading-6 text-gray-500">مبلغ نهایی در زمان ثبت سفارش، بر اساس قیمت و موجودی معتبر سمت سرور محاسبه می‌شود. کد تخفیف واردشده نیز همان‌جا اعتبارسنجی و اعمال خواهد شد.</p>
     </section>
   );
 }

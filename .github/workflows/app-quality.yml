@@ -44,6 +44,8 @@ on:
       - security/seller-directory-bank-data-isolation
       - feature/admin-seo-management
       - feature/admin-sales-reports
+      - feature/admin-inventory-reports
+      - feature/admin-seller-finance-reports
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -89,6 +91,8 @@ on:
       - security/seller-directory-bank-data-isolation
       - feature/admin-seo-management
       - feature/admin-sales-reports
+      - feature/admin-inventory-reports
+      - feature/admin-seller-finance-reports
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -100,7 +104,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: quality-${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  # Push and pull_request events for the same branch share one CI slot.
+  group: quality-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -186,3 +191,8 @@ jobs:
         env:
           AUTH_HTTP_TEST_PORT: "4179"
         run: node scripts/auth-routes-http.integration.mjs
+
+      - name: Run checkout and coupon HTTP integration tests
+        env:
+          CHECKOUT_HTTP_TEST_PORT: "4180"
+        run: node scripts/checkout-routes-http.integration.mjs

@@ -85,7 +85,7 @@ export async function GET() {
       prisma.orderItem.findMany({
         where: {
           order: {
-            status: "DELIVERED",
+            status: { in: ["DELIVERED", "REFUNDED"] },
             payments: { some: { status: "SUCCESS" } }
           }
         },
@@ -311,7 +311,7 @@ export async function PATCH(request: Request) {
               where: {
                 sellerId: current.sellerId,
                 order: {
-                  status: "DELIVERED",
+                  status: { in: ["DELIVERED", "REFUNDED"] },
                   payments: { some: { status: "SUCCESS" } },
                 },
               },

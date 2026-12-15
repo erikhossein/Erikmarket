@@ -206,6 +206,12 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               <span>مبلغ محصولات</span>
               <span>{Number(order.subtotal).toLocaleString("fa-IR")} تومان</span>
             </div>
+            {order.discountAmount.gt(0) && (
+              <div className="flex justify-between text-emerald-700">
+                <span>تخفیف کد خرید</span>
+                <span>−{Number(order.discountAmount).toLocaleString("fa-IR")} تومان</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span>هزینه ارسال</span>
               <span>{Number(order.shippingAmount).toLocaleString("fa-IR")} تومان</span>

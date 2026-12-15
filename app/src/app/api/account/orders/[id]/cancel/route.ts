@@ -59,6 +59,14 @@ export async function POST(
         data: { status: "FAILED" },
       });
 
+      if (order.couponId) {
+        const releasedCoupon = await tx.coupon.updateMany({
+          where: { id: order.couponId, usedCount: { gt: 0 } },
+          data: { usedCount: { decrement: 1 } },
+        });
+        if (releasedCoupon.count !== 1) throw new Error("COUPON_USAGE_COUNTER_INCONSISTENT");
+      }
+
       return { success: true };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
@@ -69,9 +77,10 @@ export async function POST(
   } catch (error) {
     console.error("CANCEL_UNPAID_ORDER_ERROR:", error);
     const conflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
+    const couponConflict = error instanceof Error && error.message === "COUPON_USAGE_COUNTER_INCONSISTENT";
     return NextResponse.json(
-      { error: conflict ? "هم‌زمان سفارش تغییر کرده است؛ دوباره تلاش کنید." : "لغو سفارش انجام نشد." },
-      { status: conflict ? 409 : 500 }
+      { error: conflict ? "هم‌زمان سفارش تغییر کرده است؛ دوباره تلاش کنید." : couponConflict ? "سقف استفاده از کد تخفیف نیازمند بررسی است." : "لغو سفارش انجام نشد." },
+      { status: conflict || couponConflict ? 409 : 500 }
     );
   }
 }

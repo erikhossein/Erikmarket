@@ -22,11 +22,13 @@ export async function GET(request: Request) {
 
   try {
     const payment = await prisma.payment.findFirst({
-      where: { gateway: "TOROBPAY", transactionId },
+      where: { transactionId },
       include: { order: { include: { payments: true } } },
     });
     if (!payment) return NextResponse.json({ error: "پرداخت متناظر با این شناسه پیدا نشد." }, { status: 404 });
     if (payment.status === "SUCCESS") return redirectToOrder(payment.orderId, "success");
+    // Do not settle again when another callback has already claimed this payment.
+    if (payment.gateway !== "TOROBPAY") return redirectToOrder(payment.orderId, "review");
     if (callbackState !== "OK") {
       // Callback state is browser-controlled; do not mark a payment failed without provider verification.
       return redirectToOrder(payment.orderId, "review");
@@ -55,9 +57,17 @@ export async function GET(request: Request) {
     );
     if (verificationDecision !== "SETTLE") return redirectToOrder(payment.orderId, "review");
 
-    // TorobPay requires a separate settle call after verification.
+    // Claim settlement atomically. Concurrent callbacks may verify, but only one
+    // can transition this payment from TOROBPAY to TOROBPAY_SETTLING.
+    const claim = await prisma.payment.updateMany({
+      where: { id: payment.id, status: "PENDING", gateway: "TOROBPAY", referenceId: paymentToken, transactionId },
+      data: { gateway: "TOROBPAY_SETTLING" },
+    });
+    if (claim.count !== 1) return redirectToOrder(payment.orderId, "review");
+
+    // The local claim prevents duplicate provider settle requests.
     const settled = await settleTorobPayPayment(paymentToken);
-    if (getTorobPaySettlementDecision(settled) !== "SETTLE") return redirectToOrder(payment.orderId, "review");
+    if (getTorobPaySettlementDecision(settled, transactionId) !== "SETTLE") return redirectToOrder(payment.orderId, "review");
 
     const committed = await prisma.$transaction(async (tx) => {
       const current = await tx.payment.findUnique({
@@ -66,14 +76,15 @@ export async function GET(request: Request) {
       });
       if (!current) return false;
       if (current.status === "SUCCESS") return true;
-      if (current.status !== "PENDING" || current.gateway !== "TOROBPAY" ||
+      if (current.status !== "PENDING" || current.gateway !== "TOROBPAY_SETTLING" ||
         current.referenceId !== paymentToken || current.transactionId !== transactionId || current.order.status !== "PENDING") return false;
       if (current.order.payments.some((item) => item.id !== current.id && item.status === "SUCCESS")) return false;
 
       const updatedPayment = await tx.payment.updateMany({
-        where: { id: current.id, status: "PENDING", gateway: "TOROBPAY", referenceId: paymentToken, transactionId },
+        where: { id: current.id, status: "PENDING", gateway: "TOROBPAY_SETTLING", referenceId: paymentToken, transactionId },
         data: {
           status: "SUCCESS",
+          gateway: "TOROBPAY",
           paidAt: new Date(),
         },
       });
@@ -92,7 +103,7 @@ export async function GET(request: Request) {
     console.error("TOROBPAY_CALLBACK_ERROR:", error instanceof Error ? error.message : "unknown");
     try {
       const payment = await prisma.payment.findFirst({
-        where: { gateway: "TOROBPAY", transactionId },
+        where: { transactionId },
         select: { orderId: true },
       });
       if (payment) return redirectToOrder(payment.orderId, "review");
