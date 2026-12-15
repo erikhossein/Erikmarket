@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/permissions";
+import { getUserPermissions, requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
 
 
@@ -95,6 +95,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     await requirePermission("staff.manage");
+    const access = await getUserPermissions();
     const session = await getSession();
     if (!session) throw new Error("UNAUTHORIZED");
     const body = await readRequestBody(request);
@@ -156,11 +157,19 @@ export async function POST(request: Request) {
 
     if (action === "SAVE_PERMISSIONS") {
       const roleId = String(body.roleId || "");
+      const restrictedKeys = new Set(["staff.manage", "settings.manage"]);
       const keys = Array.isArray(body.permissionKeys)
         ? body.permissionKeys.filter((key: unknown) =>
-            typeof key === "string" && catalog.some(item => item[0] === key)
+            typeof key === "string" &&
+            catalog.some(item => item[0] === key) &&
+            (access.isSuperAdmin || !restrictedKeys.has(key))
           )
         : [];
+
+      if (!access.isSuperAdmin && Array.isArray(body.permissionKeys) &&
+          body.permissionKeys.some((key: unknown) => typeof key === "string" && restrictedKeys.has(key))) {
+        return NextResponse.json({ success: false, message: "اعطای دسترسی‌های حساس فقط توسط سوپر ادمین مجاز است" }, { status: 403 });
+      }
 
       if (!roleId) {
         return NextResponse.json({ success: false, message: "شناسه نقش لازم است" }, { status: 400 });
@@ -190,6 +199,10 @@ export async function POST(request: Request) {
     if (action === "ASSIGN_ROLE" || action === "REMOVE_ROLE") {
       const userId = String(body.userId || "");
       const roleId = String(body.roleId || "");
+
+      if (!access.isSuperAdmin && userId === session.userId) {
+        return NextResponse.json({ success: false, message: "تغییر نقش حساب کاربری خودتان مجاز نیست" }, { status: 403 });
+      }
 
       const staff = await prisma.user.findFirst({
         where: { id: userId, role: "STAFF" },
