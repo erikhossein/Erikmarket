@@ -3,13 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
 
-async function readCouponBody(request: Request): Promise<any | null> {
+async function readCouponBody(request: Request): Promise<Record<string, unknown> | null> {
   const raw = await request.text();
   if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
   try {
     const value: unknown = JSON.parse(raw);
     return value !== null && typeof value === "object" && !Array.isArray(value)
-      ? value as any
+      ? value as Record<string, unknown>
       : null;
   } catch {
     return null;
@@ -104,7 +104,18 @@ export async function PATCH(request: Request) {
     const id = String(body.id || "");
     if (!id) return NextResponse.json({ success: false }, { status: 400 });
 
-    const data: any = {};
+    const data: {
+      code?: string;
+      type?: "PERCENTAGE" | "FIXED";
+      value?: number;
+      usageLimit?: number | null;
+      startsAt?: Date | null;
+      expiresAt?: Date | null;
+      isActive?: boolean;
+    } = {};
+    if (body.code !== undefined && typeof body.code !== "string") {
+      return NextResponse.json({ success: false, message: "کد کوپن معتبر نیست" }, { status: 400 });
+    }
     if (typeof body.code === "string") {
       const code = body.code.trim().toUpperCase();
       if (!/^[A-Z0-9_-]{3,40}$/.test(code)) {
@@ -112,15 +123,41 @@ export async function PATCH(request: Request) {
       }
       data.code = code;
     }
-    if (body.type !== undefined) data.type = body.type;
-    if (body.value !== undefined) data.value = Number(body.value);
-    if (body.usageLimit !== undefined) data.usageLimit = body.usageLimit === null ? null : Number(body.usageLimit);
+    if (body.type !== undefined) {
+      if (body.type !== "PERCENTAGE" && body.type !== "FIXED") {
+        return NextResponse.json({ success: false, message: "نوع کوپن معتبر نیست" }, { status: 400 });
+      }
+      data.type = body.type;
+    }
+    if (body.value !== undefined) {
+      const value = Number(body.value);
+      if (!Number.isFinite(value) || value <= 0 || value > 9_999_999_999.99 ||
+          Math.round(value * 100) !== value * 100) {
+        return NextResponse.json({ success: false, message: "مقدار تخفیف معتبر نیست" }, { status: 400 });
+      }
+      data.value = value;
+    }
+    if (body.usageLimit !== undefined) {
+      const usageLimit = body.usageLimit === null ? null : Number(body.usageLimit);
+      if (usageLimit !== null && (!Number.isInteger(usageLimit) || usageLimit < 1 || usageLimit > 2_147_483_647)) {
+        return NextResponse.json({ success: false, message: "سقف استفاده معتبر نیست" }, { status: 400 });
+      }
+      data.usageLimit = usageLimit;
+    }
+    if (body.isActive !== undefined) {
+      if (typeof body.isActive !== "boolean") {
+        return NextResponse.json({ success: false, message: "وضعیت کوپن معتبر نیست" }, { status: 400 });
+      }
+      data.isActive = body.isActive;
+    }
     if (!isValidOptionalDate(body.startsAt) || !isValidOptionalDate(body.expiresAt)) {
       return NextResponse.json({ success: false, message: "تاریخ اعتبار کوپن معتبر نیست" }, { status: 400 });
     }
     if (body.startsAt !== undefined) data.startsAt = toOptionalDate(body.startsAt);
     if (body.expiresAt !== undefined) data.expiresAt = toOptionalDate(body.expiresAt);
-    if (typeof body.isActive === "boolean") data.isActive = body.isActive;
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json({ success: false, message: "هیچ تغییری برای ذخیره ارسال نشده است" }, { status: 400 });
+    }
 
     const coupon = await prisma.$transaction(async (tx) => {
       const current = await tx.coupon.findUnique({ where: { id } });
