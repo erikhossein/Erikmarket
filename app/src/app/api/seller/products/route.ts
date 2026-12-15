@@ -17,7 +17,7 @@ export async function GET() {
     });
     if (!seller) return jsonError("دسترسی فروشنده تأییدشده لازم است.", 403);
 
-    const products = await prisma.product.findMany({
+    const [products, categories, brands] = await Promise.all([prisma.product.findMany({
       where: { sellerId: seller.id },
       select: {
         id: true, name: true, slug: true, sku: true, price: true,
@@ -29,9 +29,15 @@ export async function GET() {
       },
       orderBy: { updatedAt: "desc" },
       take: 200,
-    });
+    }), prisma.category.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, attributes: { where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, type: true, isRequired: true, options: true } } },
+    }), prisma.brand.findMany({
+      where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true },
+    })]);
 
-    return NextResponse.json({ success: true, products }, {
+    return NextResponse.json({ success: true, products, categories, brands }, {
       headers: { "Cache-Control": "private, no-store, max-age=0" },
     });
   } catch (error) {
