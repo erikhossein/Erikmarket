@@ -113,6 +113,7 @@ export async function PATCH(request: Request) {
           orderNumber: true,
           userId: true,
           status: true,
+          couponId: true,
           items: {
             select: { productId: true, quantity: true, sellerId: true },
           },
