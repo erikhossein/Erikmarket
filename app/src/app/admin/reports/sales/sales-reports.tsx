@@ -6,7 +6,7 @@ type Report = {
   range: { from: string; to: string; days: number };
   summary: { totalOrders: number; deliveredOrders: number; deliveredRevenue: string; pendingOrders: number; cancelledOrders: number; refundedOrders: number };
   statuses: Record<string, number>;
-  daily: Array<{ date: string; orders: number; deliveredOrders: number; deliveredRevenue: string }>;
+  daily: Array<{ date: string; orders: number; deliveredOrders: number }>;
   trendTruncated: boolean;
   trendSampleSize: number;
 };
