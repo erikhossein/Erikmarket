@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
+import { validateProfileInput } from "@/lib/profile-validation.mjs";
 
 export async function PATCH(request: Request) {
   try {
@@ -11,19 +12,9 @@ export async function PATCH(request: Request) {
     const body = await readLimitedJsonObject(request, 8 * 1024);
     if (!body) return NextResponse.json({ error: "اطلاعات ارسالی نامعتبر است." }, { status: 400 });
 
-    const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ") : "";
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-    const phone = typeof body.phone === "string" ? body.phone.replace(/[\s-]/g, "") : "";
-
-    if (name.length < 2 || name.length > 100) {
-      return NextResponse.json({ error: "نام باید بین ۲ تا ۱۰۰ نویسه باشد." }, { status: 400 });
-    }
-    if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
-      return NextResponse.json({ error: "ایمیل معتبر وارد کنید یا آن را خالی بگذارید." }, { status: 400 });
-    }
-    if (phone && !/^09\d{9}$/.test(phone)) {
-      return NextResponse.json({ error: "شماره موبایل باید با ۰۹ شروع شود و ۱۱ رقم باشد." }, { status: 400 });
-    }
+    const validation = validateProfileInput(body);
+    if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: 400 });
+    const { name, email, phone } = validation.data;
 
     const user = await prisma.user.update({
       where: { id: session.userId },
