@@ -39,7 +39,7 @@ export async function GET(request: Request) {
       prisma.order.aggregate({ where: { ...where, status: "DELIVERED" }, _count: { _all: true }, _sum: { totalAmount: true } }),
       prisma.order.findMany({
         where,
-        select: { createdAt: true, status: true, totalAmount: true },
+        select: { createdAt: true, status: true },
         orderBy: { createdAt: "asc" },
         take: TREND_LIMIT,
       }),
