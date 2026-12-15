@@ -98,6 +98,32 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </div>
         </section>
 
+        <section className="mb-6 rounded-2xl border bg-white p-6">
+          <h2 className="mb-4 text-lg font-bold">پیگیری ارسال سفارش</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[
+              { key: "CONFIRMED", label: "تأیید سفارش", done: ["CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED"].includes(order.status) },
+              { key: "SHIPPED", label: "تحویل به شرکت حمل", done: ["SHIPPED", "DELIVERED"].includes(order.status) },
+              { key: "DELIVERED", label: "تحویل به شما", done: order.status === "DELIVERED" },
+            ].map((step) => (
+              <div key={step.key} className={"rounded-xl border p-3 " + (step.done ? "border-emerald-200 bg-emerald-50" : "border-neutral-200 bg-neutral-50")}>
+                <p className={"text-sm font-bold " + (step.done ? "text-emerald-800" : "text-neutral-500")}>{step.done ? "✓ " : "○ "}{step.label}</p>
+                {step.key === "SHIPPED" && order.shippedAt && <p className="mt-1 text-xs text-neutral-500">{new Date(order.shippedAt).toLocaleString("fa-IR")}</p>}
+                {step.key === "DELIVERED" && order.deliveredAt && <p className="mt-1 text-xs text-neutral-500">{new Date(order.deliveredAt).toLocaleString("fa-IR")}</p>}
+              </div>
+            ))}
+          </div>
+          {order.shippingProvider || order.trackingCode ? (
+            <div className="mt-4 rounded-xl bg-neutral-50 p-4 text-sm">
+              {order.shippingProvider && <p><span className="text-neutral-500">شرکت حمل‌ونقل: </span><strong>{order.shippingProvider}</strong></p>}
+              {order.trackingCode && <p className="mt-2"><span className="text-neutral-500">کد رهگیری مرسوله: </span><strong dir="ltr" className="inline-block select-all">{order.trackingCode}</strong></p>}
+              {order.trackingCode && <p className="mt-2 text-xs text-neutral-500">برای پیگیری مرسوله، کد رهگیری را در سامانه شرکت حمل‌ونقل وارد کنید.</p>}
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-neutral-500">اطلاعات شرکت حمل و کد رهگیری پس از ارسال سفارش نمایش داده می‌شود.</p>
+          )}
+        </section>
+
         <section className="rounded-2xl border bg-white p-6">
           <h2 className="mb-5 text-lg font-bold">صورتحساب</h2>
           <div className="space-y-3 text-sm">
