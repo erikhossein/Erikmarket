@@ -52,6 +52,10 @@ export async function GET() {
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
         order: { select: { id: true, orderNumber: true, status: true, totalAmount: true, shippingAmount: true } },
+        sellerNotes: {
+          include: { seller: { select: { id: true, storeName: true } } },
+          orderBy: { updatedAt: "desc" },
+        },
         items: { include: { orderItem: { select: { productName: true, quantity: true, unitPrice: true } } } },
       },
       orderBy: { createdAt: "desc" },
