@@ -32,7 +32,7 @@ export async function GET() {
     await mkdir(directory, { recursive: true });
     const entries = await readdir(directory, { withFileTypes: true });
     const files = await Promise.all(entries
-      .filter(entry => entry.isFile() && /\\.(?:jpg|jpeg|png|webp)$/i.test(entry.name))
+      .filter(entry => entry.isFile() && /\.(?:jpg|jpeg|png|webp)$/i.test(entry.name))
       .map(async entry => {
         const details = await stat(path.join(directory, entry.name));
         return {
