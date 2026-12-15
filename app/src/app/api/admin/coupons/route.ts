@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 async function readCouponBody(request: Request): Promise<Record<string, unknown> | null> {
   const raw = await request.text();
@@ -35,8 +36,9 @@ export async function GET() {
       orderBy: { createdAt: "desc" }
     });
     return NextResponse.json({ success: true, coupons }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
-  } catch {
-    return NextResponse.json({ success: false }, { status: 403 });
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت کوپن‌ها ناموفق بود" }, { status });
   }
 }
 
@@ -90,8 +92,10 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ success: true, coupon });
-  } catch {
-    return NextResponse.json({ success: false, message: "ساخت کوپن ناموفق بود؛ کد تکراری نباشد" }, { status: 400 });
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
+    const message = status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه ساخت کوپن را ندارید" : status === 409 ? "کد کوپن تکراری است یا عملیات هم‌زمان تداخل دارد" : "ساخت کوپن ناموفق بود";
+    return NextResponse.json({ success: false, message }, { status });
   }
 }
 
@@ -199,7 +203,9 @@ export async function PATCH(request: Request) {
     if (error instanceof Error && error.message === "INVALID_COUPON") {
       return NextResponse.json({ success: false, message: "مقادیر کوپن معتبر نیست" }, { status: 400 });
     }
-    return NextResponse.json({ success: false, message: "ویرایش کوپن ناموفق بود" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    const message = status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه ویرایش کوپن را ندارید" : status === 409 ? "تغییر هم‌زمان رخ داده است؛ دوباره تلاش کنید" : "ویرایش کوپن ناموفق بود";
+    return NextResponse.json({ success: false, message }, { status });
   }
 }
 
@@ -238,6 +244,8 @@ export async function DELETE(request: Request) {
     if (error instanceof Error && error.message === "COUPON_ALREADY_USED") {
       return NextResponse.json({ success: false, message: "کوپن استفاده‌شده قابل حذف نیست؛ آن را غیرفعال کنید" }, { status: 409 });
     }
-    return NextResponse.json({ success: false, message: "حذف کوپن ناموفق بود" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    const message = status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه حذف کوپن را ندارید" : status === 409 ? "تغییر هم‌زمان رخ داده است؛ دوباره تلاش کنید" : "حذف کوپن ناموفق بود";
+    return NextResponse.json({ success: false, message }, { status });
   }
 }
