@@ -39,6 +39,13 @@ test("allows order confirmation for successful payments or non-provider payment 
   assert.equal(blocksOrderConfirmation([]), false);
 });
 
+test("blocks confirmation when a successful payment coexists with another unresolved provider attempt", () => {
+  assert.equal(blocksOrderConfirmation([
+    { status: "SUCCESS", gateway: "ZIBAL" },
+    { status: "PENDING", gateway: "TOROBPAY" },
+  ]), true);
+});
+
 test("blocks order confirmation when payment data is malformed", () => {
   assert.equal(blocksOrderConfirmation(null), true);
 });
