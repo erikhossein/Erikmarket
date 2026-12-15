@@ -117,6 +117,7 @@ model User {
   favorites          Favorite[]
   stockMovements     StockMovement[]
   returnRequests     ReturnRequest[]
+  productReviews     ProductReview[]
 }
 
 model SellerProfile {
@@ -201,6 +202,7 @@ model Product {
   revisions  ProductRevision[]
   orderItems OrderItem[]
   favorites  Favorite[]
+  reviews    ProductReview[]
 
   attributeValues ProductAttributeValue[]
   images          ProductImage[]
@@ -628,4 +630,22 @@ model StockMovement {
   @@index([productId, createdAt])
   @@index([actorId, createdAt])
   @@index([type, createdAt])
+}
+
+model ProductReview {
+  id          String   @id @default(cuid())
+  productId   String
+  userId      String
+  rating      Int
+  title       String?
+  comment     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId])
+  @@index([productId, createdAt])
+  @@index([userId, createdAt])
 }
