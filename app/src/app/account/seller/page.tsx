@@ -8,6 +8,7 @@ type SellerOrder = {
   orderNumber: string;
   status: string;
   sellerCanManage: boolean;
+  sellerShipment?: { status: "PROCESSING" | "SHIPPED" | "DELIVERED" } | null;
   createdAt: string;
   items: Array<{ productName: string; quantity: number; sellerAmount: string | number }>;
 };
@@ -65,7 +66,7 @@ export default function SellerDashboardPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const needsAction = orders.filter((order) => order.sellerCanManage && ["CONFIRMED", "PROCESSING"].includes(order.status)).length;
+  const needsAction = orders.filter((order) => order.sellerCanManage && (!order.sellerShipment || order.sellerShipment.status === "PROCESSING")).length;
   const delivered = orders.filter((order) => order.status === "DELIVERED").length;
 
   return (
@@ -130,6 +131,12 @@ export default function SellerDashboardPage() {
                 <h2 className="mt-3 text-lg font-black">پرسش‌های محصولات</h2>
                 <p className="mt-2 text-sm leading-7 text-slate-500">مشاهده پرسش خریداران و ارسال پاسخ از پنل فروشنده</p>
                 <span className="mt-4 inline-block text-sm font-bold text-rose-700">مدیریت پرسش‌ها ←</span>
+              </Link>
+              <Link href="/account/seller-settings" className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-rose-300 sm:p-6">
+                <div className="text-2xl">⚙️</div>
+                <h2 className="mt-3 text-lg font-black">تنظیمات فروشگاه</h2>
+                <p className="mt-2 text-sm leading-7 text-slate-500">ویرایش نام، نشانی عمومی و معرفی فروشگاه</p>
+                <span className="mt-4 inline-block text-sm font-bold text-rose-700">تنظیم فروشگاه ←</span>
               </Link>
             </section>
 

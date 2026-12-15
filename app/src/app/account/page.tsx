@@ -180,6 +180,9 @@ export default function AccountPage() {
                 <Link href="/account/seller-questions" className="nav-item">
                   <span className="nav-icon">💬</span> پرسش‌های محصولات
                 </Link>
+                <Link href="/account/seller-settings" className="nav-item">
+                  <span className="nav-icon">⚙️</span> تنظیمات فروشگاه
+                </Link>
               </>
             )}
             {menu.map((item) => item.href ? (

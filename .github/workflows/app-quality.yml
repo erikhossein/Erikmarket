@@ -13,17 +13,14 @@ on:
       - feature/seller-order-fulfillment
       - feature/seller-payout-bank-details
       - feature/seller-question-center
-      - feature/seller-order-fulfillment
-      - feature/seller-payout-bank-details
-      - feature/seller-question-center
       - feature/seller-application-flow
+      - feature/seller-store-settings
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
       - test/auth-input-validation
       - test/auth-request-body-validation
       - test/auth-route-http-integration
-      - feature/seller-product-management
   pull_request:
     branches:
       - main
@@ -31,6 +28,12 @@ on:
       - chore/eriksport-branding
       - design/eriksport-premium-storefront
       - fix/product-review-concurrency
+      - feature/product-reviews
+      - feature/seller-product-management
+      - feature/seller-order-fulfillment
+      - feature/seller-payout-bank-details
+      - feature/seller-question-center
+      - feature/seller-application-flow
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres

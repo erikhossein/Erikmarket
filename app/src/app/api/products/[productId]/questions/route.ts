@@ -92,6 +92,7 @@ export async function PATCH(request: Request, { params }: Context) {
     if (!updated) return NextResponse.json({ error: "پرسش پیدا نشده، متعلق به فروشگاه شما نیست یا قبلاً پاسخ داده شده است." }, { status: 409 });
     return NextResponse.json({ success: true, question: updated });
   } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2034") return NextResponse.json({ error: "پرسش هم‌زمان پاسخ داده شده است؛ دوباره فهرست را تازه‌سازی کنید." }, { status: 409 });
     console.error("PRODUCT_QUESTIONS_PATCH:", error);
     return NextResponse.json({ error: "ثبت پاسخ ناموفق بود." }, { status: 500 });
   }

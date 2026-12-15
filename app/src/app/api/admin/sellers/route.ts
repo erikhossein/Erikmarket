@@ -210,6 +210,15 @@ export async function PATCH(request: Request) {
         }
       });
 
+      await tx.notification.create({
+        data: {
+          userId: seller.userId,
+          title: newStatus === "APPROVED" ? "درخواست فروشندگی تأیید شد" : newStatus === "REJECTED" ? "درخواست فروشندگی نیازمند اصلاح است" : newStatus === "SUSPENDED" ? "دسترسی فروشگاه تعلیق شد" : "وضعیت درخواست فروشندگی تغییر کرد",
+          body: newStatus === "REJECTED" && reason ? "دلیل رد درخواست: " + reason : "وضعیت فروشگاه «" + seller.storeName + "» به‌روزرسانی شد.",
+          href: newStatus === "APPROVED" ? "/account/seller" : "/account/seller-application",
+        },
+      });
+
       return result;
     });
 
