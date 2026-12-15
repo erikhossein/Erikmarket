@@ -102,6 +102,36 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </div>
         </section>
 
+
+        {order.shippingAddress && (
+          <section aria-labelledby="delivery-address-heading" className="mb-6 rounded-2xl border bg-white p-6">
+            <h2 id="delivery-address-heading" className="mb-4 text-lg font-bold">نشانی تحویل سفارش</h2>
+            <div className="grid gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <span className="text-gray-500">تحویل‌گیرنده: </span>
+                <strong>{order.shippingAddress.recipient}</strong>
+              </div>
+              <div>
+                <span className="text-gray-500">شماره تماس: </span>
+                <strong dir="ltr" className="inline-block">{order.shippingAddress.phone}</strong>
+              </div>
+              <div>
+                <span className="text-gray-500">استان و شهر: </span>
+                <strong>{order.shippingAddress.province}، {order.shippingAddress.city}</strong>
+              </div>
+              {order.shippingAddress.postalCode && (
+                <div>
+                  <span className="text-gray-500">کد پستی: </span>
+                  <strong dir="ltr" className="inline-block">{order.shippingAddress.postalCode}</strong>
+                </div>
+              )}
+            </div>
+            <p className="mt-4 rounded-xl bg-neutral-50 p-4 text-sm leading-7 text-gray-700">
+              <span className="font-bold">نشانی کامل: </span>{order.shippingAddress.addressLine}
+            </p>
+          </section>
+        )}
+
         {order.sellerShipments.length > 0 && (
           <section className="mb-6 rounded-2xl border bg-white p-6">
             <h2 className="mb-4 text-lg font-bold">مرسوله‌های فروشگاه‌ها</h2>

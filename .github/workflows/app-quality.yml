@@ -24,6 +24,7 @@ on:
       - feature/customer-profile-editing
       - feature/admin-notification-center
       - feature/customer-order-detail-navigation
+      - feature/customer-order-delivery-address
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
