@@ -20,6 +20,7 @@ on:
       - feature/seller-performance-dashboard
       - feature/seller-review-responses
       - feature/seller-return-clarifications
+      - feature/support-team-notifications
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -45,6 +46,7 @@ on:
       - feature/seller-performance-dashboard
       - feature/seller-review-responses
       - feature/seller-return-clarifications
+      - feature/support-team-notifications
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
