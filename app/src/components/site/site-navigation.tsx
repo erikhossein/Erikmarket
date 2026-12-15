@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import NotificationBell from "./notification-bell";
 
 export default async function SiteNavigation() {
   const [menu, appearance] = await Promise.all([
@@ -33,6 +34,7 @@ export default async function SiteNavigation() {
           </form>
 
           <div className="mr-auto flex shrink-0 items-center gap-2">
+            <NotificationBell />
             <Link href="/account" aria-label="حساب کاربری" className="flex h-10 items-center gap-2 rounded-full border border-neutral-200 px-3 text-xs font-bold text-neutral-700 transition hover:border-neutral-950 hover:text-neutral-950">
               <span className="text-base" aria-hidden>♙</span><span className="hidden sm:inline">حساب من</span>
             </Link>

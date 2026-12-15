@@ -15,9 +15,36 @@ export async function GET() {
     }
 
     const favorites = await prisma.favorite.findMany({
-      where: { userId: session.userId },
-      include: { product: true },
+      where: {
+        userId: session.userId,
+        product: {
+          status: "APPROVED",
+          stock: { gt: 0 },
+          price: { gt: 0 },
+          seller: { status: "APPROVED", user: { status: "ACTIVE" } },
+          category: { isActive: true },
+        },
+      },
+      select: {
+        id: true,
+        productId: true,
+        createdAt: true,
+        product: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            price: true,
+            images: {
+              orderBy: { sortOrder: "asc" },
+              take: 1,
+              select: { url: true, altText: true },
+            },
+          },
+        },
+      },
       orderBy: { createdAt: "desc" },
+      take: 100,
     });
 
     return NextResponse.json({ favorites }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
@@ -52,8 +79,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const product = await prisma.product.findUnique({
-      where: { id: productId },
+    const product = await prisma.product.findFirst({
+      where: {
+        id: productId,
+        status: "APPROVED",
+        stock: { gt: 0 },
+        price: { gt: 0 },
+        seller: { status: "APPROVED", user: { status: "ACTIVE" } },
+        category: { isActive: true },
+      },
       select: { id: true },
     });
 

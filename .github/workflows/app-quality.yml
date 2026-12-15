@@ -8,6 +8,7 @@ on:
       - chore/eriksport-branding
       - design/eriksport-premium-storefront
       - fix/product-review-concurrency
+      - feature/product-reviews
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -26,6 +27,7 @@ on:
       - test/auth-rate-limit-postgres
       - test/auth-input-validation
       - test/auth-request-body-validation
+      - test/auth-route-http-integration
 
 permissions:
   contents: read

@@ -3,6 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import AddToCart from "./add-to-cart";
+import ProductReviews from "./product-reviews";
+import ProductQuestions from "./product-questions";
+import CompareButton from "./compare-button";
+import FavoriteButton from "./favorite-button";
+import RecentlyViewedTracker from "./recently-viewed-tracker";
 import SiteNavigation from "@/components/site/site-navigation";
 import SiteFooter from "@/components/site/site-footer";
 
@@ -22,7 +27,7 @@ async function getProduct(slug: string) {
       category: true,
       brand: true,
       images: { orderBy: { sortOrder: "asc" } },
-      seller: { select: { storeName: true } },
+      seller: { select: { storeName: true, slug: true } },
       attributeValues: { include: { attribute: true } },
     },
   });
@@ -77,6 +82,7 @@ export default async function ProductPage({ params }: Props) {
   return (
     <main dir="rtl" className="min-h-screen bg-[#ffffff] text-[#171717]">
       <SiteNavigation />
+      <RecentlyViewedTracker productId={product.id} />
       <div className="px-4 py-8 sm:px-6 sm:py-12">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
           "@context": "https://schema.org",
@@ -129,7 +135,7 @@ export default async function ProductPage({ params }: Props) {
               </div>
               <div className="mt-5 flex flex-wrap gap-3 text-xs text-[#666666]">
                 <span className="rounded-full bg-[#f5f5f5] px-4 py-2">موجود در انبار: {product.stock} عدد</span>
-                <span className="rounded-full bg-[#f5f5f5] px-4 py-2">فروشنده: {product.seller.storeName}</span>
+                <Link href={`/stores/${product.seller.slug}`} className="rounded-full bg-[#f5f5f5] px-4 py-2 transition hover:bg-rose-50 hover:text-rose-700">فروشگاه: {product.seller.storeName}</Link>
               </div>
 
               {product.description && (
@@ -153,11 +159,15 @@ export default async function ProductPage({ params }: Props) {
               )}
               <div className="mt-8">
                 <AddToCart product={{ id: product.id, name: product.name, slug: product.slug, price: Number(product.price), image: product.images[0]?.url || "", stock: product.stock }} />
+                <FavoriteButton productId={product.id} />
+                <CompareButton slug={product.slug} />
               </div>
             </section>
           </div>
         </div>
       </div>
+      <ProductReviews productId={product.id} />
+      <ProductQuestions productId={product.id} />
       <SiteFooter />
     </main>
   );

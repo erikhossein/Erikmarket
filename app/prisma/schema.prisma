@@ -61,6 +61,13 @@ enum ReturnRequestStatus {
   REFUNDED
 }
 
+enum SupportTicketStatus {
+  OPEN
+  WAITING_CUSTOMER
+  RESOLVED
+  CLOSED
+}
+
 enum PaymentStatus {
   PENDING
   SUCCESS
@@ -117,6 +124,11 @@ model User {
   favorites          Favorite[]
   stockMovements     StockMovement[]
   returnRequests     ReturnRequest[]
+  productReviews     ProductReview[]
+  productQuestions   ProductQuestion[]
+  supportTickets     SupportTicket[]
+  supportMessages    SupportMessage[]
+  notifications      Notification[]
 }
 
 model SellerProfile {
@@ -134,6 +146,7 @@ model SellerProfile {
 
   user       User           @relation(fields: [userId], references: [id])
   products   Product[]
+  answeredQuestions ProductQuestion[]
   orderItems OrderItem[]
   payouts    SellerPayout[]
   refunds    SellerRefund[]
@@ -201,6 +214,8 @@ model Product {
   revisions  ProductRevision[]
   orderItems OrderItem[]
   favorites  Favorite[]
+  reviews    ProductReview[]
+  productQuestions ProductQuestion[]
 
   attributeValues ProductAttributeValue[]
   images          ProductImage[]
@@ -628,4 +643,85 @@ model StockMovement {
   @@index([productId, createdAt])
   @@index([actorId, createdAt])
   @@index([type, createdAt])
+}
+
+model ProductReview {
+  id          String   @id @default(cuid())
+  productId   String
+  userId      String
+  rating      Int
+  title       String?
+  comment     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId])
+  @@index([productId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model ProductQuestion {
+  id          String   @id @default(cuid())
+  productId   String
+  userId      String
+  sellerId    String
+  question    String
+  answer      String?
+  answeredAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seller  SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+  @@index([sellerId, answeredAt])
+  @@index([userId, createdAt])
+}
+
+model SupportTicket {
+  id        String               @id @default(cuid())
+  userId    String
+  subject   String
+  status    SupportTicketStatus  @default(OPEN)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages SupportMessage[]
+
+  @@index([userId, updatedAt])
+  @@index([status, updatedAt])
+}
+
+model SupportMessage {
+  id        String   @id @default(cuid())
+  ticketId  String
+  authorId  String
+  body      String
+  isStaff   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
 }

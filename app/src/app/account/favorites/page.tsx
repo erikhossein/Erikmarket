@@ -13,8 +13,8 @@ type Favorite = {
     title?: string;
     slug?: string;
     price?: number | string;
-    images?: string[];
-    image?: string;
+    images?: { url: string; altText?: string | null }[];
+
   };
 };
 
@@ -184,9 +184,8 @@ export default function FavoritesPage() {
             const product = favorite.product;
             const name =
               product.name || product.title || "محصول Eriksport";
-            const image =
-              product.image ||
-              (Array.isArray(product.images) ? product.images[0] : "");
+            const image = product.images?.[0]?.url || "";
+            const imageAlt = product.images?.[0]?.altText || name;
 
             return (
               <article
@@ -210,7 +209,7 @@ export default function FavoritesPage() {
                   {image ? (
                     <img
                       src={image}
-                      alt={name}
+                      alt={imageAlt}
                       style={{
                         width: "100%",
                         height: "100%",

@@ -4,11 +4,11 @@ import { prisma } from "@/lib/prisma";
 import SiteNavigation from "@/components/site/site-navigation";
 import SiteFooter from "@/components/site/site-footer";
 
-type ProductsPageProps = { searchParams: Promise<{ search?: string; categoryId?: string; brandId?: string }> };
+type ProductsPageProps = { searchParams: Promise<{ search?: string; categoryId?: string; brandId?: string; minPrice?: string; maxPrice?: string; sort?: string; page?: string }> };
 
 export async function generateMetadata({ searchParams }: ProductsPageProps): Promise<Metadata> {
   const params = await searchParams;
-  const hasFilters = Boolean(params.search?.trim() || params.categoryId || params.brandId);
+  const hasFilters = Boolean(params.search?.trim() || params.categoryId || params.brandId || params.minPrice || params.maxPrice || (params.sort && params.sort !== "newest") || (params.page && params.page !== "1"));
   return {
     title: hasFilters ? "نتایج جستجو و محصولات" : "فروشگاه محصولات",
     description: "مشاهده و خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک در فروشگاه Eriksport.",
@@ -23,33 +23,53 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const search = params.search?.trim() || "";
   const categoryId = params.categoryId || "";
   const brandId = params.brandId || "";
-  const productsUrl = (nextCategoryId: string, nextBrandId: string) => {
+  const parsePrice = (value?: string) => {
+    if (!value || !/^[0-9]{1,12}$/.test(value)) return undefined;
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
+  };
+  const minPrice = parsePrice(params.minPrice);
+  const maxPrice = parsePrice(params.maxPrice);
+  const validPriceRange = minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice;
+  const sort = ["newest", "price-asc", "price-desc"].includes(params.sort || "") ? params.sort || "newest" : "newest";
+  const pageSize = 24;
+  const requestedPage = Number.parseInt(params.page || "1", 10);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 100000) : 1;
+  const orderBy = sort === "price-asc" ? [{ price: "asc" as const }, { createdAt: "desc" as const }] : sort === "price-desc" ? [{ price: "desc" as const }, { createdAt: "desc" as const }] : [{ createdAt: "desc" as const }];
+  const productsUrl = (nextCategoryId: string, nextBrandId: string, nextPage = 1) => {
     const query = new URLSearchParams();
     if (search) query.set("search", search);
     if (nextCategoryId) query.set("categoryId", nextCategoryId);
     if (nextBrandId) query.set("brandId", nextBrandId);
+    if (minPrice !== undefined) query.set("minPrice", String(minPrice));
+    if (maxPrice !== undefined) query.set("maxPrice", String(maxPrice));
+    if (sort !== "newest") query.set("sort", sort);
+    if (nextPage > 1) query.set("page", String(nextPage));
     const value = query.toString();
     return value ? `/products?${value}` : "/products";
   };
 
-  const [products, brands, categories] = await Promise.all([
+  const productWhere = {
+    status: "APPROVED" as const, stock: { gt: 0 },
+    seller: { status: "APPROVED" as const, user: { status: "ACTIVE" as const } },
+    category: { isActive: true },
+    ...(categoryId ? { categoryId } : {}),
+    ...(brandId ? { brandId, brand: { isActive: true } } : {}),
+    ...(validPriceRange ? { price: { gt: 0, ...(minPrice !== undefined ? { gte: minPrice } : {}), ...(maxPrice !== undefined ? { lte: maxPrice } : {}) } } : { id: "__invalid_price_range__" }),
+    ...(search ? { OR: [
+      { name: { contains: search, mode: "insensitive" as const } },
+      { description: { contains: search, mode: "insensitive" as const } },
+      { sku: { contains: search, mode: "insensitive" as const } },
+      { brand: { is: { name: { contains: search, mode: "insensitive" as const } } } },
+    ] } : {}),
+  };
+  const [products, totalProducts, brands, categories] = await Promise.all([
     prisma.product.findMany({
-      where: {
-        status: "APPROVED", stock: { gt: 0 },
-        seller: { status: "APPROVED", user: { status: "ACTIVE" } },
-        category: { isActive: true },
-        ...(categoryId ? { categoryId } : {}),
-        ...(brandId ? { brandId, brand: { isActive: true } } : {}),
-        ...(search ? { OR: [
-          { name: { contains: search, mode: "insensitive" } },
-          { description: { contains: search, mode: "insensitive" } },
-          { sku: { contains: search, mode: "insensitive" } },
-          { brand: { is: { name: { contains: search, mode: "insensitive" } } } },
-        ] } : {}),
-      },
+      where: productWhere,
       include: { category: true, brand: true, images: { orderBy: { sortOrder: "asc" } } },
-      orderBy: { createdAt: "desc" }, take: 100,
+      orderBy, skip: (page - 1) * pageSize, take: pageSize,
     }),
+    prisma.product.count({ where: productWhere }),
     prisma.brand.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
     prisma.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
   ]);
@@ -84,14 +104,46 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                 {brands.map(brand => <Link key={brand.id} href={productsUrl(categoryId, brand.id)} className={`block rounded-xl px-3 py-2.5 text-sm ${brandId === brand.id ? "bg-[#f5f5f5] font-bold text-[#171717]" : "text-[#666666] hover:bg-[#fafafa]"}`}>{brand.name}</Link>)}
               </div>
             </div>
+            <div className="mt-7 border-t border-[#eeeeee] pt-6">
+              <h2 className="font-black">محدوده قیمت (تومان)</h2>
+              <form action="/products" method="get" className="mt-3 grid grid-cols-2 gap-2">
+                {search && <input type="hidden" name="search" value={search} />}
+                {categoryId && <input type="hidden" name="categoryId" value={categoryId} />}
+                {brandId && <input type="hidden" name="brandId" value={brandId} />}
+                {sort !== "newest" && <input type="hidden" name="sort" value={sort} />}
+                <label className="col-span-2 text-xs text-[#737373]" htmlFor="min-price">حداقل قیمت</label>
+                <input id="min-price" name="minPrice" inputMode="numeric" pattern="[0-9]*" defaultValue={minPrice === undefined ? "" : String(minPrice)} placeholder="از" className="min-w-0 rounded-xl border border-[#e5e5e5] px-3 py-2.5 text-sm" />
+                <label className="col-span-2 text-xs text-[#737373]" htmlFor="max-price">حداکثر قیمت</label>
+                <input id="max-price" name="maxPrice" inputMode="numeric" pattern="[0-9]*" defaultValue={maxPrice === undefined ? "" : String(maxPrice)} placeholder="تا" className="min-w-0 rounded-xl border border-[#e5e5e5] px-3 py-2.5 text-sm" />
+                <button className="col-span-2 rounded-xl bg-[#171717] px-3 py-2.5 text-xs font-bold text-white">اعمال محدوده قیمت</button>
+              </form>
+              {!validPriceRange && <p className="mt-2 text-xs text-[#e11d48]">حداقل قیمت نباید از حداکثر بیشتر باشد.</p>}
+            </div>
           </aside>
 
           <section aria-label="فهرست محصولات" className="min-w-0">
             <div className="mb-5 flex min-w-0 flex-wrap items-center justify-between gap-3">
-              <div><h2 className="text-xl font-black">{search ? `نتایج «${search}»` : "همه محصولات"}</h2><p className="mt-1 text-xs text-[#737373]">{products.length.toLocaleString("fa-IR")} محصول پیدا شد</p></div>
-              {(search || categoryId || brandId) ? <Link href="/products" className="text-xs font-bold text-[#e11d48]">حذف فیلترها</Link> : null}
+              <div><h2 className="text-xl font-black">{search ? `نتایج «${search}»` : "همه محصولات"}</h2><p className="mt-1 text-xs text-[#737373]">{totalProducts.toLocaleString("fa-IR")} محصول پیدا شد · صفحه {page.toLocaleString("fa-IR")} از {Math.max(1, Math.ceil(totalProducts / pageSize)).toLocaleString("fa-IR")}</p></div>
+              <div className="flex flex-wrap items-center gap-3">
+                <form action="/products" method="get" className="flex items-center gap-2 text-xs">
+                  {search && <input type="hidden" name="search" value={search} />}
+                  {categoryId && <input type="hidden" name="categoryId" value={categoryId} />}
+                  {brandId && <input type="hidden" name="brandId" value={brandId} />}
+                  {minPrice !== undefined && <input type="hidden" name="minPrice" value={String(minPrice)} />}
+                  {maxPrice !== undefined && <input type="hidden" name="maxPrice" value={String(maxPrice)} />}
+                  <label htmlFor="product-sort" className="text-[#737373]">مرتب‌سازی:</label>
+                  <select id="product-sort" name="sort" defaultValue={sort} className="max-w-40 rounded-xl border border-[#e5e5e5] bg-white px-3 py-2.5 font-bold text-[#333]">
+                    <option value="newest">جدیدترین</option>
+                    <option value="price-asc">ارزان‌ترین</option>
+                    <option value="price-desc">گران‌ترین</option>
+                  </select>
+                  <button className="rounded-xl bg-[#171717] px-3 py-2.5 font-bold text-white">اعمال</button>
+                </form>
+                {(search || categoryId || brandId || minPrice !== undefined || maxPrice !== undefined || sort !== "newest") ? <Link href="/products" className="text-xs font-bold text-[#e11d48]">حذف فیلترها</Link> : null}
+              </div>
             </div>
             {products.length ? (
+              <>
               <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 xl:grid-cols-4">
                 {products.map(product => (
                   <Link key={product.id} href={`/products/${product.slug}`} className="product-card min-w-0 overflow-hidden rounded-3xl border border-[#e7e7e7] bg-white">
@@ -104,6 +156,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                   </Link>
                 ))}
               </div>
+              {totalProducts > pageSize ? (
+                <nav aria-label="صفحه‌بندی محصولات" className="mt-8 flex flex-wrap items-center justify-center gap-2">
+                  {page > 1 ? <Link rel="prev" href={productsUrl(categoryId, brandId, page - 1)} className="rounded-xl border border-[#e5e5e5] bg-white px-4 py-2.5 text-sm font-bold hover:border-[#171717]">صفحه قبل</Link> : null}
+                  <span className="px-3 text-xs text-[#737373]">صفحه {page.toLocaleString("fa-IR")} از {Math.ceil(totalProducts / pageSize).toLocaleString("fa-IR")}</span>
+                  {page < Math.ceil(totalProducts / pageSize) ? <Link rel="next" href={productsUrl(categoryId, brandId, page + 1)} className="rounded-xl border border-[#e5e5e5] bg-white px-4 py-2.5 text-sm font-bold hover:border-[#171717]">صفحه بعد</Link> : null}
+                </nav>
+              ) : null}
+              </>
             ) : (
               <div className="rounded-3xl border border-dashed border-[#e5e5e5] bg-white px-6 py-16 text-center">
                 <span className="text-4xl text-[#aab2a8]">⌕</span><h3 className="mt-4 font-black">محصولی پیدا نشد</h3><p className="mt-2 text-sm text-[#737373]">عبارت جستجو یا فیلترها را تغییر بده و دوباره امتحان کن.</p><Link href="/products" className="mt-5 inline-flex rounded-full bg-[#171717] px-6 py-3 text-xs font-bold text-white">نمایش همه محصولات</Link>

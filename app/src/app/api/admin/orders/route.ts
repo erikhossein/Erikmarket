@@ -107,9 +107,10 @@ export async function PATCH(request: Request) {
         select: {
           id: true,
           orderNumber: true,
+          userId: true,
           status: true,
           items: {
-            select: { productId: true, quantity: true },
+            select: { productId: true, quantity: true, sellerId: true },
           },
           payments: {
             select: { id: true, status: true, gateway: true, referenceId: true },
@@ -190,6 +191,40 @@ export async function PATCH(request: Request) {
       const order = await tx.order.findUniqueOrThrow({
         where: { id: orderId },
       });
+
+      const statusLabels: Record<string, string> = {
+        CONFIRMED: "سفارش شما تأیید شد",
+        PROCESSING: "سفارش شما در حال آماده‌سازی است",
+        SHIPPED: "سفارش شما ارسال شد",
+        DELIVERED: "سفارش شما تحویل داده شد",
+        CANCELLED: "سفارش شما لغو شد",
+      };
+      await tx.notification.create({
+        data: {
+          userId: current.userId,
+          title: statusLabels[newStatus] || "وضعیت سفارش به‌روزرسانی شد",
+          body: "وضعیت سفارش " + current.orderNumber + " تغییر کرد.",
+          href: "/account/orders",
+        },
+      });
+
+      const sellerIds = [...new Set(current.items.map((item) => item.sellerId).filter((id): id is string => Boolean(id)))];
+      if (sellerIds.length > 0) {
+        const sellers = await tx.sellerProfile.findMany({
+          where: { id: { in: sellerIds } },
+          select: { userId: true },
+        });
+        for (const seller of sellers) {
+          await tx.notification.create({
+            data: {
+              userId: seller.userId,
+              title: "وضعیت یکی از سفارش‌های فروشگاه تغییر کرد",
+              body: "وضعیت سفارش " + current.orderNumber + " به‌روزرسانی شد.",
+              href: "/account/seller-orders",
+            },
+          });
+        }
+      }
 
       await tx.adminLog.create({
         data: {
