@@ -213,25 +213,41 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, message: "کارمند یا نقش معتبر نیست" }, { status: 404 });
       }
 
-      if (action === "ASSIGN_ROLE") {
-        await prisma.userStaffRole.upsert({
-          where: { userId_roleId: { userId, roleId } },
-          update: {},
-          create: { userId, roleId }
-        });
-      } else {
-        await prisma.userStaffRole.deleteMany({
-          where: { userId, roleId }
-        });
-      }
+      await prisma.$transaction(async tx => {
+        if (action === "ASSIGN_ROLE") {
+          const role = await tx.staffRole.findUnique({
+            where: { id: roleId },
+            include: { permissions: { include: { permission: { select: { key: true } } } } }
+          });
+          if (!role) throw new Error("ROLE_NOT_FOUND");
 
-      await logRoleAction(
-        session.userId,
-        action === "ASSIGN_ROLE" ? "ROLE_ASSIGNED" : "ROLE_REMOVED",
-        "STAFF",
-        userId,
-        { roleId }
-      );
+          const restrictedKeys = new Set(["staff.manage", "settings.manage"]);
+          const hasRestrictedPermission = role.permissions.some(item =>
+            restrictedKeys.has(item.permission.key)
+          );
+          if (!access.isSuperAdmin && hasRestrictedPermission) {
+            throw new Error("RESTRICTED_ROLE_ASSIGNMENT");
+          }
+
+          await tx.userStaffRole.upsert({
+            where: { userId_roleId: { userId, roleId } },
+            update: {},
+            create: { userId, roleId }
+          });
+        } else {
+          await tx.userStaffRole.deleteMany({ where: { userId, roleId } });
+        }
+
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: action === "ASSIGN_ROLE" ? "ROLE_ASSIGNED" : "ROLE_REMOVED",
+            targetType: "STAFF",
+            targetId: userId,
+            details: { roleId }
+          }
+        });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       return NextResponse.json({ success: true });
     }
 
@@ -240,6 +256,18 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   } catch (error) {
+    if (error instanceof Error && error.message === "RESTRICTED_ROLE_ASSIGNMENT") {
+      return NextResponse.json(
+        { success: false, message: "اختصاص نقشی با دسترسی‌های حساس فقط توسط سوپر ادمین مجاز است" },
+        { status: 403 }
+      );
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return NextResponse.json(
+        { success: false, message: "اطلاعات هم‌زمان تغییر کرده است؛ دوباره تلاش کنید" },
+        { status: 409 }
+      );
+    }
     console.error("ROLE API ERROR:", error);
     return NextResponse.json(
       { success: false, message: "عملیات انجام نشد؛ اطلاعات را بررسی کن" },
