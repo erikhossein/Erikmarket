@@ -7,7 +7,9 @@ export function validateReturnItemSelection(input, orderItems, existingRequests 
   }
   const alreadyRequested = new Map();
   for (const request of existingRequests) {
-    if (!request || request.status === "REJECTED" || !Array.isArray(request.items)) continue;
+    if (!request) return null;
+    if (request.status === "REJECTED") continue;
+    if (!Array.isArray(request.items)) return null;
     for (const item of request.items) {
       if (!item || typeof item.orderItemId !== "string" || !Number.isSafeInteger(item.quantity) || item.quantity < 1) return null;
       alreadyRequested.set(item.orderItemId, (alreadyRequested.get(item.orderItemId) ?? 0) + item.quantity);
