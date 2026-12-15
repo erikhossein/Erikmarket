@@ -8,7 +8,7 @@ type ProductsPageProps = { searchParams: Promise<{ search?: string; categoryId?:
 
 export async function generateMetadata({ searchParams }: ProductsPageProps): Promise<Metadata> {
   const params = await searchParams;
-  const hasFilters = Boolean(params.search?.trim() || params.categoryId || params.brandId || (params.sort && params.sort !== "newest"));
+  const hasFilters = Boolean(params.search?.trim() || params.categoryId || params.brandId || (params.sort && params.sort !== "newest") || (params.page && params.page !== "1"));
   return {
     title: hasFilters ? "نتایج جستجو و محصولات" : "فروشگاه محصولات",
     description: "مشاهده و خرید آنلاین محصولات آرایشی و بهداشتی، کفش و پوشاک در فروشگاه Eriksport.",
