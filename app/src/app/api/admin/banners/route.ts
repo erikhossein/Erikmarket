@@ -37,7 +37,6 @@ export async function POST(request: Request) {
     if (!session) throw new Error("UNAUTHORIZED");
 
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const action = String(body.action || (body.id ? "UPDATE" : "CREATE"));
 
@@ -74,18 +73,20 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, message: "پایان نمایش باید بعد از شروع باشد" }, { status: 400 });
       }
 
-      const banner = action === "CREATE"
-        ? await prisma.siteBanner.create({ data })
-        : await prisma.siteBanner.update({ where: { id }, data });
-
-      await prisma.adminLog.create({
-        data: {
-          actorId: session.userId,
-          action: `BANNER_${action}`,
-          targetType: "SITE_BANNER",
-          targetId: banner.id,
-          details: { title: banner.title, position: banner.position }
-        }
+      const banner = await prisma.$transaction(async tx => {
+        const saved = action === "CREATE"
+          ? await tx.siteBanner.create({ data })
+          : await tx.siteBanner.update({ where: { id }, data });
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: `BANNER_${action}`,
+            targetType: "SITE_BANNER",
+            targetId: saved.id,
+            details: { title: saved.title, position: saved.position }
+          }
+        });
+        return saved;
       });
 
       return NextResponse.json({ success: true, banner });
@@ -95,14 +96,16 @@ export async function POST(request: Request) {
       const id = String(body.id || "");
       if (!id) return NextResponse.json({ success: false, message: "شناسه بنر لازم است" }, { status: 400 });
 
-      await prisma.siteBanner.delete({ where: { id } });
-      await prisma.adminLog.create({
-        data: {
-          actorId: session.userId,
-          action: "BANNER_DELETED",
-          targetType: "SITE_BANNER",
-          targetId: id
-        }
+      await prisma.$transaction(async tx => {
+        await tx.siteBanner.delete({ where: { id } });
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: "BANNER_DELETED",
+            targetType: "SITE_BANNER",
+            targetId: id
+          }
+        });
       });
       return NextResponse.json({ success: true });
     }
@@ -123,17 +126,20 @@ export async function PATCH(request: Request) {
       await requirePermission("content.manage");
       const session = await getSession();
       if (!session) throw new Error("UNAUTHORIZED");
-      const banner = await prisma.siteBanner.update({
-        where: { id: String(body.id) },
-        data: { isActive: body.isActive }
-      });
-      await prisma.adminLog.create({
-        data: {
-          actorId: session.userId,
-          action: "BANNER_STATUS_UPDATE",
-          targetType: "SITE_BANNER",
-          targetId: banner.id
-        }
+      const banner = await prisma.$transaction(async tx => {
+        const updated = await tx.siteBanner.update({
+          where: { id: String(body.id) },
+          data: { isActive: body.isActive }
+        });
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: "BANNER_STATUS_UPDATE",
+            targetType: "SITE_BANNER",
+            targetId: updated.id
+          }
+        });
+        return updated;
       });
       return NextResponse.json({ success: true, banner });
     }
@@ -156,14 +162,16 @@ export async function DELETE(request: Request) {
     if (!session) throw new Error("UNAUTHORIZED");
     const id = new URL(request.url).searchParams.get("id");
     if (!id) return NextResponse.json({ success: false, message: "شناسه بنر الزامی است" }, { status: 400 });
-    await prisma.siteBanner.delete({ where: { id } });
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: "BANNER_DELETED",
-        targetType: "SITE_BANNER",
-        targetId: id
-      }
+    await prisma.$transaction(async tx => {
+      await tx.siteBanner.delete({ where: { id } });
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "BANNER_DELETED",
+          targetType: "SITE_BANNER",
+          targetId: id
+        }
+      });
     });
     return NextResponse.json({ success: true });
   } catch (error) {
