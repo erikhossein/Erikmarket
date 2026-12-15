@@ -170,7 +170,7 @@ export default function SellerOrdersPage() {
 
                   {order.sellerCanManage && (
                     <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 p-4">
-                      {order.sellerShipment?.status === "SHIPPED" || order.sellerShipment?.status === "DELIVERED" ? (
+                      {order.sellerShipment && ["SHIPPED", "DELIVERED"].includes(order.sellerShipment.status) ? (
                         <div className="w-full rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
                           وضعیت مرسوله شما: {shipmentStatus[order.sellerShipment.status]}
                           {order.sellerShipment.shippingProvider && <span> · {order.sellerShipment.shippingProvider}</span>}
