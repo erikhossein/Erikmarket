@@ -30,9 +30,26 @@ export async function POST(request: Request) {
     if (subject.length < 4 || subject.length > 120 || message.length < 10 || message.length > 4000) {
       return NextResponse.json({ error: "عنوان باید ۴ تا ۱۲۰ و متن پیام ۱۰ تا ۴۰۰۰ نویسه باشد." }, { status: 400 });
     }
-    const ticket = await prisma.supportTicket.create({
-      data: { userId: session.userId, subject, messages: { create: { authorId: session.userId, body: message, isStaff: false } } },
-      select: { id: true, subject: true, status: true, createdAt: true },
+    const ticket = await prisma.$transaction(async (tx) => {
+      const created = await tx.supportTicket.create({
+        data: { userId: session.userId, subject, messages: { create: { authorId: session.userId, body: message, isStaff: false } } },
+        select: { id: true, subject: true, status: true, createdAt: true },
+      });
+      const recipients = await tx.user.findMany({
+        where: { role: { in: ["ADMIN", "SUPER_ADMIN"] }, status: "ACTIVE" },
+        select: { id: true },
+      });
+      if (recipients.length) {
+        await tx.notification.createMany({
+          data: recipients.map((recipient) => ({
+            userId: recipient.id,
+            title: "درخواست پشتیبانی جدید",
+            body: "درخواست «" + subject + "» توسط مشتری ثبت شد.",
+            href: "/admin/support",
+          })),
+        });
+      }
+      return created;
     });
     return NextResponse.json({ success: true, ticket }, { status: 201 });
   } catch (error) {
