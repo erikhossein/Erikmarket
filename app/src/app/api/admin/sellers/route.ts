@@ -3,6 +3,7 @@ import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
+import { projectSellerDirectoryRecord } from "@/lib/seller-directory-view.mjs";
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -50,7 +51,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      sellers
+      sellers: sellers.map(projectSellerDirectoryRecord)
     }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_SELLERS_GET:", error);
