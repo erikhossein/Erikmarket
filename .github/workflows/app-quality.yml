@@ -34,6 +34,7 @@ on:
       - test/address-book-contract
       - test/admin-notification-filtering
       - test/seller-shipment-state-coverage
+      - test/seller-data-ownership-scope
       - test/admin-notification-filtering
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
@@ -71,6 +72,7 @@ on:
       - test/address-book-contract
       - test/admin-notification-filtering
       - test/seller-shipment-state-coverage
+      - test/seller-data-ownership-scope
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
