@@ -134,7 +134,6 @@ export async function POST(request: Request) {
           where: { id: current.id, status: "PENDING", gateway: "TOROBPAY", referenceId: payment.referenceId, transactionId: payment.transactionId },
           data: {
             status: "SUCCESS",
-            transactionId: String(providerTransactionId),
             paidAt: new Date(),
           },
         });
