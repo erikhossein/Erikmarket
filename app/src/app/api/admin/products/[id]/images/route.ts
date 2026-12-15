@@ -7,17 +7,8 @@ import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { mkdir, writeFile, unlink } from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 
-
-
-async function readRequestBody(request: Request): Promise<any | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as any : null;
-  } catch { return null; }
-}
 const dir = path.join(process.cwd(), "public/uploads/products");
 const maxSize = 5 * 1024 * 1024;
 
@@ -151,7 +142,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   try {
     const admin = await requirePermission("products.manage");
     const { id } = await context.params;
-    const body = await readRequestBody(request);
+    const body = await readLimitedJsonObject(request, 16 * 1024);
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const { imageId } = body;
 
