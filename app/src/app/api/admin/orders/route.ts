@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { OrderStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
@@ -7,14 +8,7 @@ import { blocksOrderCancellation, blocksOrderConfirmation } from "@/lib/order-pa
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return null;
-  try {
-    const value: unknown = JSON.parse(raw);
-    return value !== null && typeof value === "object" && !Array.isArray(value)
-      ? value as Record<string, unknown>
-      : null;
-  } catch { return null; }
+  return readLimitedJsonObject(request, 16 * 1024);
 }
 const orderStatuses = Object.values(OrderStatus);
 
