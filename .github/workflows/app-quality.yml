@@ -9,6 +9,7 @@ on:
       - design/eriksport-premium-storefront
       - fix/product-review-concurrency
       - feature/product-reviews
+      - feature/seller-product-management
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
