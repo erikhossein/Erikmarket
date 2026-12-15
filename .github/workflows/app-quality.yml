@@ -23,6 +23,7 @@ on:
       - feature/support-team-notifications
       - feature/customer-profile-editing
       - feature/admin-notification-center
+      - feature/customer-order-detail-navigation
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -51,6 +52,7 @@ on:
       - feature/support-team-notifications
       - feature/customer-profile-editing
       - feature/admin-notification-center
+      - feature/customer-order-detail-navigation
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
