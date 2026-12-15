@@ -20,7 +20,7 @@ function isSafeBannerUrl(value: string) {
 
 export async function GET() {
   try {
-    await requirePermission("appearance.manage");
+    await requirePermission("content.view");
     const banners = await prisma.siteBanner.findMany({
       orderBy: [{ position: "asc" }, { sortOrder: "asc" }, { createdAt: "desc" }]
     });
