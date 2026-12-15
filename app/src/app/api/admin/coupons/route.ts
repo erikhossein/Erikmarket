@@ -50,15 +50,15 @@ export async function POST(request: Request) {
     if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const code = String(body.code || "").trim().toUpperCase();
     const type = body.type;
-    const value = Number(body.value);
-    const usageLimit = body.usageLimit == null ? null : Number(body.usageLimit);
+    const value = body.value;
+    const usageLimit = body.usageLimit == null ? null : body.usageLimit;
 
     if (!/^[A-Z0-9_-]{3,40}$/.test(code) ||
         (type !== "PERCENTAGE" && type !== "FIXED") ||
-        !Number.isFinite(value) || value <= 0 || value > 9_999_999_999.99 ||
+        typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 9_999_999_999.99 ||
         Math.round(value * 100) !== value * 100 ||
         (type === "PERCENTAGE" && value > 100) ||
-        (usageLimit !== null && (!Number.isInteger(usageLimit) || usageLimit < 1 || usageLimit > 2_147_483_647)) ||
+        (usageLimit !== null && (typeof usageLimit !== "number" || !Number.isInteger(usageLimit) || usageLimit < 1 || usageLimit > 2_147_483_647)) ||
         (body.isActive !== undefined && typeof body.isActive !== "boolean") ||
         !isValidOptionalDate(body.startsAt) || !isValidOptionalDate(body.expiresAt)) {
       return NextResponse.json({ success: false, message: "اطلاعات کوپن معتبر نیست" }, { status: 400 });
@@ -103,7 +103,7 @@ export async function PATCH(request: Request) {
 
     const body = await readCouponBody(request);
     if (!body) return NextResponse.json({ success: false, message: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
-    const id = String(body.id || "");
+    const id = typeof body.id === "string" ? body.id.trim() : "";
     if (!id) return NextResponse.json({ success: false }, { status: 400 });
 
     const data: {
@@ -132,16 +132,16 @@ export async function PATCH(request: Request) {
       data.type = body.type;
     }
     if (body.value !== undefined) {
-      const value = Number(body.value);
-      if (!Number.isFinite(value) || value <= 0 || value > 9_999_999_999.99 ||
+      const value = body.value;
+      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 9_999_999_999.99 ||
           Math.round(value * 100) !== value * 100) {
         return NextResponse.json({ success: false, message: "مقدار تخفیف معتبر نیست" }, { status: 400 });
       }
       data.value = value;
     }
     if (body.usageLimit !== undefined) {
-      const usageLimit = body.usageLimit === null ? null : Number(body.usageLimit);
-      if (usageLimit !== null && (!Number.isInteger(usageLimit) || usageLimit < 1 || usageLimit > 2_147_483_647)) {
+      const usageLimit = body.usageLimit;
+      if (usageLimit !== null && (typeof usageLimit !== "number" || !Number.isInteger(usageLimit) || usageLimit < 1 || usageLimit > 2_147_483_647)) {
         return NextResponse.json({ success: false, message: "سقف استفاده معتبر نیست" }, { status: 400 });
       }
       data.usageLimit = usageLimit;
