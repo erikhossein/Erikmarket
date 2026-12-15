@@ -35,18 +35,6 @@ const catalog = [
 ];
 
 
-async function logRoleAction(
-  actorId: string,
-  action: string,
-  targetType: string,
-  targetId: string,
-  details: Prisma.InputJsonValue
-) {
-  await prisma.adminLog.create({
-    data: { actorId, action, targetType, targetId, details }
-  });
-}
-
 export async function GET() {
   try {
     await requirePermission("staff.manage");
@@ -207,18 +195,25 @@ export async function POST(request: Request) {
         select: { id: true }
       });
 
-      await prisma.$transaction([
-        prisma.staffRolePermission.deleteMany({ where: { roleId } }),
-        prisma.staffRolePermission.createMany({
-          data: permissions.map(permission => ({
-            roleId,
-            permissionId: permission.id
-          }))
-        })
-      ]);
-
-      await logRoleAction(session.userId, "ROLE_PERMISSIONS_UPDATED", "STAFF_ROLE", roleId, {
-        permissionKeys: keys
+      await prisma.$transaction(async tx => {
+        await tx.staffRolePermission.deleteMany({ where: { roleId } });
+        if (permissions.length) {
+          await tx.staffRolePermission.createMany({
+            data: permissions.map(permission => ({
+              roleId,
+              permissionId: permission.id
+            }))
+          });
+        }
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: "ROLE_PERMISSIONS_UPDATED",
+            targetType: "STAFF_ROLE",
+            targetId: roleId,
+            details: { permissionKeys: keys }
+          }
+        });
       });
       return NextResponse.json({ success: true });
     }
