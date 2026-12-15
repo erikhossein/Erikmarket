@@ -72,7 +72,7 @@ export default function CheckoutOrderSummary({ shippingPrice }: { shippingPrice:
   }, []);
 
   const unavailableItems = items.filter((item) => item.available === false);
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const subtotal = items.filter((item) => item.available !== false).reduce((sum, item) => sum + item.price * item.quantity, 0);
   const total = subtotal + shippingPrice;
 
   return (
@@ -98,7 +98,7 @@ export default function CheckoutOrderSummary({ shippingPrice }: { shippingPrice:
       {verificationError && <p role="alert" className="mt-3 rounded-lg bg-amber-50 p-3 text-xs leading-6 text-amber-800">{verificationError}</p>}
       {unavailableItems.length > 0 && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-xs leading-6 text-red-700">برخی محصولات قابل سفارش نیستند. پیش از ثبت سفارش، سبد خرید را اصلاح کنید.</p>}
       <div className="mt-4 space-y-3 border-t pt-4 text-sm">
-        <div className="flex justify-between gap-3"><span>جمع محصولات</span><span>{subtotal.toLocaleString("fa-IR")} تومان</span></div>
+        <div className="flex justify-between gap-3"><span>جمع اقلام قابل سفارش</span><span>{subtotal.toLocaleString("fa-IR")} تومان</span></div>
         <div className="flex justify-between gap-3"><span>هزینه ارسال انتخاب‌شده</span><span>{shippingPrice.toLocaleString("fa-IR")} تومان</span></div>
         <div className="flex justify-between gap-3 border-t pt-3 text-base font-black"><span>جمع تقریبی سفارش</span><span>{total.toLocaleString("fa-IR")} تومان</span></div>
       </div>
