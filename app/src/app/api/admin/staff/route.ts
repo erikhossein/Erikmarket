@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { getSession } from "@/lib/auth";
 
 
@@ -30,10 +31,11 @@ export async function GET() {
     });
 
     return NextResponse.json({ success: true, staff }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "دسترسی غیرمجاز" },
-      { status: 403 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت فهرست کارکنان ناموفق بود" },
+      { status }
     );
   }
 }
@@ -102,10 +104,11 @@ export async function PATCH(request: Request) {
       message: "وضعیت کارمند بروزرسانی شد",
       staff: updated
     });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "عملیات ناموفق بود" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت کارکنان را ندارید" : status === 404 ? "کارمند پیدا نشد" : "عملیات کارکنان ناموفق بود" },
+      { status }
     );
   }
 }
