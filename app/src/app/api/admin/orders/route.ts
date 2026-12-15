@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { OrderStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { blocksOrderCancellation, blocksOrderConfirmation } from "@/lib/order-payment-guards.mjs";
 
 
@@ -66,8 +67,8 @@ export async function GET() {
   } catch (error) {
     console.error("ADMIN_ORDERS_GET:", error);
     return NextResponse.json(
-      { success: false, message: "دسترسی غیرمجاز یا خطای دریافت سفارش‌ها" },
-      { status: 403 }
+      { success: false, message: getAdminApiErrorStatus(error) === 401 ? "ابتدا وارد حساب شوید" : getAdminApiErrorStatus(error) === 403 ? "دسترسی غیرمجاز" : "دریافت سفارش‌ها ناموفق بود" },
+      { status: getAdminApiErrorStatus(error) }
     );
   }
 }
