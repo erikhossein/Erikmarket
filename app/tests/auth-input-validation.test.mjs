@@ -54,3 +54,59 @@ test("registration enforces name, password length, and bcrypt byte limits", () =
   assert.equal(parseRegistrationInput({ name: "Example", email: "a@b.com", password: "short" }), null);
   assert.equal(parseRegistrationInput({ name: "Example", email: "a@b.com", password: "é".repeat(37) }), null);
 });
+
+
+test("limited JSON reader accepts valid object payloads", async () => {
+  const { readLimitedJsonObject } = await import("../src/lib/read-limited-json.mjs");
+  const request = new Request("https://example.test/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ identifier: "user", password: "secret" }),
+  });
+  assert.deepEqual(
+    await readLimitedJsonObject(request, 1024),
+    { identifier: "user", password: "secret" },
+  );
+});
+
+test("limited JSON reader rejects malformed JSON, null, arrays, and primitive values", async () => {
+  const { readLimitedJsonObject } = await import("../src/lib/read-limited-json.mjs");
+  for (const body of ["{", "null", "[]", '"text"', "42", "true"]) {
+    const request = new Request("https://example.test/api/auth/login", { method: "POST", body });
+    assert.equal(await readLimitedJsonObject(request, 1024), null, body);
+  }
+});
+
+test("limited JSON reader rejects missing bodies and invalid byte limits", async () => {
+  const { readLimitedJsonObject } = await import("../src/lib/read-limited-json.mjs");
+  const request = new Request("https://example.test/api/auth/login", { method: "POST" });
+  assert.equal(await readLimitedJsonObject(request, 1024), null);
+  assert.equal(
+    await readLimitedJsonObject(new Request("https://example.test", { method: "POST", body: "{}" }), 0),
+    null,
+  );
+  assert.equal(
+    await readLimitedJsonObject(new Request("https://example.test", { method: "POST", body: "{}" }), 1.5),
+    null,
+  );
+});
+
+test("limited JSON reader enforces UTF-8 byte limits for streamed request bodies", async () => {
+  const { readLimitedJsonObject } = await import("../src/lib/read-limited-json.mjs");
+  const payload = JSON.stringify({ name: "کالا" });
+  const byteLength = Buffer.byteLength(payload, "utf8");
+  const createRequest = () => new Request("https://example.test/api/auth/register", {
+    method: "POST",
+    body: new ReadableStream({
+      start(controller) {
+        const bytes = Buffer.from(payload);
+        controller.enqueue(bytes.slice(0, 5));
+        controller.enqueue(bytes.slice(5));
+        controller.close();
+      },
+    }),
+    duplex: "half",
+  });
+
+  assert.deepEqual(await readLimitedJsonObject(createRequest(), byteLength), { name: "کالا" });
+  assert.equal(await readLimitedJsonObject(createRequest(), byteLength - 1), null);
+});
