@@ -65,15 +65,22 @@ export async function POST(request: Request) {
       const result = await prisma.$transaction(async (tx) => {
         const current = await tx.payment.findUnique({ where: { id: paymentId } });
         if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
-        if (current.status !== "PENDING" || !["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(current.gateway || "") ||
-          current.referenceId !== null || Date.now() - current.createdAt.getTime() < 10 * 60 * 1000) {
+        const requestResultUnknown = ["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(current.gateway || "") && current.referenceId === null;
+        const torobPaySettlementUnknown = current.gateway === "TOROBPAY_SETTLING" && Boolean(current.referenceId);
+        if (current.status !== "PENDING" || (!requestResultUnknown && !torobPaySettlementUnknown) ||
+          Date.now() - current.createdAt.getTime() < 10 * 60 * 1000) {
           throw new Error("MANUAL_FAILURE_NOT_ALLOWED");
         }
 
         const previousGateway = current.gateway!;
-        const finalGateway = previousGateway === "TOROBPAY_REQUESTING" ? "TOROBPAY" : "ZIBAL";
+        const finalGateway = previousGateway === "ZIBAL_REQUESTING" ? "ZIBAL" : "TOROBPAY";
         const changed = await tx.payment.updateMany({
-          where: { id: paymentId, status: "PENDING", gateway: previousGateway, referenceId: null },
+          where: {
+            id: paymentId,
+            status: "PENDING",
+            gateway: previousGateway,
+            referenceId: current.referenceId,
+          },
           data: { status: "FAILED", gateway: finalGateway },
         });
         if (changed.count !== 1) throw new Error("MANUAL_FAILURE_NOT_ALLOWED");
@@ -100,6 +107,73 @@ export async function POST(request: Request) {
         success: result,
         finalStatus: "FAILED",
         message: "عدم دریافت وجه طبق بررسی مدیر در پنل پذیرنده ثبت شد؛ سفارش امکان تلاش مجدد پرداخت دارد.",
+      });
+    }
+
+    if (action === "MARK_SUCCESS_MANUAL") {
+      const evidenceValue = (body as Record<string, unknown>).evidence;
+      const evidence = typeof evidenceValue === "string" ? evidenceValue.trim() : "";
+      if (evidence.length < 10 || evidence.length > 500) {
+        return NextResponse.json({ success: false, error: "شرح بررسی پنل پذیرنده باید بین ۱۰ تا ۵۰۰ نویسه باشد." }, { status: 400 });
+      }
+
+      const result = await prisma.$transaction(async (tx) => {
+        const current = await tx.payment.findUnique({
+          where: { id: paymentId },
+          include: { order: { include: { payments: true } } },
+        });
+        if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
+        if (current.status !== "PENDING" || current.gateway !== "TOROBPAY_SETTLING" ||
+          !current.referenceId || !current.transactionId ||
+          Date.now() - current.createdAt.getTime() < 10 * 60 * 1000 ||
+          current.order.status !== "PENDING" ||
+          !current.amount.equals(current.order.totalAmount) ||
+          current.order.payments.some((item) => item.id !== current.id && item.status === "SUCCESS")) {
+          throw new Error("MANUAL_SUCCESS_NOT_ALLOWED");
+        }
+
+        const changed = await tx.payment.updateMany({
+          where: {
+            id: paymentId,
+            status: "PENDING",
+            gateway: "TOROBPAY_SETTLING",
+            referenceId: current.referenceId,
+            transactionId: current.transactionId,
+          },
+          data: { status: "SUCCESS", gateway: "TOROBPAY", paidAt: new Date() },
+        });
+        if (changed.count !== 1) throw new Error("MANUAL_SUCCESS_NOT_ALLOWED");
+
+        const orderChanged = await tx.order.updateMany({
+          where: { id: current.orderId, status: "PENDING" },
+          data: { status: "CONFIRMED" },
+        });
+        if (orderChanged.count !== 1) throw new Error("MANUAL_SUCCESS_NOT_ALLOWED");
+
+        await tx.adminLog.create({
+          data: {
+            actorId: admin.id,
+            action: "TOROBPAY_PAYMENT_MANUALLY_MARKED_SUCCESS",
+            targetType: "Payment",
+            targetId: paymentId,
+            details: {
+              evidence,
+              confirmation: "Admin checked the TorobPay merchant panel and confirmed the payment was successfully settled",
+              transactionId: current.transactionId,
+              orderNumber: current.order.orderNumber,
+              previousGateway: "TOROBPAY_SETTLING",
+              newStatus: "SUCCESS",
+              performedAt: new Date().toISOString(),
+            },
+          },
+        });
+        return true;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+      return NextResponse.json({
+        success: result,
+        finalStatus: "SUCCESS",
+        message: "پرداخت پس از بررسی پنل پذیرنده به‌صورت دستی تأیید و سفارش نهایی شد.",
       });
     }
 
@@ -258,6 +332,9 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : "";
     if (message === "MANUAL_FAILURE_NOT_ALLOWED") {
       return NextResponse.json({ success: false, error: "این پرداخت شرایط ثبت عدم پرداخت دستی را ندارد یا قبلاً تغییر کرده است." }, { status: 409 });
+    }
+    if (message === "MANUAL_SUCCESS_NOT_ALLOWED") {
+      return NextResponse.json({ success: false, error: "این پرداخت شرایط تأیید دستی را ندارد، سفارش تغییر کرده یا قبلاً پرداخت شده است." }, { status: 409 });
     }
     const status = message === "UNAUTHORIZED" ? 401 : message === "FORBIDDEN" ? 403 : 502;
     console.error("ADMIN_ZIBAL_RECONCILIATION_VERIFY:", error);
