@@ -113,6 +113,7 @@ export async function PATCH(request: Request, context: Context) {
     return NextResponse.json({ success: true, message: "اطلاعات محصول به‌روزرسانی شد.", product: updated });
   } catch (error) {
     console.error("SELLER_PRODUCT_PATCH:", error);
+    if (error && typeof error === "object" && "code" in error && (error.code === "P2034" || error.code === "P2002")) return fail("هم‌زمان با درخواست دیگری تغییراتی روی محصول ثبت شده است؛ دوباره تلاش کنید.", 409);
     return fail("ویرایش محصول ناموفق بود.", 500);
   }
 }
