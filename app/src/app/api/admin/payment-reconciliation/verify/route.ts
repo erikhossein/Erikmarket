@@ -193,8 +193,22 @@ export async function POST(request: Request) {
       if (getTorobPayVerificationDecision(verified, Number(payment.amount) * 10, payment.transactionId || "") !== "SETTLE") {
         return NextResponse.json({ success: true, finalStatus: "PENDING", message: "پاسخ تأیید ترب‌پی با سفارش تطبیق ندارد؛ پرداخت برای بررسی دستی باقی ماند." });
       }
+      const claim = await prisma.payment.updateMany({
+        where: {
+          id: payment.id,
+          status: "PENDING",
+          gateway: "TOROBPAY",
+          referenceId: payment.referenceId,
+          transactionId: payment.transactionId,
+        },
+        data: { gateway: "TOROBPAY_SETTLING" },
+      });
+      if (claim.count !== 1) {
+        return NextResponse.json({ success: true, finalStatus: "PENDING", message: "این پرداخت هم‌زمان در مسیر دیگری در حال تسویه یا بررسی است؛ دوباره تلاش نکنید." }, { status: 409 });
+      }
+
       const settled = await settleTorobPayPayment(payment.referenceId);
-      if (getTorobPaySettlementDecision(settled) !== "SETTLE") {
+      if (getTorobPaySettlementDecision(settled, payment.transactionId || "") !== "SETTLE") {
         return NextResponse.json({ success: true, finalStatus: "PENDING", message: "تأیید اولیه انجام شد اما تسویه ترب‌پی قطعی نیست؛ وضعیت پرداخت تغییر نکرد." });
       }
       const providerTransactionId = settled.response?.transactionId;
@@ -202,12 +216,13 @@ export async function POST(request: Request) {
         const current = await tx.payment.findUnique({ where: { id: payment.id }, include: { order: { include: { payments: true } } } });
         if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
         if (current.status === "SUCCESS") return "SUCCESS" as const;
-        if (current.status !== "PENDING" || current.gateway !== "TOROBPAY" || current.referenceId !== payment.referenceId || current.transactionId !== payment.transactionId ||
+        if (current.status !== "PENDING" || current.gateway !== "TOROBPAY_SETTLING" || current.referenceId !== payment.referenceId || current.transactionId !== payment.transactionId ||
           current.order.status !== "PENDING" || current.order.payments.some((item) => item.id !== current.id && item.status === "SUCCESS")) return "PENDING" as const;
         const changed = await tx.payment.updateMany({
-          where: { id: current.id, status: "PENDING", gateway: "TOROBPAY", referenceId: payment.referenceId, transactionId: payment.transactionId },
+          where: { id: current.id, status: "PENDING", gateway: "TOROBPAY_SETTLING", referenceId: payment.referenceId, transactionId: payment.transactionId },
           data: {
             status: "SUCCESS",
+            gateway: "TOROBPAY",
             paidAt: new Date(),
           },
         });
