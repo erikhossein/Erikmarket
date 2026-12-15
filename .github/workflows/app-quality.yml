@@ -45,6 +45,7 @@ on:
       - feature/admin-seo-management
       - feature/admin-sales-reports
       - feature/admin-inventory-reports
+      - feature/admin-seller-finance-reports
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -91,6 +92,7 @@ on:
       - feature/admin-seo-management
       - feature/admin-sales-reports
       - feature/admin-inventory-reports
+      - feature/admin-seller-finance-reports
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
