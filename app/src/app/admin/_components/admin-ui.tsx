@@ -22,6 +22,7 @@ export const adminSections = [
   { title: "مالی و تسویه‌حساب", href: "/admin/finance", icon: "💳", group: "مالی", permission: "finance.view" },
   { title: "محتوا و وبلاگ", href: "/admin/content", icon: "📝", group: "محتوا و سئو", permission: "content.manage" },
   { title: "کارکنان و دسترسی‌ها", href: "/admin/staff", icon: "🛡️", group: "سیستم", permission: "staff.view" },
+  { title: "مدیریت نقش‌ها و مجوزها", href: "/admin/staff/roles", icon: "🔑", group: "سیستم", permission: "staff.manage" },
   { title: "گزارش فعالیت مدیران", href: "/admin/activity-logs", icon: "🔐", group: "سیستم", permission: "staff.manage" },
 ];
 
