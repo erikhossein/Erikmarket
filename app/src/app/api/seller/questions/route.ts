@@ -78,6 +78,7 @@ export async function PATCH(request: Request) {
     if ("error" in result) return NextResponse.json({ success: false, message: result.error }, { status: result.status });
     return NextResponse.json({ success: true, message: "پاسخ شما ثبت و برای خریدار ارسال شد." });
   } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2034") return NextResponse.json({ success: false, message: "پرسش هم‌زمان تغییر کرده است؛ فهرست را تازه‌سازی کنید." }, { status: 409 });
     console.error("SELLER_QUESTIONS_PATCH:", error);
     return NextResponse.json({ success: false, message: "ثبت پاسخ ناموفق بود." }, { status: 500 });
   }
