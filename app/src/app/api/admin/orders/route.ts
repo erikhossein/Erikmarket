@@ -107,6 +107,7 @@ export async function PATCH(request: Request) {
         select: {
           id: true,
           orderNumber: true,
+          userId: true,
           status: true,
           items: {
             select: { productId: true, quantity: true },
@@ -189,6 +190,22 @@ export async function PATCH(request: Request) {
 
       const order = await tx.order.findUniqueOrThrow({
         where: { id: orderId },
+      });
+
+      const statusLabels: Record<string, string> = {
+        CONFIRMED: "سفارش شما تأیید شد",
+        PROCESSING: "سفارش شما در حال آماده‌سازی است",
+        SHIPPED: "سفارش شما ارسال شد",
+        DELIVERED: "سفارش شما تحویل داده شد",
+        CANCELLED: "سفارش شما لغو شد",
+      };
+      await tx.notification.create({
+        data: {
+          userId: current.userId,
+          title: statusLabels[newStatus] || "وضعیت سفارش به‌روزرسانی شد",
+          body: "وضعیت سفارش " + current.orderNumber + " تغییر کرد.",
+          href: "/account/orders",
+        },
       });
 
       await tx.adminLog.create({
