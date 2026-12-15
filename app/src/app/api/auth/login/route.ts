@@ -2,23 +2,11 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
+import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 
 export async function POST(request: Request) {
   try {
-    const rawBody = await request.text();
-    if (Buffer.byteLength(rawBody, "utf8") > 16 * 1024) {
-      return NextResponse.json(
-        { error: "حجم درخواست بیش از حد مجاز است." },
-        { status: 413 }
-      );
-    }
-
-    let body: unknown;
-    try {
-      body = JSON.parse(rawBody);
-    } catch {
-      body = null;
-    }
+    const body = await readLimitedJsonObject(request, 16 * 1024);
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
         { error: "فرمت اطلاعات ورود معتبر نیست." },
