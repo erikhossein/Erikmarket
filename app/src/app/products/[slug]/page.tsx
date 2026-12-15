@@ -7,6 +7,7 @@ import ProductReviews from "./product-reviews";
 import ProductQuestions from "./product-questions";
 import CompareButton from "./compare-button";
 import FavoriteButton from "./favorite-button";
+import RecentlyViewedTracker from "./recently-viewed-tracker";
 import SiteNavigation from "@/components/site/site-navigation";
 import SiteFooter from "@/components/site/site-footer";
 
@@ -81,6 +82,7 @@ export default async function ProductPage({ params }: Props) {
   return (
     <main dir="rtl" className="min-h-screen bg-[#ffffff] text-[#171717]">
       <SiteNavigation />
+      <RecentlyViewedTracker productId={product.id} />
       <div className="px-4 py-8 sm:px-6 sm:py-12">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
           "@context": "https://schema.org",
