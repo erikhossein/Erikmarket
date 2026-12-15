@@ -118,6 +118,7 @@ model User {
   stockMovements     StockMovement[]
   returnRequests     ReturnRequest[]
   productReviews     ProductReview[]
+  productQuestions   ProductQuestion[]
 }
 
 model SellerProfile {
@@ -135,6 +136,7 @@ model SellerProfile {
 
   user       User           @relation(fields: [userId], references: [id])
   products   Product[]
+  answeredQuestions ProductQuestion[]
   orderItems OrderItem[]
   payouts    SellerPayout[]
   refunds    SellerRefund[]
