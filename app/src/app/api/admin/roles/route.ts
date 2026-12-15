@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getUserPermissions, requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { canEditRolePermissions, roleHasRestrictedPermissions } from "@/lib/role-security.mjs";
 
 
@@ -73,10 +74,11 @@ export async function GET() {
     return NextResponse.json({
       success: true, roles, permissions, staff
     });
-  } catch {
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "دسترسی غیرمجاز" },
-      { status: 403 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت نقش‌ها ناموفق بود" },
+      { status }
     );
   }
 }
