@@ -149,7 +149,15 @@ export async function PATCH(request: Request) {
 
       if (changed.count !== 1) throw new Error("INVALID_ORDER_TRANSITION");
 
+      if (newStatus === "DELIVERED") {
+        await tx.sellerShipment.updateMany({
+          where: { orderId },
+          data: { status: "DELIVERED", deliveredAt: new Date() },
+        });
+      }
+
       if (newStatus === "CANCELLED") {
+        await tx.sellerShipment.deleteMany({ where: { orderId } });
         // Only untouched local pending attempts can be failed during cancellation.
         // Provider-backed or successful payments are blocked above for reconciliation.
         await tx.payment.updateMany({
