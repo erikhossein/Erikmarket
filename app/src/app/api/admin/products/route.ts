@@ -3,6 +3,7 @@ import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
+import { compareAndSwapProductStatus } from "@/lib/product-status-transition.mjs";
 
 async function readAdminProductBody(request: Request): Promise<Record<string, any> | null> {
   return readLimitedJsonObject(request, 64 * 1024);
@@ -600,9 +601,10 @@ export async function PATCH(request: Request) {
     }
 
     const updated = await prisma.$transaction(async tx => {
-      const result = await tx.product.update({
-        where: { id: productId },
-        data: { status: newStatus as any }
+      const result = await compareAndSwapProductStatus(tx, {
+        productId,
+        previousStatus: product.status,
+        newStatus,
       });
 
       await tx.adminLog.create({
@@ -632,6 +634,12 @@ export async function PATCH(request: Request) {
     if (error instanceof Error && error.message === "REVISION_ALREADY_REVIEWED") {
       return NextResponse.json(
         { success: false, message: "این تغییرات قبلاً توسط مدیر دیگری بررسی شده است؛ فهرست را تازه‌سازی کنید." },
+        { status: 409 }
+      );
+    }
+    if (error instanceof Error && error.message === "PRODUCT_STATUS_CONFLICT") {
+      return NextResponse.json(
+        { success: false, message: "وضعیت محصول هم‌زمان توسط مدیر دیگری تغییر کرده است؛ فهرست را تازه‌سازی کنید." },
         { status: 409 }
       );
     }
