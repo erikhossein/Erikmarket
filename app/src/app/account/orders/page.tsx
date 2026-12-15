@@ -59,6 +59,16 @@ export default function OrdersPage() {
   const [itemsField, setItemsField] = useState("items");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+
+  const filteredOrders = orders.filter((order, index) => {
+    const number = findValue(order, ["orderNumber", "number", "code"], `#${index + 1}`);
+    const status = findValue(order, ["status", "orderStatus"], "نامشخص");
+    const items = Array.isArray(order[itemsField]) ? order[itemsField] : [];
+    const searchable = [number, status, ...items.map((item: Order) => findValue(item, ["productName", "name", "title"]))].join(" ").toLocaleLowerCase("fa");
+    return (statusFilter === "ALL" || status === statusFilter) && searchable.includes(search.trim().toLocaleLowerCase("fa"));
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -112,6 +122,29 @@ export default function OrdersPage() {
         </header>
 
         {loading && <p className="rounded-xl bg-white p-5 text-sm text-slate-600" role="status" aria-live="polite">در حال دریافت سفارش‌ها...</p>}
+
+        {!loading && !error && orders.length > 0 && (
+          <section aria-label="جستجو و فیلتر سفارش‌ها" className="mb-5 grid gap-3 rounded-2xl border border-[#e8ece9] bg-white p-4 sm:grid-cols-[1fr_220px] sm:p-5">
+            <label className="block text-sm font-bold text-[#53665d]">
+              جستجو در سفارش‌ها
+              <input value={search} onChange={(event) => setSearch(event.target.value)} type="search" maxLength={100} placeholder="شماره سفارش یا نام محصول..." className="mt-2 min-h-11 w-full rounded-xl border border-[#dce5df] px-3 text-sm font-normal outline-none focus:border-[#397765]" />
+            </label>
+            <label className="block text-sm font-bold text-[#53665d]">
+              وضعیت سفارش
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[#dce5df] bg-white px-3 text-sm font-normal outline-none focus:border-[#397765]">
+                <option value="ALL">همه وضعیت‌ها</option>
+                <option value="PENDING">در انتظار تأیید</option>
+                <option value="CONFIRMED">تأییدشده</option>
+                <option value="PROCESSING">در حال آماده‌سازی</option>
+                <option value="SHIPPED">ارسال‌شده</option>
+                <option value="DELIVERED">تحویل‌شده</option>
+                <option value="CANCELLED">لغوشده</option>
+                <option value="REFUNDED">بازپرداخت‌شده</option>
+              </select>
+            </label>
+            <p className="text-xs text-[#718078] sm:col-span-2" aria-live="polite">نمایش {filteredOrders.length.toLocaleString("fa-IR")} از {orders.length.toLocaleString("fa-IR")} سفارش</p>
+          </section>
+        )}
 
         {error && (
           <div role="alert" className="mb-5 rounded-xl bg-[#fff0ef] p-4 text-sm leading-6 text-[#a52b25]">
