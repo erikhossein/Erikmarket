@@ -246,9 +246,11 @@ sellerAmounts
           return sum.add(entry.orderItem.unitPrice.mul(entry.quantity));
         }, new Prisma.Decimal(0));
         if (current.items.length === 0 || amount.gt(selectedItemSubtotal.add(current.order.shippingAmount))) throw new Error("INVALID_REFUND_BREAKDOWN");
-        if (shippingRefund.lt(0) || shippingRefund.gt(amount) || shippingRefund.gt(current.order.shippingAmount)) {
+        if (shippingRefund.lt(0) || shippingRefund.gt(amount) || shippingRefund.gt(current.order.shippingAmount) ||
+            amount.sub(shippingRefund).gt(selectedItemSubtotal)) {
           throw new Error("INVALID_REFUND_BREAKDOWN");
         }
+ 
         if (successfullyPaidAmount.lessThanOrEqualTo(0) || amount.greaterThan(refundableCeiling)) {
           throw new Error("REFUND_AMOUNT_EXCEEDS_PAID");
         }
