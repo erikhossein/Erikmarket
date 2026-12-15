@@ -161,6 +161,11 @@ export default function AccountPage() {
           </div>
 
           <nav className="navigation">
+            {user.role !== "SELLER" && (
+              <Link href="/account/seller-application" className="nav-item">
+                <span className="nav-icon">🏪</span> درخواست فروشندگی
+              </Link>
+            )}
             {user.role === "SELLER" && (
               <>
                 <Link href="/account/seller" className="nav-item">
@@ -171,6 +176,9 @@ export default function AccountPage() {
                 </Link>
                 <Link href="/account/seller-finance" className="nav-item">
                   <span className="nav-icon">💳</span> مالی و تسویه‌حساب
+                </Link>
+                <Link href="/account/seller-questions" className="nav-item">
+                  <span className="nav-icon">💬</span> پرسش‌های محصولات
                 </Link>
               </>
             )}
