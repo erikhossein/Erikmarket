@@ -94,7 +94,7 @@ export async function GET() {
       }),
       prisma.returnRequest.aggregate({
         where: { status: "REFUNDED" },
-        _sum: { refundDraftAmount: true }
+        _sum: { refundDraftAmount: true, refundShippingAmount: true }
       })
     ]);
 
@@ -114,7 +114,9 @@ export async function GET() {
     const approvedBySeller = sumBySeller(payoutsApproved);
     const paidBySeller = sumBySeller(payoutsPaid);
     const refundedBySeller = sumBySeller(sellerRefunds);
-    const totalRefunded = refundedReturns._sum.refundDraftAmount ?? zero;
+    const totalRefunded = (refundedReturns._sum.refundDraftAmount ?? zero)
+      .sub(refundedReturns._sum.refundShippingAmount ?? zero);
+    const totalShippingRefunded = refundedReturns._sum.refundShippingAmount ?? zero;
     const totalSellerRefunded = sellerRefunds.reduce(
       (sum, row) => sum.add(row._sum.amount ?? zero),
       zero
@@ -155,6 +157,7 @@ export async function GET() {
       sellerBalances,
       summary: {
         grossSales: grossSales.sub(totalRefunded).toString(),
+        shippingRefunded: totalShippingRefunded.toString(),
         sellerShare: sellerShare.sub(totalSellerRefunded).toString(),
         platformShare: grossSales.sub(totalRefunded).sub(sellerShare.sub(totalSellerRefunded)).toString(),
         deliveredItems: items.length,
