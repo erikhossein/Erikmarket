@@ -3,7 +3,7 @@ import { Prisma, PayoutStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
-import { normalizeTransferReference } from "@/lib/payout-validation.mjs";
+import { validateAdminPayoutUpdate } from "@/lib/admin-payout-validation.mjs";
 import { isAllowedPayoutTransition } from "@/lib/payout-transition.mjs";
 
 
@@ -275,34 +275,20 @@ export async function PATCH(request: Request) {
     }
 
     if (input.action === "UPDATE_PAYOUT") {
-      const payoutId = typeof input.payoutId === "string" ? input.payoutId : "";
-      const status = typeof input.status === "string" ? input.status : "";
-      const reason = typeof input.reason === "string" ? input.reason.trim().slice(0, 1000) : "";
-      const transferReference = normalizeTransferReference(input.transferReference);
-
-      if (
-        !payoutId ||
-        !["APPROVED", "PAID", "REJECTED"].includes(status)
-      ) {
+      const validation = validateAdminPayoutUpdate(input);
+      if (!validation.ok) {
+        const messages: Record<string, string> = {
+          INVALID_INPUT: "اطلاعات تسویه معتبر نیست",
+          REASON_REQUIRED: "دلیل رد تسویه الزامی است",
+          TRANSFER_REFERENCE_REQUIRED: "شماره پیگیری یا شناسه انتقال بانکی برای ثبت پرداخت الزامی است"
+        };
         return NextResponse.json(
-          { success: false, message: "اطلاعات تسویه معتبر نیست" },
+          { success: false, message: messages[validation.code] },
           { status: 400 }
         );
       }
 
-      if (status === "REJECTED" && !reason) {
-        return NextResponse.json(
-          { success: false, message: "دلیل رد تسویه الزامی است" },
-          { status: 400 }
-        );
-      }
-
-      if (status === "PAID" && !transferReference) {
-        return NextResponse.json(
-          { success: false, message: "شماره پیگیری یا شناسه انتقال بانکی برای ثبت پرداخت الزامی است" },
-          { status: 400 }
-        );
-      }
+      const { payoutId, status, reason, transferReference } = validation;
 
       const payout = await prisma.$transaction(async tx => {
         const current = await tx.sellerPayout.findUnique({
