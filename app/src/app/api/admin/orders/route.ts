@@ -220,7 +220,7 @@ export async function PATCH(request: Request) {
               userId: seller.userId,
               title: "وضعیت یکی از سفارش‌های فروشگاه تغییر کرد",
               body: "وضعیت سفارش " + current.orderNumber + " به‌روزرسانی شد.",
-              href: null,
+              href: "/account/seller-orders",
             },
           });
         }
