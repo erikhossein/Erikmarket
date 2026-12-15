@@ -101,6 +101,58 @@ export default function CheckoutClient() {
         return;
       }
 
+      // Recheck saleability, live price and stock at the final checkout step.
+      // The order API remains authoritative and repeats all checks transactionally.
+      const productIds = [...new Set(cart.map((item: { id: string }) => item.id))];
+      const productsResponse = await fetch(
+        `/api/products?ids=${encodeURIComponent(productIds.join(","))}`,
+        { cache: "no-store" }
+      );
+      const productsData = await productsResponse.json();
+      if (!productsResponse.ok || !Array.isArray(productsData.products)) {
+        throw new Error("بررسی نهایی قیمت و موجودی محصولات انجام نشد؛ دوباره تلاش کنید.");
+      }
+      const liveProducts = new Map<string, {
+        id: string;
+        name: string;
+        slug: string;
+        price: number | string;
+        stock: number;
+        images?: { url: string }[];
+      }>(productsData.products.map((product: {
+        id: string;
+        name: string;
+        slug: string;
+        price: number | string;
+        stock: number;
+        images?: { url: string }[];
+      }) => [product.id, product]));
+      const quantities = new Map<string, number>();
+      for (const item of cart as { id: string; quantity: number }[]) {
+        quantities.set(item.id, (quantities.get(item.id) ?? 0) + item.quantity);
+      }
+      for (const [id, quantity] of quantities) {
+        const product = liveProducts.get(id);
+        const price = Number(product?.price);
+        if (!product || !Number.isFinite(price) || price <= 0 ||
+            !Number.isSafeInteger(product.stock) || product.stock < quantity) {
+          throw new Error("یکی از محصولات ناموجود شده یا موجودی کافی ندارد. سبد خرید را اصلاح کنید.");
+        }
+      }
+      const refreshedCart = (cart as Record<string, unknown>[]).map((item) => {
+        const product = liveProducts.get(String(item.id))!;
+        return {
+          ...item,
+          name: product.name,
+          slug: product.slug,
+          price: Number(product.price),
+          image: product.images?.[0]?.url || item.image,
+          available: true,
+          stock: product.stock,
+        };
+      });
+      localStorage.setItem("erikmarket_cart", JSON.stringify(refreshedCart));
+
       const checkoutItems = cart.map((item: { id: string; quantity: number }) => ({
         productId: item.id,
         quantity: item.quantity,
