@@ -10,7 +10,7 @@ export function normalizeCouponCode(value) {
 
 function parseCents(value) {
   const text = typeof value === "string" ? value : String(value);
-  if (!/^\\d+$/.test(text)) return null;
+  if (!/^\d+$/.test(text)) return null;
   try {
     return BigInt(text);
   } catch {
