@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 
 async function readRequestBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -45,9 +46,10 @@ export async function GET() {
     }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_SELLERS_GET:", error);
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "دریافت فروشندگان ناموفق بود" },
-      { status: 403 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت فروشندگان ناموفق بود" },
+      { status }
     );
   }
 }
@@ -210,9 +212,10 @@ export async function PATCH(request: Request) {
     });
   } catch (error) {
     console.error("ADMIN_SELLERS_PATCH:", error);
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "تغییر وضعیت فروشنده انجام نشد" },
-      { status: 400 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "فروشنده پیدا نشد" : status === 409 ? "تغییرات فروشنده با داده‌های موجود تداخل دارد" : "تغییر وضعیت فروشنده ناموفق بود" },
+      { status }
     );
   }
 }
