@@ -126,7 +126,14 @@ export default function CheckoutClient() {
         price: number | string;
         stock: number;
         images?: { url: string }[];
-      }) => [product.id, product]));
+      }): [string, {
+        id: string;
+        name: string;
+        slug: string;
+        price: number | string;
+        stock: number;
+        images?: { url: string }[];
+      }] => [product.id, product]));
       const quantities = new Map<string, number>();
       for (const item of cart as { id: string; quantity: number }[]) {
         quantities.set(item.id, (quantities.get(item.id) ?? 0) + item.quantity);
