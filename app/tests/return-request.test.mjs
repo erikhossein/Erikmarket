@@ -26,7 +26,9 @@ test("prevents duplicate active return requests", () => {
   assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "PENDING" }]), false);
   assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "APPROVED" }]), false);
   assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "REJECTED" }]), true);
-  assert.equal(canRequestReturn(deliveredPaidOrder, [{ status: "REFUNDED" }]), false);
+  const orderWithLines = { ...deliveredPaidOrder, items: [{ id: "line-a", quantity: 2 }] };
+  assert.equal(canRequestReturn(orderWithLines, [{ status: "REFUNDED", items: [{ orderItemId: "line-a", quantity: 2 }] }]), false);
+  assert.equal(canRequestReturn(orderWithLines, [{ status: "REFUNDED", items: [{ orderItemId: "line-a", quantity: 1 }] }]), true);
 });
 
 test("fails closed for malformed payment and return history records", () => {
