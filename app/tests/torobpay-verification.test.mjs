@@ -20,6 +20,18 @@ test("rejects unsuccessful or malformed verification responses", () => {
   assert.equal(getTorobPayVerificationDecision({}, 1250000, orderNumber), "REVIEW");
 });
 
+test("requires provider verification to return both matching transaction id and amount", () => {
+  assert.equal(getTorobPayVerificationDecision({
+    successful: true, response: { transactionId: orderNumber },
+  }, 1250000, orderNumber), "REVIEW");
+  assert.equal(getTorobPayVerificationDecision({
+    successful: true, response: { amount: 1250000 },
+  }, 1250000, orderNumber), "REVIEW");
+  assert.equal(getTorobPayVerificationDecision({
+    successful: true, response: {},
+  }, 1250000, orderNumber), "REVIEW");
+});
+
 test("routes order and amount mismatches to manual review", () => {
   assert.equal(getTorobPayVerificationDecision({
     successful: true, response: { transactionId: "OTHER", amount: 1250000 },
