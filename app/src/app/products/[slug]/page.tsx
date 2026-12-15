@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import AddToCart from "./add-to-cart";
 import ProductReviews from "./product-reviews";
+import ProductQuestions from "./product-questions";
 import SiteNavigation from "@/components/site/site-navigation";
 import SiteFooter from "@/components/site/site-footer";
 
@@ -160,6 +161,7 @@ export default async function ProductPage({ params }: Props) {
         </div>
       </div>
       <ProductReviews productId={product.id} />
+      <ProductQuestions productId={product.id} />
       <SiteFooter />
     </main>
   );
