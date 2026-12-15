@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 async function readAdminProductBody(request: Request): Promise<Record<string, any> | null> {
   const raw = await request.text();
@@ -72,9 +73,10 @@ export async function GET(request: Request) {
     }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_PRODUCTS_GET:", error);
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
-      { success: false, message: "دریافت محصولات ناموفق بود" },
-      { status: 403 }
+      { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت محصولات ناموفق بود" },
+      { status }
     );
   }
 }
@@ -169,7 +171,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, message: "محصول با موفقیت ایجاد شد", product }, { status: 201 });
   } catch (error) {
     console.error("ADMIN_PRODUCTS_POST:", error);
-    return NextResponse.json({ success: false, message: "ساخت محصول ناموفق بود؛ احتمالاً شناسه یا اطلاعات تکراری است" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه ساخت محصول را ندارید" : status === 404 ? "فروشنده، دسته‌بندی یا برند پیدا نشد" : status === 409 ? "شناسه یا نامک محصول تکراری است" : "ساخت محصول ناموفق بود" }, { status });
   }
 }
 
