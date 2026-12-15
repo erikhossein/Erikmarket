@@ -53,7 +53,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     category: { isActive: true },
     ...(categoryId ? { categoryId } : {}),
     ...(brandId ? { brandId, brand: { isActive: true } } : {}),
-    ...(validPriceRange && (minPrice !== undefined || maxPrice !== undefined) ? { price: { gt: 0, ...(minPrice !== undefined ? { gte: minPrice } : {}), ...(maxPrice !== undefined ? { lte: maxPrice } : {}) } } : {}),
+    ...(validPriceRange ? ((minPrice !== undefined || maxPrice !== undefined) ? { price: { gt: 0, ...(minPrice !== undefined ? { gte: minPrice } : {}), ...(maxPrice !== undefined ? { lte: maxPrice } : {}) } } : {}) : { id: "__invalid_price_range__" }),
     ...(search ? { OR: [
       { name: { contains: search, mode: "insensitive" as const } },
       { description: { contains: search, mode: "insensitive" as const } },
