@@ -6,7 +6,7 @@ import PaymentReconciliationManager from "./payment-reconciliation-manager";
 
 async function PaymentReconciliationContent() {
   await connection();
-  const admin = await requirePermission("orders.view");
+  const admin = await requirePermission("finance.view");
 
   return (
     <AdminShell activeHref="/admin/payment-reconciliation" adminName={admin.name || admin.email || "مدیر"}>
