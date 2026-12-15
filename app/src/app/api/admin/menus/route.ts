@@ -109,18 +109,20 @@ export async function PATCH(request: Request) {
       if (body.target !== undefined && body.target !== "_self" && body.target !== "_blank") {
         return NextResponse.json({ success: false, message: "نحوه باز شدن پیوند نامعتبر است" }, { status: 400 });
       }
-      const item = await prisma.siteMenuItem.create({
-        data: { menuId, label, url, parentId, sortOrder, target: body.target || "_self" },
-      });
-
-      await prisma.adminLog.create({
-        data: {
-          actorId: session.userId,
-          action: "MENU_ITEM_ADDED",
-          targetType: "SITE_MENU_ITEM",
-          targetId: item.id,
-          details: { menuId, label, url },
-        },
+      const item = await prisma.$transaction(async tx => {
+        const created = await tx.siteMenuItem.create({
+          data: { menuId, label, url, parentId, sortOrder, target: body.target || "_self" },
+        });
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: "MENU_ITEM_ADDED",
+            targetType: "SITE_MENU_ITEM",
+            targetId: created.id,
+            details: { menuId, label, url },
+          },
+        });
+        return created;
       });
 
       return NextResponse.json({ success: true, item });
@@ -164,16 +166,18 @@ export async function PATCH(request: Request) {
         data.parentId = parentId;
       }
 
-      const item = await prisma.siteMenuItem.update({ where: { id: itemId }, data });
-
-      await prisma.adminLog.create({
-        data: {
-          actorId: session.userId,
-          action: "MENU_ITEM_UPDATED",
-          targetType: "SITE_MENU_ITEM",
-          targetId: item.id,
-          details: data,
-        },
+      const item = await prisma.$transaction(async tx => {
+        const updated = await tx.siteMenuItem.update({ where: { id: itemId }, data });
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: "MENU_ITEM_UPDATED",
+            targetType: "SITE_MENU_ITEM",
+            targetId: updated.id,
+            details: data,
+          },
+        });
+        return updated;
       });
 
       return NextResponse.json({ success: true, item });
@@ -184,16 +188,17 @@ export async function PATCH(request: Request) {
       if (!menuId || !itemId) return NextResponse.json({ success: false }, { status: 400 });
       const existing = await prisma.siteMenuItem.findFirst({ where: { id: itemId, menuId } });
       if (!existing) return NextResponse.json({ success: false, message: "پیوند پیدا نشد" }, { status: 404 });
-      await prisma.siteMenuItem.delete({ where: { id: itemId } });
-
-      await prisma.adminLog.create({
-        data: {
-          actorId: session.userId,
-          action: "MENU_ITEM_DELETED",
-          targetType: "SITE_MENU_ITEM",
-          targetId: itemId,
-          details: {},
-        },
+      await prisma.$transaction(async tx => {
+        await tx.siteMenuItem.delete({ where: { id: itemId } });
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: "MENU_ITEM_DELETED",
+            targetType: "SITE_MENU_ITEM",
+            targetId: itemId,
+            details: {},
+          },
+        });
       });
 
       return NextResponse.json({ success: true });
@@ -221,16 +226,17 @@ export async function DELETE(request: Request) {
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ success: false }, { status: 400 });
 
-    await prisma.siteMenu.delete({ where: { id } });
-
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: "MENU_DELETED",
-        targetType: "SITE_MENU",
-        targetId: id,
-        details: {},
-      },
+    await prisma.$transaction(async tx => {
+      await tx.siteMenu.delete({ where: { id } });
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "MENU_DELETED",
+          targetType: "SITE_MENU",
+          targetId: id,
+          details: {},
+        },
+      });
     });
 
     return NextResponse.json({ success: true });
