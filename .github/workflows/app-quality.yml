@@ -18,6 +18,7 @@ on:
       - feature/seller-return-center
       - feature/seller-inventory-history
       - feature/seller-performance-dashboard
+      - feature/seller-review-responses
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -41,6 +42,7 @@ on:
       - feature/seller-return-center
       - feature/seller-inventory-history
       - feature/seller-performance-dashboard
+      - feature/seller-review-responses
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
