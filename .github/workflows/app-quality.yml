@@ -15,6 +15,9 @@ on:
       - feature/seller-question-center
       - feature/seller-application-flow
       - feature/seller-store-settings
+      - feature/seller-return-center
+      - feature/seller-store-settings
+      - feature/seller-return-center
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
