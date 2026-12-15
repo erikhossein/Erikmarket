@@ -191,6 +191,18 @@ export default function OrdersPage() {
                     </div>
                   </div>
                 )}
+
+                {typeof order.id === "string" && order.id.length > 0 && (
+                  <div className="mt-4 border-t border-[#edf0ee] pt-4">
+                    <Link
+                      href={`/account/orders/${encodeURIComponent(order.id)}`}
+                      className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#174c3d] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#23614e] sm:w-auto"
+                      aria-label={`مشاهده جزئیات سفارش ${number}`}
+                    >
+                      مشاهده جزئیات و پیگیری سفارش ←
+                    </Link>
+                  </div>
+                )}
               </article>
             );
           })}
