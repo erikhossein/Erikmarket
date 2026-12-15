@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 
 async function readRequestBody(request: Request): Promise<any | null> {
@@ -27,7 +28,8 @@ export async function GET() {
     return NextResponse.json({ success: true, brands });
   } catch (error) {
     console.error("ADMIN_BRANDS_GET:", error);
-    return NextResponse.json({ success: false, error: "دریافت برندها ناموفق بود" }, { status: 403 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت برندها ناموفق بود" }, { status });
   }
 }
 
@@ -58,7 +60,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, brand }, { status: 201 });
   } catch (error) {
     console.error("ADMIN_BRANDS_POST:", error);
-    return NextResponse.json({ success: false, error: "ثبت برند انجام نشد؛ نامک ممکن است تکراری باشد" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه ثبت برند را ندارید" : status === 409 ? "نامک برند تکراری است یا عملیات هم‌زمان تداخل دارد" : "ثبت برند انجام نشد" }, { status });
   }
 }
 
@@ -102,7 +105,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ success: true, brand: updated });
   } catch (error) {
     console.error("ADMIN_BRANDS_PATCH:", error);
-    return NextResponse.json({ success: false, error: "ویرایش برند انجام نشد؛ اطلاعات را بررسی کنید" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه ویرایش برند را ندارید" : status === 404 ? "برند پیدا نشد" : status === 409 ? "نامک تکراری یا تعارض هم‌زمان" : "ویرایش برند انجام نشد" }, { status });
   }
 }
 
@@ -125,6 +129,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("ADMIN_BRANDS_DELETE:", error);
-    return NextResponse.json({ success: false, error: "حذف برند انجام نشد" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه حذف برند را ندارید" : status === 404 ? "برند پیدا نشد" : status === 409 ? "برند دارای محصول مرتبط است یا عملیات تداخل دارد" : "حذف برند انجام نشد" }, { status });
   }
 }
