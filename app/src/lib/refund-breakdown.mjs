@@ -10,13 +10,14 @@ function fromCents(value) {
   return `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
 }
 
-export function calculateRefundBreakdown({ totalRefund, shippingRefund, orderSubtotal, totalSellerShare }) {
+export function calculateRefundBreakdown({ totalRefund, shippingRefund, orderSubtotal, orderShipping, totalSellerShare }) {
   const total = toCents(totalRefund);
   const shipping = toCents(shippingRefund);
   const subtotal = toCents(orderSubtotal);
+  const shippingCeiling = toCents(orderShipping);
   const sellerShare = toCents(totalSellerShare);
-  if ([total, shipping, subtotal, sellerShare].some((value) => value === null)) return null;
-  if (total < 0n || shipping < 0n || shipping > total || subtotal <= 0n || sellerShare < 0n) return null;
+  if ([total, shipping, subtotal, shippingCeiling, sellerShare].some((value) => value === null)) return null;
+  if (total < 0n || shipping < 0n || shipping > total || subtotal <= 0n || shippingCeiling < 0n || total > subtotal + shippingCeiling || shipping > shippingCeiling || sellerShare < 0n) return null;
   const itemRefund = total - shipping;
   if (itemRefund > subtotal) return null;
   if (sellerShare > subtotal) return null;
