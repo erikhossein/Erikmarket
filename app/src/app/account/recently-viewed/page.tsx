@@ -34,7 +34,7 @@ export default function RecentlyViewedPage() {
         const response = await fetch(`/api/products?ids=${encodeURIComponent(ids.join(","))}`, { cache: "no-store" });
         if (!response.ok) throw new Error("دریافت محصولات بازدیدشده ناموفق بود.");
         const data = await response.json();
-        const byId = new Map<string, Product>((data.products || []).map((product: Product) => [product.id, product]));
+        const byId = new Map<string, Product>((data.products || []).map((product: Product) => [product.id, product] as const));
         if (active) setProducts(ids.map((id) => byId.get(id)).filter((product): product is Product => Boolean(product)));
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "خطا در دریافت اطلاعات");
