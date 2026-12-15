@@ -59,7 +59,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: "حجم درخواست آپلود بیش از حد مجاز است" }, { status: 413 });
     }
 
-    const form = await request.formData();
+    const reader = request.body?.getReader();
+    if (!reader) {
+      return NextResponse.json({ success: false, message: "درخواست آپلود خالی است" }, { status: 400 });
+    }
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      if (received > maxRequestSize) {
+        await reader.cancel().catch(() => {});
+        return NextResponse.json({ success: false, message: "حجم درخواست آپلود بیش از حد مجاز است" }, { status: 413 });
+      }
+      chunks.push(value);
+    }
+    const boundedRequest = new Request(request.url, {
+      method: "POST",
+      headers: request.headers,
+      body: Buffer.concat(chunks),
+    });
+    const form = await boundedRequest.formData();
     const files = form.getAll("files").filter((item): item is File => item instanceof File);
     if (!files.length || files.length > maxFilesPerUpload) {
       return NextResponse.json({ success: false, message: "تعداد تصاویر باید بین ۱ تا ۱۰ باشد" }, { status: 400 });
