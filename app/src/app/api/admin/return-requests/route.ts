@@ -195,9 +195,10 @@ export async function PATCH(request: Request) {
     if (data.action === "SAVE_REFUND_DRAFT") {
       const admin = await requirePermission("finance.manage");
       const amountText = normalizePayoutAmount(data.refundDraftAmount);
-      const shippingRefundText = data.refundShippingAmount === undefined || data.refundShippingAmount === "0" || data.refundShippingAmount === 0
+      const shippingRefundRaw = String(data.refundShippingAmount ?? "0").trim();
+      const shippingRefundText = /^0(?:\.0{1,2})?$/.test(shippingRefundRaw)
         ? "0.00"
-        : normalizePayoutAmount(data.refundShippingAmount);
+        : normalizePayoutAmount(shippingRefundRaw);
       const refundFinancialNote = typeof data.refundFinancialNote === "string" ? data.refundFinancialNote.trim() : "";
       if (!amountText || !shippingRefundText || refundFinancialNote.length > 1000) {
         return NextResponse.json({ success: false, message: "مبلغ یا یادداشت مالی معتبر نیست" }, { status: 400 });
