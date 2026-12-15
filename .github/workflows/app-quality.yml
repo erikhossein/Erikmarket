@@ -11,6 +11,8 @@ on:
       - feature/product-reviews
       - feature/seller-product-management
       - feature/seller-order-fulfillment
+      - feature/seller-order-fulfillment
+      - feature/seller-payout-bank-details
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres

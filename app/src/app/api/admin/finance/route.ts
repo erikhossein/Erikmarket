@@ -56,6 +56,9 @@ export async function GET() {
             select: {
               id: true,
               storeName: true,
+              bankAccountHolder: true,
+              bankName: true,
+              shebaNumber: true,
               user: { select: { name: true, email: true, phone: true } }
             }
           }

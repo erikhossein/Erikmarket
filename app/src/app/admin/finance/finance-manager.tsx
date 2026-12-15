@@ -326,6 +326,16 @@ export default function FinanceManager() {
                     </div>
                     <strong>{money(p.amount)}</strong>
                   </div>
+                  <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm">
+                    <div className="font-bold text-blue-900">حساب مقصد تسویه</div>
+                    {p.seller?.shebaNumber ? (
+                      <div className="mt-2 grid gap-1 text-xs text-blue-900 sm:grid-cols-3">
+                        <div>بانک: {p.seller.bankName || "—"}</div>
+                        <div>صاحب حساب: {p.seller.bankAccountHolder || "—"}</div>
+                        <div dir="ltr" className="text-right">شبا: {p.seller.shebaNumber}</div>
+                      </div>
+                    ) : <p className="mt-1 text-xs text-amber-800">اطلاعات حساب بانکی فروشنده ثبت نشده است.</p>}
+                  </div>
                   <div className="mt-3 grid gap-2 rounded-xl bg-gray-50 p-3 text-xs text-gray-600 sm:grid-cols-2">
                     <div>تاریخ درخواست: {new Date(p.createdAt).toLocaleString("fa-IR")}</div>
                     <div>آخرین پردازش: {p.processedAt ? new Date(p.processedAt).toLocaleString("fa-IR") : "هنوز پردازش نشده"}</div>
