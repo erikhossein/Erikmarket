@@ -27,12 +27,10 @@ export async function GET() {
       prisma.orderItem.findMany({
         where: validOrderItemWhere,
         select: { orderId: true, quantity: true, unitPrice: true, sellerAmount: true, order: { select: { status: true } } },
-        take: 10000,
       }),
       prisma.orderItem.findMany({
         where: { ...validOrderItemWhere, createdAt: { gte: since } },
         select: { orderId: true, quantity: true, unitPrice: true, sellerAmount: true },
-        take: 5000,
       }),
       prisma.product.groupBy({ by: ["status"], where: { sellerId: seller.id }, _count: { _all: true } }),
       prisma.productReview.aggregate({
@@ -47,10 +45,10 @@ export async function GET() {
     ]);
 
     const zero = new Prisma.Decimal(0);
-    const gross = (items: typeof allItems) => items.reduce(
+    const gross = (items: { unitPrice: Prisma.Decimal; quantity: number }[]) => items.reduce(
       (sum, item) => sum.add(new Prisma.Decimal(item.unitPrice.toString()).mul(item.quantity)), zero,
     );
-    const earnings = (items: typeof allItems) => items.reduce(
+    const earnings = (items: { sellerAmount: Prisma.Decimal }[]) => items.reduce(
       (sum, item) => sum.add(new Prisma.Decimal(item.sellerAmount.toString())), zero,
     );
     const orderCount = new Set(allItems.map((item) => item.orderId)).size;
