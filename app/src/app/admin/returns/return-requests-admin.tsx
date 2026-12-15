@@ -15,6 +15,7 @@ type ReturnRequest = {
   refundPaidAt: string | null;
   createdAt: string;
   items: { id: string; orderItemId: string; quantity: number; productName: string; purchasedQuantity: number; unitPrice: string | null }[];
+  sellerNotes: { id: string; sellerId: string; note: string; updatedAt: string; seller: { id: string; storeName: string } }[];
   user: { name: string; phone: string | null; email: string | null };
   order: { orderNumber: string; status: string; totalAmount: string | number; shippingAmount: string | number };
 };
@@ -168,6 +169,20 @@ export default function ReturnRequestsAdmin() {
                 ))}
               </div>
               {item.description && <p className="mt-3 break-words rounded-lg bg-slate-50 p-3 text-sm">{item.description}</p>}
+              {item.sellerNotes?.length > 0 && (
+                <section className="mt-3 space-y-2 rounded-xl border border-amber-100 bg-amber-50 p-3" aria-label="توضیحات فروشندگان درباره مرجوعی">
+                  <h3 className="text-sm font-bold text-amber-950">توضیحات فروشندگان</h3>
+                  {item.sellerNotes.map((sellerNote) => (
+                    <div key={sellerNote.id} className="rounded-lg bg-white/80 p-3">
+                      <div className="flex flex-wrap justify-between gap-2 text-xs font-bold text-amber-900">
+                        <span>{sellerNote.seller.storeName}</span>
+                        <time dateTime={sellerNote.updatedAt}>{new Date(sellerNote.updatedAt).toLocaleString("fa-IR")}</time>
+                      </div>
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-800">{sellerNote.note}</p>
+                    </div>
+                  ))}
+                </section>
+              )}
               {item.adminNote && <p className="mt-2 break-words text-sm text-slate-600">یادداشت قبلی: {item.adminNote}</p>}
               {["PENDING", "APPROVED"].includes(item.status) && (
                 <div className="mt-4 border-t pt-4">
