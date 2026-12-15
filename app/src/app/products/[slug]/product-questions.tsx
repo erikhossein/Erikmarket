@@ -13,6 +13,7 @@ type Question = {
 
 export default function ProductQuestions({ productId }: { productId: string }) {
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [canAnswer, setCanAnswer] = useState(false);
   const [question, setQuestion] = useState("");
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -25,6 +26,7 @@ export default function ProductQuestions({ productId }: { productId: string }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "دریافت پرسش‌ها ناموفق بود.");
       setQuestions(data.questions || []);
+      setCanAnswer(data.canAnswer === true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "خطا در دریافت پرسش‌ها");
     }
@@ -83,11 +85,13 @@ export default function ProductQuestions({ productId }: { productId: string }) {
                   <p className="text-xs font-bold text-emerald-800">پاسخ فروشگاه</p>
                   <p className="mt-2 whitespace-pre-line text-sm leading-7 text-neutral-700">{item.answer}</p>
                 </div>
-              ) : (
+              ) : canAnswer ? (
                 <form onSubmit={(event) => { event.preventDefault(); void send({ questionId: item.id, answer: answerDrafts[item.id] || "" }); }} className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto]">
-                  <input value={answerDrafts[item.id] || ""} onChange={(e) => setAnswerDrafts((old) => ({ ...old, [item.id]: e.target.value }))} minLength={2} maxLength={1500} placeholder="پاسخ فروشنده (فقط صاحب فروشگاه مجاز است)" className="min-w-0 rounded-xl border border-neutral-200 px-3 py-3 text-sm outline-none focus:border-neutral-500" />
-                  <button disabled={busy} className="rounded-xl border border-neutral-300 px-4 py-3 text-xs font-bold text-neutral-700 disabled:opacity-50">ثبت پاسخ فروشنده</button>
+                  <input value={answerDrafts[item.id] || ""} onChange={(e) => setAnswerDrafts((old) => ({ ...old, [item.id]: e.target.value }))} minLength={2} maxLength={1500} placeholder="پاسخ خود را بنویسید..." className="min-w-0 rounded-xl border border-neutral-200 px-3 py-3 text-sm outline-none focus:border-neutral-500" />
+                  <button disabled={busy} className="rounded-xl border border-neutral-300 px-4 py-3 text-xs font-bold text-neutral-700 disabled:opacity-50">ثبت پاسخ فروشگاه</button>
                 </form>
+              ) : (
+                <p className="mt-3 text-xs text-neutral-500">هنوز پاسخی از فروشگاه ثبت نشده است.</p>
               )}
             </article>
           ))
