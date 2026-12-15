@@ -116,7 +116,8 @@ export async function POST(request: Request) {
       if (value && attribute.type === "SELECT" && Array.isArray(attribute.options) && !attribute.options.some((option) => option === value)) return jsonError(`گزینه «${attribute.name}» معتبر نیست.`);
     }
     const validIds = new Set(categoryAttributes.map((item) => item.id));
-    const values = [...supplied.entries()].filter(([id, value]) => validIds.has(id) && value).map(([attributeId, value]) => ({ attributeId, value }));
+    if ([...supplied.keys()].some((id) => !validIds.has(id))) return jsonError("یکی از ویژگی‌ها متعلق به دسته‌بندی انتخاب‌شده نیست.");
+    const values = [...supplied.entries()].filter(([, value]) => value).map(([attributeId, value]) => ({ attributeId, value }));
 
     const product = await prisma.$transaction(async (tx) => tx.product.create({
       data: {
