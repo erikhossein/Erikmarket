@@ -10,6 +10,8 @@ type ReturnRequest = {
   description: string | null;
   status: "PENDING" | "APPROVED" | "REJECTED" | "RECEIVED" | "REFUNDED";
   adminNote: string | null;
+  sellerNote: string | null;
+  sellerNoteUpdatedAt: string | null;
   createdAt: string;
   updatedAt: string;
   orderNumber: string;
@@ -37,6 +39,9 @@ export default function SellerReturnsPage() {
   const [filter, setFilter] = useState<"ALL" | ReturnRequest["status"]>("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState("");
 
   const load = useCallback(async () => {
     setError("");
@@ -57,6 +62,33 @@ export default function SellerReturnsPage() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  async function saveSellerNote(returnRequestId: string, currentNote: string | null) {
+    const note = (noteDrafts[returnRequestId] ?? currentNote ?? "").trim();
+    if (note.length < 5 || note.length > 2000) {
+      setError("توضیحات باید بین ۵ تا ۲۰۰۰ نویسه باشد.");
+      return;
+    }
+    setSavingId(returnRequestId);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/seller/returns", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ returnRequestId, note }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || "ثبت توضیحات ناموفق بود.");
+      setMessage(data.message || "توضیحات ثبت شد.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ثبت توضیحات ناموفق بود.");
+    } finally {
+      setSavingId("");
+    }
+  }
+
 
   const counts = useMemo(() => ({
     pending: requests.filter((request) => request.status === "PENDING").length,
@@ -79,6 +111,7 @@ export default function SellerReturnsPage() {
         </header>
 
         {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}
+        {message && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{message}</div>}
 
         <section className="grid gap-3 sm:grid-cols-3">
           <article className="rounded-2xl border bg-white p-4"><div className="text-sm text-slate-500">در انتظار بررسی</div><div className="mt-2 text-2xl font-black text-amber-700">{counts.pending.toLocaleString("fa-IR")}</div></article>
@@ -128,6 +161,15 @@ export default function SellerReturnsPage() {
                     ))}
                   </div>
                 </div>
+                {request.sellerNote && <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm leading-7 text-amber-950"><div className="mb-1 text-xs font-bold">توضیحات ثبت‌شده فروشگاه</div>{request.sellerNote}{request.sellerNoteUpdatedAt && <div className="mt-2 text-xs text-amber-800">{new Date(request.sellerNoteUpdatedAt).toLocaleString("fa-IR")}</div>}</div>}
+                {["PENDING", "APPROVED"].includes(request.status) && (
+                  <div className="mt-4 rounded-xl border border-slate-200 p-4">
+                    <label htmlFor={`seller-return-note-${request.id}`} className="block text-sm font-bold">توضیحات فروشگاه برای مدیریت</label>
+                    <p className="mt-1 text-xs leading-6 text-slate-500">می‌توانید درباره وضعیت کالا، بسته‌بندی، ارسال یا سوابق سفارش توضیح دهید. تصمیم نهایی مرجوعی با مدیریت است.</p>
+                    <textarea id={`seller-return-note-${request.id}`} rows={3} maxLength={2000} value={noteDrafts[request.id] ?? request.sellerNote ?? ""} onChange={(event) => setNoteDrafts((current) => ({ ...current, [request.id]: event.target.value }))} className="mt-3 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-rose-400" placeholder="توضیحات خود را بنویسید..." />
+                    <button type="button" disabled={savingId === request.id} onClick={() => void saveSellerNote(request.id, request.sellerNote)} className="mt-3 min-h-10 rounded-xl bg-neutral-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{savingId === request.id ? "در حال ثبت..." : request.sellerNote ? "به‌روزرسانی توضیحات" : "ارسال توضیحات برای مدیریت"}</button>
+                  </div>
+                )}
                 {request.adminNote && <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm leading-7 text-blue-900"><div className="mb-1 text-xs font-bold">یادداشت مدیریت</div>{request.adminNote}</div>}
               </article>
             ))}

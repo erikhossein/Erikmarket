@@ -160,6 +160,7 @@ model SellerProfile {
   payouts    SellerPayout[]
   refunds    SellerRefund[]
   shipments  SellerShipment[]
+  returnNotes SellerReturnNote[]
 }
 
 model Category {
@@ -366,6 +367,7 @@ model ReturnRequest {
   order Order @relation(fields: [orderId], references: [id])
   user  User  @relation(fields: [userId], references: [id])
   sellerRefunds SellerRefund[]
+  sellerNotes SellerReturnNote[]
   items ReturnRequestItem[]
 
   @@index([orderId, status])
@@ -432,6 +434,21 @@ model SellerRefund {
 
   @@unique([returnRequestId, sellerId])
   @@index([sellerId, createdAt])
+}
+
+model SellerReturnNote {
+  id              String   @id @default(cuid())
+  returnRequestId String
+  sellerId        String
+  note            String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  seller        SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@unique([returnRequestId, sellerId])
+  @@index([sellerId, updatedAt])
 }
 
 model Coupon {
