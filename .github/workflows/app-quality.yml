@@ -34,6 +34,7 @@ on:
       - test/auth-route-http-integration
   pull_request:
     branches:
+      - feature/customer-order-delivery-address
       - main
       - chore/prisma-7-migration
       - chore/eriksport-branding
