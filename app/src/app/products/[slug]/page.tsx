@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import AddToCart from "./add-to-cart";
 import ProductReviews from "./product-reviews";
 import ProductQuestions from "./product-questions";
+import CompareButton from "./compare-button";
 import SiteNavigation from "@/components/site/site-navigation";
 import SiteFooter from "@/components/site/site-footer";
 
@@ -155,6 +156,7 @@ export default async function ProductPage({ params }: Props) {
               )}
               <div className="mt-8">
                 <AddToCart product={{ id: product.id, name: product.name, slug: product.slug, price: Number(product.price), image: product.images[0]?.url || "", stock: product.stock }} />
+                <CompareButton slug={product.slug} />
               </div>
             </section>
           </div>
