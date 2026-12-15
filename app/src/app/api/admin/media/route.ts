@@ -3,6 +3,7 @@ import { mkdir, readdir, stat, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
 import { requirePermission } from "@/lib/permissions";
+import { prisma } from "@/lib/prisma";
 import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 const directory = path.join(process.cwd(), "public/uploads/media");
@@ -52,7 +53,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const written: string[] = [];
   try {
-    await requirePermission("content.manage");
+    const admin = await requirePermission("content.manage");
     const contentLength = Number(request.headers.get("content-length"));
     if (Number.isFinite(contentLength) && contentLength > maxRequestSize) {
       return NextResponse.json({ success: false, message: "حجم درخواست آپلود بیش از حد مجاز است" }, { status: 413 });
@@ -83,6 +84,16 @@ export async function POST(request: Request) {
       await writeFile(target, item.buffer, { flag: "wx" });
       written.push(target);
     }
+
+    await prisma.adminLog.create({
+      data: {
+        actorId: admin.id,
+        action: "MEDIA_FILES_UPLOADED",
+        targetType: "MEDIA_LIBRARY",
+        targetId: "shared",
+        details: { count: validated.length, filenames: validated.map(item => item.filename) },
+      },
+    });
 
     const uploaded = validated.map(item => ({
       name: item.filename,
