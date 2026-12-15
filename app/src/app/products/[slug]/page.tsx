@@ -14,6 +14,7 @@ async function getProduct(slug: string) {
       slug,
       status: "APPROVED",
       stock: { gt: 0 },
+      price: { gt: 0 },
       seller: { status: "APPROVED", user: { status: "ACTIVE" } },
       category: { isActive: true },
     },
