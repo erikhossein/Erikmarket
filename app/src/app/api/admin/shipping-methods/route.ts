@@ -21,8 +21,9 @@ export async function GET() {
     await requirePermission("orders.view");
     const methods = await prisma.shippingMethod.findMany({ orderBy: { sortOrder: "asc" } });
     return NextResponse.json({ methods }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
-  } catch {
-    return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 403 });
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت روش‌های ارسال ناموفق بود" }, { status });
   }
 }
 
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
       return created;
     });
     return NextResponse.json({ method });
-  } catch {
+  } catch (error) {
     const status = getAdminApiErrorStatus(error);
     return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت ارسال را ندارید" : status === 409 ? "کد روش ارسال تکراری است" : "خطا در ایجاد روش ارسال" }, { status });
   }
