@@ -191,3 +191,8 @@ jobs:
         env:
           AUTH_HTTP_TEST_PORT: "4179"
         run: node scripts/auth-routes-http.integration.mjs
+
+      - name: Run checkout and coupon HTTP integration tests
+        env:
+          CHECKOUT_HTTP_TEST_PORT: "4180"
+        run: node scripts/checkout-routes-http.integration.mjs
