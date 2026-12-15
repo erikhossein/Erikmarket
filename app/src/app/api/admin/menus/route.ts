@@ -43,7 +43,6 @@ export async function POST(request: Request) {
     if (!session) throw new Error("UNAUTHORIZED");
 
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const name = String(body.name || "").trim();
     const location = String(body.location || "").trim();
@@ -55,18 +54,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const menu = await prisma.siteMenu.create({
-      data: { name, location },
-    });
-
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: "MENU_CREATED",
-        targetType: "SITE_MENU",
-        targetId: menu.id,
-        details: { name, location },
-      },
+    const menu = await prisma.$transaction(async tx => {
+      const created = await tx.siteMenu.create({ data: { name, location } });
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "MENU_CREATED",
+          targetType: "SITE_MENU",
+          targetId: created.id,
+          details: { name, location },
+        },
+      });
+      return created;
     });
 
     return NextResponse.json({ success: true, menu });
@@ -85,7 +84,6 @@ export async function PATCH(request: Request) {
     if (!session) throw new Error("UNAUTHORIZED");
 
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const menuId = String(body.menuId || "");
     const action = String(body.action || "");
