@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateCouponDiscountCents, normalizeCouponCode } from "../src/lib/coupon-discount.mjs";
+import { calculateCouponDiscountCents, isCouponAvailable, normalizeCouponCode } from "../src/lib/coupon-discount.mjs";
 
 test("normalizes coupon codes and treats blank input as no coupon", () => {
   assert.equal(normalizeCouponCode("  spring_25 "), "SPRING_25");
@@ -38,4 +38,22 @@ test("rejects invalid discount types, rates, and money inputs", () => {
   assert.equal(calculateCouponDiscountCents({ subtotalCents: "0", type: "FIXED", valueCents: "10" }), null);
   assert.equal(calculateCouponDiscountCents({ subtotalCents: "-1", type: "FIXED", valueCents: "10" }), null);
   assert.equal(calculateCouponDiscountCents({ subtotalCents: "1.5", type: "FIXED", valueCents: "10" }), null);
+});
+
+test("checks coupon activation dates and usage limits", () => {
+  const now = new Date("2026-12-16T12:00:00.000Z");
+  const base = {
+    isActive: true,
+    usedCount: 2,
+    usageLimit: 3,
+    startsAt: new Date("2026-12-01T00:00:00.000Z"),
+    expiresAt: new Date("2026-12-31T23:59:59.000Z"),
+  };
+  assert.equal(isCouponAvailable(base, now), true);
+  assert.equal(isCouponAvailable({ ...base, isActive: false }, now), false);
+  assert.equal(isCouponAvailable({ ...base, startsAt: new Date("2026-12-17T00:00:00.000Z") }, now), false);
+  assert.equal(isCouponAvailable({ ...base, expiresAt: new Date("2026-12-15T23:59:59.000Z") }, now), false);
+  assert.equal(isCouponAvailable({ ...base, usedCount: 3 }, now), false);
+  assert.equal(isCouponAvailable({ ...base, usageLimit: null, usedCount: 100 }, now), true);
+  assert.equal(isCouponAvailable({ ...base, usedCount: -1 }, now), false);
 });
