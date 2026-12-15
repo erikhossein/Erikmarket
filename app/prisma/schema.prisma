@@ -289,6 +289,7 @@ model OrderItem {
   order   Order         @relation(fields: [orderId], references: [id])
   product Product       @relation(fields: [productId], references: [id])
   seller  SellerProfile @relation(fields: [sellerId], references: [id])
+  returnItems ReturnRequestItem[]
 
   @@index([sellerId])
 }
@@ -329,9 +330,24 @@ model ReturnRequest {
   order Order @relation(fields: [orderId], references: [id])
   user  User  @relation(fields: [userId], references: [id])
   sellerRefunds SellerRefund[]
+  items ReturnRequestItem[]
 
   @@index([orderId, status])
   @@index([userId, createdAt])
+}
+
+model ReturnRequestItem {
+  id              String   @id @default(cuid())
+  returnRequestId String
+  orderItemId     String
+  quantity        Int
+  createdAt       DateTime @default(now())
+
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  orderItem     OrderItem     @relation(fields: [orderItemId], references: [id])
+
+  @@unique([returnRequestId, orderItemId])
+  @@index([orderItemId])
 }
 
 model SellerPayout {
