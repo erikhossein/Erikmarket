@@ -42,6 +42,7 @@ on:
       - test/refund-idempotency-coverage
       - security/superadmin-only-wildcard-permission
       - security/seller-directory-bank-data-isolation
+      - feature/admin-seo-management
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -85,6 +86,7 @@ on:
       - test/refund-idempotency-coverage
       - security/superadmin-only-wildcard-permission
       - security/seller-directory-bank-data-isolation
+      - feature/admin-seo-management
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
