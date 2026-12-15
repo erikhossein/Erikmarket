@@ -42,7 +42,6 @@ export async function PATCH(request: Request) {
     if (!session) throw new Error("UNAUTHORIZED");
 
     const body = await readRequestBody(request);
-      if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body) return NextResponse.json({ success: false, error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const data: any = {};
 
@@ -110,20 +109,22 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const settings = await prisma.siteAppearance.upsert({
-      where: { id: "main" },
-      create: { id: "main", ...data },
-      update: data,
-    });
-
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: "APPEARANCE_UPDATED",
-        targetType: "SITE_APPEARANCE",
-        targetId: "main",
-        details: { changedFields: Object.keys(data) },
-      },
+    const settings = await prisma.$transaction(async tx => {
+      const updated = await tx.siteAppearance.upsert({
+        where: { id: "main" },
+        create: { id: "main", ...data },
+        update: data,
+      });
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: "APPEARANCE_UPDATED",
+          targetType: "SITE_APPEARANCE",
+          targetId: "main",
+          details: { changedFields: Object.keys(data) },
+        },
+      });
+      return updated;
     });
 
     return NextResponse.json({
