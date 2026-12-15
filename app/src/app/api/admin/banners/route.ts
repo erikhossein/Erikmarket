@@ -15,6 +15,7 @@ async function readRequestBody(request: Request): Promise<any | null> {
 }
 const BANNER_POSITIONS = new Set(["HOME", "HOME_TOP", "HOME_MIDDLE", "HOME_BOTTOM", "CATEGORY"]);
 function isSafeBannerUrl(value: string) {
+  if (value.startsWith("/") && !value.startsWith("//")) return true;
   try { const url = new URL(value); return url.protocol === "https:" || url.protocol === "http:"; }
   catch { return false; }
 }
