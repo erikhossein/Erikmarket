@@ -10,12 +10,14 @@ on:
       - fix/product-review-concurrency
       - feature/product-reviews
       - feature/seller-product-management
+      - feature/seller-order-fulfillment
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
       - test/auth-input-validation
       - test/auth-request-body-validation
       - test/auth-route-http-integration
+      - feature/seller-product-management
   pull_request:
     branches:
       - main

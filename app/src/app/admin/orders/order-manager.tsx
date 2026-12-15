@@ -24,6 +24,15 @@ type Payment = {
   paidAt?: string | null;
 };
 
+type SellerShipment = {
+  id: string;
+  status: string;
+  shippingProvider?: string | null;
+  trackingCode?: string | null;
+  shippedAt?: string | null;
+  seller?: { id: string; storeName: string };
+};
+
 type Order = {
   id: string;
   orderNumber: string;
@@ -42,6 +51,7 @@ type Order = {
   shippingAddress?: Record<string, unknown> | null;
   items: OrderItem[];
   payments: Payment[];
+  sellerShipments?: SellerShipment[];
 };
 
 const statusLabels: Record<string, string> = {
@@ -320,8 +330,7 @@ export default function OrderManager() {
               {isMultiSeller && (
                 <div className="border-t border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
                   این سفارش شامل {new Intl.NumberFormat("fa-IR").format(sellerGroups.length)} فروشگاه است.
-                  وضعیت سفارش در حال حاضر مشترک است و تغییر آن روی کل سفارش اثر می‌گذارد؛
-                  فروشندگان نمی‌توانند وضعیت این سفارش را جداگانه تغییر دهند.
+                  هر فروشگاه مرسوله و کد رهگیری اقلام خودش را مستقل مدیریت می‌کند؛ وضعیت کلی سفارش همچنان توسط مدیر کنترل می‌شود.
                 </div>
               )}
 
@@ -388,6 +397,23 @@ export default function OrderManager() {
                         </div>
                       ))}
                     </section>
+
+                    {order.sellerShipments && order.sellerShipments.length > 0 && (
+                      <section>
+                        <h3 className="mb-3 font-black">وضعیت ارسال هر فروشگاه</h3>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {order.sellerShipments.map((shipment) => (
+                            <div key={shipment.id} className="rounded-xl border bg-white p-3 text-sm">
+                              <div className="font-bold">{shipment.seller?.storeName || "فروشگاه"}</div>
+                              <div className="mt-1 text-slate-600">{shipment.status === "PROCESSING" ? "در حال آماده‌سازی" : shipment.status === "SHIPPED" ? "ارسال شده" : shipment.status === "DELIVERED" ? "تحویل شده" : shipment.status}</div>
+                              {shipment.shippingProvider && <div className="mt-1 text-xs text-slate-500">حمل: {shipment.shippingProvider}</div>}
+                              {shipment.trackingCode && <div className="mt-1 text-xs text-slate-500">کد رهگیری: <b dir="ltr">{shipment.trackingCode}</b></div>}
+                              {shipment.shippedAt && <div className="mt-1 text-xs text-slate-400">زمان ارسال: {new Date(shipment.shippedAt).toLocaleString("fa-IR")}</div>}
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    )}
 
                     <section>
                       <h3 className="mb-3 font-black">تفکیک اقلام بر اساس فروشگاه</h3>

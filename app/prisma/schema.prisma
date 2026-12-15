@@ -53,6 +53,12 @@ enum OrderStatus {
   REFUNDED
 }
 
+enum SellerShipmentStatus {
+  PROCESSING
+  SHIPPED
+  DELIVERED
+}
+
 enum ReturnRequestStatus {
   PENDING
   APPROVED
@@ -150,6 +156,7 @@ model SellerProfile {
   orderItems OrderItem[]
   payouts    SellerPayout[]
   refunds    SellerRefund[]
+  shipments  SellerShipment[]
 }
 
 model Category {
@@ -295,6 +302,7 @@ model Order {
   items           OrderItem[]
   payments        Payment[]
   returnRequests  ReturnRequest[]
+  sellerShipments SellerShipment[]
 
   @@index([userId, status])
 }
@@ -388,6 +396,25 @@ model SellerPayout {
   seller SellerProfile @relation(fields: [sellerId], references: [id])
 
   @@index([sellerId, status])
+}
+
+model SellerShipment {
+  id               String               @id @default(cuid())
+  orderId          String
+  sellerId         String
+  status           SellerShipmentStatus @default(PROCESSING)
+  shippingProvider String?
+  trackingCode     String?
+  shippedAt        DateTime?
+  deliveredAt      DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  order  Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  seller SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, sellerId])
+  @@index([sellerId, status, createdAt])
 }
 
 model SellerRefund {
