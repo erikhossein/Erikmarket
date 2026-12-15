@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
+import { buildSellerOrderOwnershipWhere } from "@/lib/seller-ownership-scope.mjs";
 import { isAllowedSellerShipmentTransition, validateSellerShipmentInput } from "@/lib/seller-shipment-policy.mjs";
 
 export async function GET() {
@@ -26,7 +27,7 @@ export async function GET() {
     }
 
     const orders = await prisma.order.findMany({
-      where: { items: { some: { sellerId: seller.id } } },
+      where: buildSellerOrderOwnershipWhere(seller.id),
       select: {
         id: true,
         orderNumber: true,
@@ -131,7 +132,7 @@ export async function PATCH(request: Request) {
 
     const updated = await prisma.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
-        where: { id: orderId, items: { some: { sellerId: seller.id } } },
+        where: buildSellerOrderOwnershipWhere(seller.id, orderId),
         select: {
           id: true, orderNumber: true, userId: true, status: true,
           payments: { where: { status: "SUCCESS" }, select: { id: true }, take: 1 },
