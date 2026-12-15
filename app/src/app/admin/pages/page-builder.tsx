@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import MediaPicker from "../media/media-picker";
 
 type BlockType = "heading" | "text" | "image" | "slider" | "banner" | "button" | "products" | "columns";
 type Block = { id: string; type: BlockType; title?: string; content?: string; imageUrl?: string; linkUrl?: string };
@@ -111,8 +112,8 @@ export default function PageBuilder() {
           {blocks.map((block,index)=><div key={block.id} className="space-y-3 rounded-xl border bg-slate-50 p-4">
             <div className="flex items-center justify-between gap-2"><strong>{index+1}. {blockLabels[block.type]}</strong><div className="flex gap-2"><button onClick={()=>moveBlock(index,-1)} disabled={index===0} className="rounded border px-2 py-1 disabled:opacity-30">↑</button><button onClick={()=>moveBlock(index,1)} disabled={index===blocks.length-1} className="rounded border px-2 py-1 disabled:opacity-30">↓</button><button onClick={()=>removeBlock(block.id)} className="rounded border border-red-200 px-2 py-1 text-red-700">حذف</button></div></div>
             {(block.type==="heading" || block.type==="button" || block.type==="image" || block.type==="banner" || block.type==="columns") && <label className="block space-y-1 text-sm"><span>عنوان</span><input value={block.title||""} onChange={e=>updateBlock(block.id,{title:e.target.value})} className="w-full rounded-lg border p-2"/></label>}
-            {(block.type==="text" || block.type==="columns" || block.type==="slider") && <label className="block space-y-1 text-sm"><span>{block.type==="slider" ? "نشانی تصاویر اسلایدر (هر نشانی در یک خط)" : "متن"}</span><textarea value={block.content||""} onChange={e=>updateBlock(block.id,{content:e.target.value})} rows={4} className="w-full rounded-lg border p-2"/></label>}
-            {(block.type==="image" || block.type==="banner") && <label className="block space-y-1 text-sm"><span>نشانی تصویر</span><input value={block.imageUrl||""} onChange={e=>updateBlock(block.id,{imageUrl:e.target.value})} dir="ltr" className="w-full rounded-lg border p-2"/></label>}
+            {(block.type==="text" || block.type==="columns" || block.type==="slider") && <div className="space-y-2"><label className="block space-y-1 text-sm"><span>{block.type==="slider" ? "نشانی تصاویر اسلایدر (هر نشانی در یک خط)" : "متن"}</span><textarea value={block.content||""} onChange={e=>updateBlock(block.id,{content:e.target.value})} rows={4} className="w-full rounded-lg border p-2"/></label>{block.type==="slider" && <MediaPicker multiple buttonLabel="افزودن تصاویر از کتابخانه" onSelect={urls=>updateBlock(block.id,{content:[block.content, ...urls].filter(Boolean).join("\n")})}/>}</div>}
+            {(block.type==="image" || block.type==="banner") && <div className="space-y-2"><label className="block space-y-1 text-sm"><span>نشانی تصویر</span><input value={block.imageUrl||""} onChange={e=>updateBlock(block.id,{imageUrl:e.target.value})} dir="ltr" className="w-full rounded-lg border p-2"/></label><MediaPicker onSelect={urls=>updateBlock(block.id,{imageUrl:urls[0] || ""})}/></div>}
             {block.type==="button" && <label className="block space-y-1 text-sm"><span>نشانی مقصد</span><input value={block.linkUrl||""} onChange={e=>updateBlock(block.id,{linkUrl:e.target.value})} dir="ltr" className="w-full rounded-lg border p-2"/></label>}
             {block.type==="products" && <p className="text-xs text-slate-500">این بلوک پیوند نمایش محصولات فروشگاه را ایجاد می‌کند.</p>}
           </div>)}
