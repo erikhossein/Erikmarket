@@ -15,11 +15,11 @@ export async function GET() {
     if (!seller) return NextResponse.json({ success: false, message: "دسترسی فروشنده تأییدشده لازم است." }, { status: 403 });
 
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const validOrderItemWhere = {
+    const validOrderItemWhere: Prisma.OrderItemWhereInput = {
       sellerId: seller.id,
       order: {
-        status: { notIn: ["CANCELLED", "REFUNDED"] as const },
-        payments: { some: { status: "SUCCESS" as const } },
+        status: { notIn: ["CANCELLED", "REFUNDED"] },
+        payments: { some: { status: "SUCCESS" } },
       },
     };
 
