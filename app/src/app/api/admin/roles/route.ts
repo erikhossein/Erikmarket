@@ -26,6 +26,7 @@ const catalog = [
   ["orders.manage", "مدیریت سفارش‌ها"],
   ["finance.view", "مشاهده امور مالی"],
   ["finance.manage", "مدیریت امور مالی"],
+  ["content.view", "مشاهده محتوا، بنرها و رسانه‌ها"],
   ["staff.view", "مشاهده کارکنان"],
   ["staff.manage", "مدیریت کارکنان و نقش‌ها"],
   ["content.manage", "مدیریت محتوا و سئو"],
