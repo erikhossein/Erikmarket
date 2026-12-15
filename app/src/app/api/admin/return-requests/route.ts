@@ -5,6 +5,7 @@ import { hasPermission, requirePermission } from "@/lib/permissions";
 import { normalizePayoutAmount, normalizeTransferReference } from "@/lib/payout-validation.mjs";
 import { allocateSellerRefund } from "@/lib/seller-refund-allocation.mjs";
 import { calculateRefundBreakdown } from "@/lib/refund-breakdown.mjs";
+import { calculateRemainingRefundBudget } from "@/lib/refund-budget.mjs";
 import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 
@@ -109,6 +110,9 @@ export async function PATCH(request: Request) {
           (sum, payment) => sum.add(payment.amount),
           new Prisma.Decimal(0)
         );
+        const ceiling = current.order.totalAmount.lessThan(paidAmount)
+          ? current.order.totalAmount
+          : paidAmount;
         const alreadyRefunded = current.order.returnRequests.reduce(
           (sum, item) => sum.add(item.refundDraftAmount ?? new Prisma.Decimal(0)),
           new Prisma.Decimal(0)
@@ -117,14 +121,16 @@ export async function PATCH(request: Request) {
           (sum, item) => sum.add(item.refundShippingAmount ?? new Prisma.Decimal(0)),
           new Prisma.Decimal(0)
         );
-        const remainingShipping = current.order.shippingAmount.sub(alreadyRefundedShipping);
-        if (remainingShipping.lt(0) || current.refundShippingAmount.gt(remainingShipping)) {
-          throw new Error("REFUND_SHIPPING_EXCEEDS_REMAINING");
-        }
-        const ceiling = current.order.totalAmount.lessThan(paidAmount)
-          ? current.order.totalAmount
-          : paidAmount;
-        const remaining = ceiling.sub(alreadyRefunded);
+        const refundBudget = calculateRemainingRefundBudget({
+          paidCeiling: ceiling.toString(),
+          alreadyRefunded: alreadyRefunded.toString(),
+          orderShipping: current.order.shippingAmount.toString(),
+          shippingAlreadyRefunded: alreadyRefundedShipping.toString(),
+        });
+        if (!refundBudget) throw new Error("INVALID_REFUND_BUDGET");
+        const remaining = new Prisma.Decimal(refundBudget.remainingRefundable);
+        const remainingShipping = new Prisma.Decimal(refundBudget.remainingShipping);
+        if (current.refundShippingAmount.gt(remainingShipping)) throw new Error("REFUND_SHIPPING_EXCEEDS_REMAINING");
         if (remaining.lte(0) || current.refundDraftAmount.greaterThan(remaining)) {
           throw new Error("REFUND_AMOUNT_EXCEEDS_PAID");
         }
@@ -260,8 +266,15 @@ sellerAmounts
           (sum, item) => sum.add(item.refundShippingAmount ?? new Prisma.Decimal(0)),
           new Prisma.Decimal(0)
         );
-        const remainingRefundable = refundableCeiling.sub(alreadyRefunded);
-        const remainingShipping = current.order.shippingAmount.sub(alreadyRefundedShipping);
+        const refundBudget = calculateRemainingRefundBudget({
+          paidCeiling: refundableCeiling.toString(),
+          alreadyRefunded: alreadyRefunded.toString(),
+          orderShipping: current.order.shippingAmount.toString(),
+          shippingAlreadyRefunded: alreadyRefundedShipping.toString(),
+        });
+        if (!refundBudget) throw new Error("INVALID_REFUND_BUDGET");
+        const remainingRefundable = new Prisma.Decimal(refundBudget.remainingRefundable);
+        const remainingShipping = new Prisma.Decimal(refundBudget.remainingShipping);
         const shippingRefund = new Prisma.Decimal(shippingRefundText);
         const selectedItemSubtotal = current.items.reduce((sum, entry) => {
           if (entry.quantity < 1 || entry.quantity > entry.orderItem.quantity) throw new Error("INVALID_RETURN_ITEM_QUANTITY");
@@ -359,6 +372,9 @@ sellerAmounts
 
     return NextResponse.json({ success: true, message: "وضعیت درخواست مرجوعی به‌روزرسانی شد", returnRequest: updated });
   } catch (error) {
+    if (error instanceof Error && error.message === "INVALID_REFUND_BUDGET") {
+      return NextResponse.json({ success: false, message: "محاسبه مانده قابل بازپرداخت سفارش معتبر نیست" }, { status: 409 });
+    }
     if (error instanceof Error && error.message === "REFUND_SHIPPING_EXCEEDS_REMAINING") {
       return NextResponse.json({ success: false, message: "مبلغ بازپرداخت هزینه ارسال از مانده هزینه ارسال سفارش بیشتر است" }, { status: 409 });
     }
