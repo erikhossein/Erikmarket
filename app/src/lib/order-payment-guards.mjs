@@ -12,13 +12,13 @@ export function blocksOrderCancellation(payments) {
 export function blocksOrderConfirmation(payments) {
   if (!Array.isArray(payments)) return true;
 
-  const hasSuccessfulPayment = payments.some((payment) => payment?.status === "SUCCESS");
-  if (hasSuccessfulPayment) return false;
-
-  return payments.some((payment) =>
+  const hasUnresolvedProviderPayment = payments.some((payment) =>
     payment &&
     payment.status === "PENDING" &&
     payment.gateway !== null &&
     payment.gateway !== undefined
   );
+  if (hasUnresolvedProviderPayment) return true;
+
+  return !payments.some((payment) => payment?.status === "SUCCESS");
 }
