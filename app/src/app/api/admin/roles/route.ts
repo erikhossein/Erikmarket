@@ -108,14 +108,24 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, message: "نام نقش نامعتبر است" }, { status: 400 });
       }
 
-      const role = await prisma.staffRole.create({
-        data: {
-          name,
-          description: String(body.description || "").trim() || null
-        }
+      const role = await prisma.$transaction(async tx => {
+        const created = await tx.staffRole.create({
+          data: {
+            name,
+            description: String(body.description || "").trim() || null
+          }
+        });
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: "ROLE_CREATED",
+            targetType: "STAFF_ROLE",
+            targetId: created.id,
+            details: { name: created.name }
+          }
+        });
+        return created;
       });
-
-      await logRoleAction(session.userId, "ROLE_CREATED", "STAFF_ROLE", role.id, { name: role.name });
       return NextResponse.json({ success: true, role });
     }
 
@@ -127,15 +137,25 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, message: "اطلاعات نقش نامعتبر است" }, { status: 400 });
       }
 
-      const role = await prisma.staffRole.update({
-        where: { id: roleId },
-        data: {
-          name,
-          description: String(body.description || "").trim() || null
-        }
+      const role = await prisma.$transaction(async tx => {
+        const updated = await tx.staffRole.update({
+          where: { id: roleId },
+          data: {
+            name,
+            description: String(body.description || "").trim() || null
+          }
+        });
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: "ROLE_UPDATED",
+            targetType: "STAFF_ROLE",
+            targetId: updated.id,
+            details: { name: updated.name }
+          }
+        });
+        return updated;
       });
-
-      await logRoleAction(session.userId, "ROLE_UPDATED", "STAFF_ROLE", role.id, { name: role.name });
       return NextResponse.json({ success: true, role });
     }
 
@@ -145,13 +165,20 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, message: "شناسه نقش لازم است" }, { status: 400 });
       }
 
-      await prisma.$transaction([
-        prisma.userStaffRole.deleteMany({ where: { roleId } }),
-        prisma.staffRolePermission.deleteMany({ where: { roleId } }),
-        prisma.staffRole.delete({ where: { id: roleId } })
-      ]);
-
-      await logRoleAction(session.userId, "ROLE_DELETED", "STAFF_ROLE", roleId, {});
+      await prisma.$transaction(async tx => {
+        await tx.userStaffRole.deleteMany({ where: { roleId } });
+        await tx.staffRolePermission.deleteMany({ where: { roleId } });
+        await tx.staffRole.delete({ where: { id: roleId } });
+        await tx.adminLog.create({
+          data: {
+            actorId: session.userId,
+            action: "ROLE_DELETED",
+            targetType: "STAFF_ROLE",
+            targetId: roleId,
+            details: {}
+          }
+        });
+      });
       return NextResponse.json({ success: true });
     }
 
