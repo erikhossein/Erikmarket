@@ -86,7 +86,7 @@ export async function PATCH(request: Request) {
         const current = await tx.returnRequest.findUnique({
           where: { id },
           include: {
-            items: { include: { orderItem: { select: { id: true, sellerId: true, quantity: true, unitPrice: true, sellerAmount: true } } } },
+            items: { include: { orderItem: { select: { id: true, orderId: true, sellerId: true, quantity: true, unitPrice: true, sellerAmount: true } } } },
             order: {
               select: {
                 orderNumber: true,
@@ -141,6 +141,7 @@ export async function PATCH(request: Request) {
         const sellerAmounts: Array<{ sellerId: string; amount: string }> = [];
         for (const returned of current.items) {
           const orderItem = returned.orderItem;
+          if (orderItem.orderId !== current.orderId) throw new Error("RETURN_ITEM_ORDER_MISMATCH");
           if (returned.quantity < 1 || returned.quantity > orderItem.quantity) throw new Error("INVALID_RETURN_ITEM_QUANTITY");
           selectedItemSubtotal = selectedItemSubtotal.add(orderItem.unitPrice.mul(returned.quantity));
           const sellerAmount = orderItem.sellerAmount.mul(returned.quantity).div(orderItem.quantity)
@@ -230,7 +231,7 @@ sellerAmounts
         const current = await tx.returnRequest.findUnique({
           where: { id },
           include: {
-            items: { include: { orderItem: { select: { quantity: true, unitPrice: true } } } },
+            items: { include: { orderItem: { select: { orderId: true, quantity: true, unitPrice: true } } } },
             order: {
               select: {
                 orderNumber: true,
@@ -277,6 +278,7 @@ sellerAmounts
         const remainingShipping = new Prisma.Decimal(refundBudget.remainingShipping);
         const shippingRefund = new Prisma.Decimal(shippingRefundText);
         const selectedItemSubtotal = current.items.reduce((sum, entry) => {
+          if (entry.orderItem.orderId !== current.orderId) throw new Error("RETURN_ITEM_ORDER_MISMATCH");
           if (entry.quantity < 1 || entry.quantity > entry.orderItem.quantity) throw new Error("INVALID_RETURN_ITEM_QUANTITY");
           return sum.add(entry.orderItem.unitPrice.mul(entry.quantity));
         }, new Prisma.Decimal(0));
@@ -380,6 +382,9 @@ sellerAmounts
     }
     if (error instanceof Error && error.message === "RETURN_ITEMS_REQUIRED") {
       return NextResponse.json({ success: false, message: "برای این درخواست کالای مرجوعی ثبت نشده است" }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "RETURN_ITEM_ORDER_MISMATCH") {
+      return NextResponse.json({ success: false, message: "یکی از اقلام مرجوعی متعلق به این سفارش نیست" }, { status: 409 });
     }
     if (error instanceof Error && error.message === "INVALID_RETURN_ITEM_QUANTITY") {
       return NextResponse.json({ success: false, message: "تعداد کالای مرجوعی معتبر نیست" }, { status: 409 });
