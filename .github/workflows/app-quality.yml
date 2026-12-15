@@ -27,6 +27,7 @@ on:
       - test/auth-rate-limit-postgres
       - test/auth-input-validation
       - test/auth-request-body-validation
+      - test/auth-route-http-integration
 
 permissions:
   contents: read
