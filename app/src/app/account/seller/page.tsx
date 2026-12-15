@@ -138,6 +138,12 @@ export default function SellerDashboardPage() {
                 <p className="mt-2 text-sm leading-7 text-slate-500">پیگیری مرجوعی‌هایی که شامل محصولات فروشگاه شما هستند</p>
                 <span className="mt-4 inline-block text-sm font-bold text-rose-700">مشاهده مرجوعی‌ها ←</span>
               </Link>
+              <Link href="/account/seller-inventory" className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-rose-300 sm:p-6">
+                <div className="text-2xl">📊</div>
+                <h2 className="mt-3 text-lg font-black">موجودی و تاریخچه انبار</h2>
+                <p className="mt-2 text-sm leading-7 text-slate-500">مشاهده موجودی فعلی و سوابق ورود، خروج و اصلاح کالاها</p>
+                <span className="mt-4 inline-block text-sm font-bold text-rose-700">مشاهده انبار ←</span>
+              </Link>
               <Link href="/account/seller-settings" className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-rose-300 sm:p-6">
                 <div className="text-2xl">⚙️</div>
                 <h2 className="mt-3 text-lg font-black">تنظیمات فروشگاه</h2>
