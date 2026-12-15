@@ -600,9 +600,19 @@ export async function PATCH(request: Request) {
     }
 
     const updated = await prisma.$transaction(async tx => {
-      const result = await tx.product.update({
-        where: { id: productId },
+      // Compare-and-swap the previous status so concurrent review actions
+      // cannot overwrite a decision made after the product was first read.
+      const changed = await tx.product.updateMany({
+        where: { id: productId, status: product.status },
         data: { status: newStatus as any }
+      });
+
+      if (changed.count !== 1) {
+        throw new Error("PRODUCT_STATUS_CONFLICT");
+      }
+
+      const result = await tx.product.findUniqueOrThrow({
+        where: { id: productId }
       });
 
       await tx.adminLog.create({
@@ -632,6 +642,12 @@ export async function PATCH(request: Request) {
     if (error instanceof Error && error.message === "REVISION_ALREADY_REVIEWED") {
       return NextResponse.json(
         { success: false, message: "این تغییرات قبلاً توسط مدیر دیگری بررسی شده است؛ فهرست را تازه‌سازی کنید." },
+        { status: 409 }
+      );
+    }
+    if (error instanceof Error && error.message === "PRODUCT_STATUS_CONFLICT") {
+      return NextResponse.json(
+        { success: false, message: "وضعیت محصول هم‌زمان توسط مدیر دیگری تغییر کرده است؛ فهرست را تازه‌سازی کنید." },
         { status: 409 }
       );
     }
