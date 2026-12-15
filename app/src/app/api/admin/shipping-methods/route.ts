@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
-import { getSession } from "@/lib/auth";
 
 async function readShippingBody(request: Request): Promise<Record<string, unknown> | null> {
   const raw = await request.text();
@@ -28,21 +27,27 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    await requirePermission("orders.manage");
+    const admin = await requirePermission("orders.manage");
     const body = await readShippingBody(req);
     if (!body) return NextResponse.json({ error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     const name = String(body.name || "").trim();
     const code = String(body.code || "").trim().toUpperCase();
     const price = Number(body.price ?? 0);
     const estimatedDays = Number(body.estimatedDays ?? 3);
-    if (!name || !/^[A-Z0-9_-]+$/.test(code) || !Number.isFinite(price) || price < 0 || !Number.isInteger(estimatedDays) || estimatedDays < 0) {
+    const sortOrder = body.sortOrder === undefined ? 0 : Number(body.sortOrder);
+    if (!name || name.length > 100 || !/^[A-Z0-9_-]{1,40}$/.test(code) ||
+        !Number.isFinite(price) || price < 0 || !Number.isInteger(estimatedDays) || estimatedDays < 0 || estimatedDays > 365 ||
+        !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 100000 ||
+        (body.isActive !== undefined && typeof body.isActive !== "boolean")) {
       return NextResponse.json({ error: "اطلاعات روش ارسال نامعتبر است" }, { status: 400 });
     }
-    const method = await prisma.shippingMethod.create({
-      data: { name, code, price, estimatedDays, isActive: body.isActive !== false, sortOrder: Number(body.sortOrder) || 0 }
+    const method = await prisma.$transaction(async tx => {
+      const created = await tx.shippingMethod.create({
+        data: { name, code, price, estimatedDays, isActive: body.isActive !== false, sortOrder }
+      });
+      await tx.adminLog.create({ data: { actorId: admin.id, action: "SHIPPING_METHOD_CREATED", targetType: "ShippingMethod", targetId: created.id } });
+      return created;
     });
-    const session = await getSession();
-    await prisma.adminLog.create({ data: { actorId: session!.userId, action: "SHIPPING_METHOD_CREATED", targetType: "ShippingMethod", targetId: method.id } });
     return NextResponse.json({ method });
   } catch {
     return NextResponse.json({ error: "خطا در ایجاد روش ارسال" }, { status: 400 });
@@ -51,7 +56,7 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    await requirePermission("orders.manage");
+    const admin = await requirePermission("orders.manage");
     const body = await readShippingBody(req);
     if (!body) return NextResponse.json({ error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body.id) return NextResponse.json({ error: "شناسه الزامی است" }, { status: 400 });
@@ -62,11 +67,19 @@ export async function PATCH(req: Request) {
     if (body.estimatedDays !== undefined) data.estimatedDays = Number(body.estimatedDays);
     if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
     if (body.sortOrder !== undefined) data.sortOrder = Number(body.sortOrder);
-    if (data.price !== undefined && (!Number.isFinite(data.price) || data.price < 0)) return NextResponse.json({ error: "هزینه نامعتبر است" }, { status: 400 });
-    if (data.estimatedDays !== undefined && (!Number.isInteger(data.estimatedDays) || data.estimatedDays < 0)) return NextResponse.json({ error: "زمان تحویل نامعتبر است" }, { status: 400 });
-    const method = await prisma.shippingMethod.update({ where: { id: String(body.id) }, data });
-    const session = await getSession();
-    await prisma.adminLog.create({ data: { actorId: session!.userId, action: "SHIPPING_METHOD_UPDATED", targetType: "ShippingMethod", targetId: method.id } });
+    if ((data.name !== undefined && (!data.name || data.name.length > 100)) ||
+        (data.code !== undefined && !/^[A-Z0-9_-]{1,40}$/.test(data.code)) ||
+        (data.price !== undefined && (!Number.isFinite(data.price) || data.price < 0)) ||
+        (data.estimatedDays !== undefined && (!Number.isInteger(data.estimatedDays) || data.estimatedDays < 0 || data.estimatedDays > 365)) ||
+        (data.sortOrder !== undefined && (!Number.isInteger(data.sortOrder) || data.sortOrder < 0 || data.sortOrder > 100000)) ||
+        (body.isActive !== undefined && typeof body.isActive !== "boolean")) {
+      return NextResponse.json({ error: "اطلاعات روش ارسال نامعتبر است" }, { status: 400 });
+    }
+    const method = await prisma.$transaction(async tx => {
+      const updated = await tx.shippingMethod.update({ where: { id: String(body.id) }, data });
+      await tx.adminLog.create({ data: { actorId: admin.id, action: "SHIPPING_METHOD_UPDATED", targetType: "ShippingMethod", targetId: updated.id } });
+      return updated;
+    });
     return NextResponse.json({ method });
   } catch {
     return NextResponse.json({ error: "خطا در ویرایش روش ارسال" }, { status: 400 });
@@ -75,13 +88,14 @@ export async function PATCH(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    await requirePermission("orders.manage");
+    const admin = await requirePermission("orders.manage");
     const body = await readShippingBody(req);
     if (!body) return NextResponse.json({ error: "درخواست نامعتبر یا بیش از حد بزرگ است" }, { status: 400 });
     if (!body.id) return NextResponse.json({ error: "شناسه الزامی است" }, { status: 400 });
-    await prisma.shippingMethod.delete({ where: { id: String(body.id) } });
-    const session = await getSession();
-    await prisma.adminLog.create({ data: { actorId: session!.userId, action: "SHIPPING_METHOD_DELETED", targetType: "ShippingMethod", targetId: String(body.id) } });
+    await prisma.$transaction(async tx => {
+      await tx.shippingMethod.delete({ where: { id: String(body.id) } });
+      await tx.adminLog.create({ data: { actorId: admin.id, action: "SHIPPING_METHOD_DELETED", targetType: "ShippingMethod", targetId: String(body.id) } });
+    });
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: "خطا در حذف روش ارسال" }, { status: 400 });
