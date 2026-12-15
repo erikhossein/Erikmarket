@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 
 async function readRequestBody(request: Request): Promise<any | null> {
@@ -25,8 +26,9 @@ export async function GET() {
       orderBy: [{ position: "asc" }, { sortOrder: "asc" }, { createdAt: "desc" }]
     });
     return NextResponse.json({ success: true, banners });
-  } catch {
-    return NextResponse.json({ success: false, message: "دسترسی غیرمجاز" }, { status: 403 });
+  } catch (error) {
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : "دریافت بنرها ناموفق بود" }, { status });
   }
 }
 
@@ -113,7 +115,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, message: "عملیات نامعتبر است" }, { status: 400 });
   } catch (error) {
     console.error("BANNER API ERROR:", error);
-    return NextResponse.json({ success: false, message: "عملیات انجام نشد" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "بنر پیدا نشد" : status === 409 ? "اطلاعات بنر تکراری یا متعارض است" : "عملیات بنر ناموفق بود" }, { status });
   }
 }
 
@@ -150,7 +153,8 @@ export async function PATCH(request: Request) {
     return POST(forwarded);
   } catch (error) {
     console.error("BANNER_PATCH_ERROR", error);
-    return NextResponse.json({ success: false, message: "خطا در ویرایش بنر" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "بنر پیدا نشد" : "ویرایش بنر ناموفق بود" }, { status });
   }
 }
 
@@ -175,6 +179,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("BANNER_DELETE_ERROR", error);
-    return NextResponse.json({ success: false, message: "خطا در حذف بنر" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "بنر پیدا نشد" : "حذف بنر ناموفق بود" }, { status });
   }
 }
