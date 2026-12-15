@@ -181,6 +181,21 @@ export default function AccountPage() {
                 <Link href="/account/seller-questions" className="nav-item">
                   <span className="nav-icon">💬</span> پرسش‌های محصولات
                 </Link>
+                <Link href="/account/seller-products" className="nav-item">
+                  <span className="nav-icon">🛍️</span> مدیریت محصولات
+                </Link>
+                <Link href="/account/seller-inventory" className="nav-item">
+                  <span className="nav-icon">📦</span> موجودی و انبار
+                </Link>
+                <Link href="/account/seller-returns" className="nav-item">
+                  <span className="nav-icon">↩️</span> مرجوعی‌ها
+                </Link>
+                <Link href="/account/seller-reviews" className="nav-item">
+                  <span className="nav-icon">⭐</span> نظرات مشتریان
+                </Link>
+                <Link href="/account/seller-performance" className="nav-item">
+                  <span className="nav-icon">📈</span> عملکرد فروشگاه
+                </Link>
                 <Link href="/account/seller-settings" className="nav-item">
                   <span className="nav-icon">⚙️</span> تنظیمات فروشگاه
                 </Link>
@@ -259,6 +274,21 @@ export default function AccountPage() {
                       </Link>
                       <Link href="/account/seller-finance" className="quick-item">
                         <span>💳</span><strong>مالی و تسویه‌حساب فروشنده</strong><small>مشاهده موجودی و درخواست تسویه ←</small>
+                      </Link>
+                      <Link href="/account/seller-products" className="quick-item">
+                        <span>🛍️</span><strong>مدیریت محصولات</strong><small>ثبت و ویرایش کالاهای فروشگاه ←</small>
+                      </Link>
+                      <Link href="/account/seller-inventory" className="quick-item">
+                        <span>📦</span><strong>موجودی و انبار</strong><small>کنترل موجودی کالاها ←</small>
+                      </Link>
+                      <Link href="/account/seller-returns" className="quick-item">
+                        <span>↩️</span><strong>درخواست‌های مرجوعی</strong><small>رسیدگی به مرجوعی مشتریان ←</small>
+                      </Link>
+                      <Link href="/account/seller-reviews" className="quick-item">
+                        <span>⭐</span><strong>نظرات مشتریان</strong><small>مدیریت بازخورد خریداران ←</small>
+                      </Link>
+                      <Link href="/account/seller-performance" className="quick-item">
+                        <span>📈</span><strong>عملکرد فروشگاه</strong><small>بررسی شاخص‌های عملکرد ←</small>
                       </Link>
                     </>
                   )}
