@@ -43,6 +43,7 @@ on:
       - security/superadmin-only-wildcard-permission
       - security/seller-directory-bank-data-isolation
       - feature/admin-seo-management
+      - feature/admin-sales-reports
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -87,6 +88,7 @@ on:
       - security/superadmin-only-wildcard-permission
       - security/seller-directory-bank-data-isolation
       - feature/admin-seo-management
+      - feature/admin-sales-reports
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
