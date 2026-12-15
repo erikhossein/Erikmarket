@@ -50,12 +50,12 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   };
 
   const productWhere = {
-    status: "APPROVED" as const, stock: { gt: 0 }, price: { gt: 0 },
+    status: "APPROVED" as const, stock: { gt: 0 },
     seller: { status: "APPROVED" as const, user: { status: "ACTIVE" as const } },
     category: { isActive: true },
     ...(categoryId ? { categoryId } : {}),
     ...(brandId ? { brandId, brand: { isActive: true } } : {}),
-    ...(validPriceRange ? ((minPrice !== undefined || maxPrice !== undefined) ? { price: { gt: 0, ...(minPrice !== undefined ? { gte: minPrice } : {}), ...(maxPrice !== undefined ? { lte: maxPrice } : {}) } } : {}) : { id: "__invalid_price_range__" }),
+    ...(validPriceRange ? { price: { gt: 0, ...(minPrice !== undefined ? { gte: minPrice } : {}), ...(maxPrice !== undefined ? { lte: maxPrice } : {}) } } : { id: "__invalid_price_range__" }),
     ...(search ? { OR: [
       { name: { contains: search, mode: "insensitive" as const } },
       { description: { contains: search, mode: "insensitive" as const } },
