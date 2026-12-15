@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 async function readShippingBody(request: Request): Promise<Record<string, unknown> | null> {
   const raw = await request.text();
@@ -10,7 +11,7 @@ async function readShippingBody(request: Request): Promise<Record<string, unknow
     return value !== null && typeof value === "object" && !Array.isArray(value)
       ? value as Record<string, unknown>
       : null;
-  } catch {
+  } catch (error) {
     return null;
   }
 }
@@ -50,7 +51,8 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ method });
   } catch {
-    return NextResponse.json({ error: "خطا در ایجاد روش ارسال" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت ارسال را ندارید" : status === 409 ? "کد روش ارسال تکراری است" : "خطا در ایجاد روش ارسال" }, { status });
   }
 }
 
@@ -82,7 +84,8 @@ export async function PATCH(req: Request) {
     });
     return NextResponse.json({ method });
   } catch {
-    return NextResponse.json({ error: "خطا در ویرایش روش ارسال" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت ارسال را ندارید" : status === 404 ? "روش ارسال پیدا نشد" : status === 409 ? "کد روش ارسال تکراری یا عملیات هم‌زمان متداخل است" : "خطا در ویرایش روش ارسال" }, { status });
   }
 }
 
@@ -98,6 +101,7 @@ export async function DELETE(req: Request) {
     });
     return NextResponse.json({ success: true });
   } catch {
-    return NextResponse.json({ error: "خطا در حذف روش ارسال" }, { status: 400 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ error: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "اجازه مدیریت ارسال را ندارید" : status === 404 ? "روش ارسال پیدا نشد" : status === 409 ? "روش ارسال در سفارش‌ها استفاده شده یا عملیات تداخل دارد" : "خطا در حذف روش ارسال" }, { status });
   }
 }
