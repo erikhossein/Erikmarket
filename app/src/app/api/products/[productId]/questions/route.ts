@@ -64,15 +64,23 @@ export async function PATCH(request: Request, { params }: Context) {
     const answer = typeof body?.answer === "string" ? body.answer.trim() : "";
     if (!questionId || answer.length < 2 || answer.length > 1500) return NextResponse.json({ error: "پاسخ باید بین ۲ تا ۱۵۰۰ نویسه باشد." }, { status: 400 });
     const { productId } = await params;
-    const changed = await prisma.productQuestion.updateMany({
-      where: { id: questionId, productId, sellerId: seller.id },
-      data: { answer, answeredAt: new Date() },
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.productQuestion.findFirst({
+        where: { id: questionId, productId, sellerId: seller.id },
+        select: { id: true, userId: true, product: { select: { slug: true, name: true } } },
+      });
+      if (!existing) return null;
+      const question = await tx.productQuestion.update({
+        where: { id: questionId },
+        data: { answer, answeredAt: new Date() },
+        select: { id: true, question: true, answer: true, answeredAt: true },
+      });
+      await tx.notification.create({
+        data: { userId: existing.userId, title: "پاسخ جدید درباره محصول", body: "فروشنده به پرسش شما درباره «" + existing.product.name + "» پاسخ داد.", href: "/products/" + existing.product.slug + "#questions" },
+      });
+      return question;
     });
-    if (changed.count !== 1) return NextResponse.json({ error: "پرسش پیدا نشد یا متعلق به فروشگاه شما نیست." }, { status: 404 });
-    const updated = await prisma.productQuestion.findUniqueOrThrow({
-      where: { id: questionId },
-      select: { id: true, question: true, answer: true, answeredAt: true },
-    });
+    if (!updated) return NextResponse.json({ error: "پرسش پیدا نشد یا متعلق به فروشگاه شما نیست." }, { status: 404 });
     return NextResponse.json({ success: true, question: updated });
   } catch (error) {
     console.error("PRODUCT_QUESTIONS_PATCH:", error);
