@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 
 type RouteContext = { params: Promise<{ sellerId: string }> };
 
@@ -91,6 +92,7 @@ export async function GET(_request: Request, context: RouteContext) {
     }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     console.error("ADMIN_SELLER_PERFORMANCE_GET:", error);
-    return NextResponse.json({ success: false, message: "دریافت عملکرد فروشنده ناموفق بود" }, { status: 403 });
+    const status = getAdminApiErrorStatus(error);
+    return NextResponse.json({ success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : status === 403 ? "دسترسی غیرمجاز" : status === 404 ? "فروشنده پیدا نشد" : "دریافت عملکرد فروشنده ناموفق بود" }, { status });
   }
 }
