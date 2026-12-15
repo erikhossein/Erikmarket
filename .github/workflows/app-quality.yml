@@ -30,8 +30,10 @@ on:
       - feature/customer-order-printable-invoice
       - feature/customer-order-search-filters
       - test/customer-order-filter-coverage
+      - test/admin-notification-filtering
       - test/account-admin-coverage
       - test/address-book-contract
+      - test/admin-notification-filtering
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
