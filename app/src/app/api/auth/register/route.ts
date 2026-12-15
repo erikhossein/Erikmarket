@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
 import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { consumeAuthRateLimit, getRateLimitClientIp } from "@/lib/auth-rate-limit";
+import { parseRegistrationInput } from "@/lib/auth-input-validation.mjs";
 
 export async function POST(request: Request) {
   try {
@@ -29,38 +30,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const input = body as Record<string, unknown>;
-
-    const name = String(input.name ?? "").trim();
-    const email = input.email
-      ? String(input.email).trim().toLowerCase()
-      : null;
-    const phone = input.phone
-      ? String(input.phone).trim()
-      : null;
-    const password = String(input.password ?? "");
-
-    const passwordBytes = Buffer.byteLength(password, "utf8");
-    const validEmail = !email || (
-      email.length <= 254 &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    );
-    const validPhone = !phone || /^[+0-9()\-\s]{8,20}$/.test(phone);
-
-    if (
-      !name ||
-      name.length > 100 ||
-      (!email && !phone) ||
-      !validEmail ||
-      !validPhone ||
-      password.length < 10 ||
-      passwordBytes > 72
-    ) {
+    const parsedInput = parseRegistrationInput(body as Record<string, unknown>);
+    if (!parsedInput) {
       return NextResponse.json(
         { error: "اطلاعات ثبت‌نام معتبر نیست. رمز عبور باید حداقل ۱۰ نویسه و حداکثر ۷۲ بایت باشد." },
         { status: 400 }
       );
     }
+
+    const { name, email, phone, password } = parsedInput;
 
     const identityBuckets = [
       ...(email ? [{ scope: "register-email", value: email, limit: 3 }] : []),
