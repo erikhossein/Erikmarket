@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/permissions";
+import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { prisma } from "@/lib/prisma";
 
 const PAGE_SIZE = 50;
@@ -83,8 +84,7 @@ export async function GET(request: Request) {
       headers: { "Cache-Control": "private, no-store, max-age=0" },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "";
-    const status = message === "UNAUTHORIZED" ? 401 : 403;
+    const status = getAdminApiErrorStatus(error);
     return NextResponse.json(
       { success: false, message: status === 401 ? "ابتدا وارد حساب شوید" : "دسترسی غیرمجاز" },
       { status }
