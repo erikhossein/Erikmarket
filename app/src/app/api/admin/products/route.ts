@@ -3,6 +3,7 @@ import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
+import { compareAndSwapProductStatus } from "@/lib/product-status-transition.mjs";
 
 async function readAdminProductBody(request: Request): Promise<Record<string, any> | null> {
   return readLimitedJsonObject(request, 64 * 1024);
@@ -600,19 +601,10 @@ export async function PATCH(request: Request) {
     }
 
     const updated = await prisma.$transaction(async tx => {
-      // Compare-and-swap the previous status so concurrent review actions
-      // cannot overwrite a decision made after the product was first read.
-      const changed = await tx.product.updateMany({
-        where: { id: productId, status: product.status },
-        data: { status: newStatus as any }
-      });
-
-      if (changed.count !== 1) {
-        throw new Error("PRODUCT_STATUS_CONFLICT");
-      }
-
-      const result = await tx.product.findUniqueOrThrow({
-        where: { id: productId }
+      const result = await compareAndSwapProductStatus(tx, {
+        productId,
+        previousStatus: product.status,
+        newStatus,
       });
 
       await tx.adminLog.create({
