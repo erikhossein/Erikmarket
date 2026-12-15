@@ -74,25 +74,27 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const updated = await prisma.user.update({
-      where: { id: staffId },
-      data: {
-        status: action === "SUSPEND" ? "SUSPENDED" : "ACTIVE"
-      },
-      select: { id: true, name: true, status: true }
-    });
-
-    await prisma.adminLog.create({
-      data: {
-        actorId: session.userId,
-        action: `STAFF_${action}`,
-        targetType: "STAFF",
-        targetId: staffId,
-        details: {
-          staffName: updated.name,
-          status: updated.status
+    const updated = await prisma.$transaction(async tx => {
+      const changed = await tx.user.update({
+        where: { id: staffId },
+        data: {
+          status: action === "SUSPEND" ? "SUSPENDED" : "ACTIVE"
+        },
+        select: { id: true, name: true, status: true }
+      });
+      await tx.adminLog.create({
+        data: {
+          actorId: session.userId,
+          action: `STAFF_${action}`,
+          targetType: "STAFF",
+          targetId: staffId,
+          details: {
+            staffName: changed.name,
+            status: changed.status
+          }
         }
-      }
+      });
+      return changed;
     });
 
     return NextResponse.json({
