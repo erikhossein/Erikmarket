@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { getAdminApiErrorStatus } from "@/lib/admin-api-errors.mjs";
 import { validateAdminPayoutUpdate } from "@/lib/admin-payout-validation.mjs";
+import { calculateSellerPayoutBalance } from "@/lib/seller-payout-balance.mjs";
 import { isAllowedPayoutTransition } from "@/lib/payout-transition.mjs";
 
 
@@ -151,20 +152,15 @@ export async function GET() {
       );
     }
     const sellerBalances = sellers.map(seller => {
-      const earnedGross = earnedBySeller.get(seller.id) ?? zero;
-      const earned = earnedGross.sub(refundedBySeller.get(seller.id) ?? zero);
-      const pending = pendingBySeller.get(seller.id) ?? zero;
-      const approved = approvedBySeller.get(seller.id) ?? zero;
-      const paid = paidBySeller.get(seller.id) ?? zero;
-      return {
-        sellerId: seller.id,
-        earned: earned.toString(),
-        pending: pending.toString(),
-        approved: approved.toString(),
-        paid: paid.toString(),
-        reserved: pending.add(approved).toString(),
-        available: earned.sub(pending).sub(approved).sub(paid).toString()
-      };
+      const balance = calculateSellerPayoutBalance({
+        earnedGross: (earnedBySeller.get(seller.id) ?? zero).toString(),
+        refunds: (refundedBySeller.get(seller.id) ?? zero).toString(),
+        pending: (pendingBySeller.get(seller.id) ?? zero).toString(),
+        approved: (approvedBySeller.get(seller.id) ?? zero).toString(),
+        paid: (paidBySeller.get(seller.id) ?? zero).toString(),
+      });
+      if (!balance) throw new Error("INVALID_SELLER_PAYOUT_LEDGER");
+      return { sellerId: seller.id, ...balance };
     });
 
     const sumStatus = (
