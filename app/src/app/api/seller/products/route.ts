@@ -112,7 +112,7 @@ export async function POST(request: Request) {
       const value = supplied.get(attribute.id) || "";
       if (attribute.isRequired && !value) return jsonError(`ویژگی «${attribute.name}» الزامی است.`);
       if (value && attribute.type === "NUMBER" && !Number.isFinite(Number(value))) return jsonError(`مقدار «${attribute.name}» باید عددی باشد.`);
-      if (value && attribute.type === "SELECT" && Array.isArray(attribute.options) && !attribute.options.includes(value)) return jsonError(`گزینه «${attribute.name}» معتبر نیست.`);
+      if (value && attribute.type === "SELECT" && Array.isArray(attribute.options) && !attribute.options.some((option) => option === value)) return jsonError(`گزینه «${attribute.name}» معتبر نیست.`);
     }
     const validIds = new Set(categoryAttributes.map((item) => item.id));
     const values = [...supplied.entries()].filter(([id, value]) => validIds.has(id) && value).map(([attributeId, value]) => ({ attributeId, value }));
