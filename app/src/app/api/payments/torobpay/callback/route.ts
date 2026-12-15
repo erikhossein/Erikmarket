@@ -67,7 +67,7 @@ export async function GET(request: Request) {
 
     // The local claim prevents duplicate provider settle requests.
     const settled = await settleTorobPayPayment(paymentToken);
-    if (getTorobPaySettlementDecision(settled) !== "SETTLE") return redirectToOrder(payment.orderId, "review");
+    if (getTorobPaySettlementDecision(settled, transactionId) !== "SETTLE") return redirectToOrder(payment.orderId, "review");
 
     const committed = await prisma.$transaction(async (tx) => {
       const current = await tx.payment.findUnique({
@@ -103,7 +103,7 @@ export async function GET(request: Request) {
     console.error("TOROBPAY_CALLBACK_ERROR:", error instanceof Error ? error.message : "unknown");
     try {
       const payment = await prisma.payment.findFirst({
-        where: { gateway: "TOROBPAY", transactionId },
+        where: { transactionId },
         select: { orderId: true },
       });
       if (payment) return redirectToOrder(payment.orderId, "review");
