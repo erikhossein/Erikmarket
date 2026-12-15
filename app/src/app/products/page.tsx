@@ -143,6 +143,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               </div>
             </div>
             {products.length ? (
+              <>
               <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 xl:grid-cols-4">
                 {products.map(product => (
                   <Link key={product.id} href={`/products/${product.slug}`} className="product-card min-w-0 overflow-hidden rounded-3xl border border-[#e7e7e7] bg-white">
@@ -162,6 +163,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                   {page < Math.ceil(totalProducts / pageSize) ? <Link rel="next" href={productsUrl(categoryId, brandId, page + 1)} className="rounded-xl border border-[#e5e5e5] bg-white px-4 py-2.5 text-sm font-bold hover:border-[#171717]">صفحه بعد</Link> : null}
                 </nav>
               ) : null}
+              </>
             ) : (
               <div className="rounded-3xl border border-dashed border-[#e5e5e5] bg-white px-6 py-16 text-center">
                 <span className="text-4xl text-[#aab2a8]">⌕</span><h3 className="mt-4 font-black">محصولی پیدا نشد</h3><p className="mt-2 text-sm text-[#737373]">عبارت جستجو یا فیلترها را تغییر بده و دوباره امتحان کن.</p><Link href="/products" className="mt-5 inline-flex rounded-full bg-[#171717] px-6 py-3 text-xs font-bold text-white">نمایش همه محصولات</Link>
