@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import { readLimitedJsonObject } from "@/lib/read-limited-json.mjs";
+import { isAllowedSellerShipmentTransition, validateSellerShipmentInput } from "@/lib/seller-shipment-policy.mjs";
 
 export async function GET() {
   try {
@@ -125,9 +126,8 @@ export async function PATCH(request: Request) {
     const status = typeof body.status === "string" ? body.status : "";
     const shippingProvider = typeof body.shippingProvider === "string" ? body.shippingProvider.trim() : "";
     const trackingCode = typeof body.trackingCode === "string" ? body.trackingCode.trim() : "";
-    if (!orderId || !["PROCESSING", "SHIPPED"].includes(status)) return NextResponse.json({ success: false, message: "شناسه یا وضعیت مرسوله معتبر نیست." }, { status: 400 });
-    if (shippingProvider.length > 100 || trackingCode.length > 100) return NextResponse.json({ success: false, message: "اطلاعات ارسال بیش از حد طولانی است." }, { status: 400 });
-    if (status === "SHIPPED" && (!shippingProvider || !trackingCode)) return NextResponse.json({ success: false, message: "ثبت شرکت حمل و کد رهگیری برای ارسال الزامی است." }, { status: 400 });
+    const inputValidation = validateSellerShipmentInput({ orderId, status, shippingProvider, trackingCode });
+    if (!inputValidation.ok) return NextResponse.json({ success: false, message: inputValidation.message }, { status: 400 });
 
     const updated = await prisma.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
@@ -145,8 +145,11 @@ export async function PATCH(request: Request) {
         select: { id: true, status: true },
       });
 
+      if (!isAllowedSellerShipmentTransition(current?.status ?? null, status)) {
+        throw new Error("INVALID_SHIPMENT_TRANSITION");
+      }
+
       if (status === "PROCESSING") {
-        if (current && current.status !== "PROCESSING") throw new Error("INVALID_SHIPMENT_TRANSITION");
         const shipment = await tx.sellerShipment.upsert({
           where: { orderId_sellerId: { orderId, sellerId: seller.id } },
           create: { orderId, sellerId: seller.id, status: "PROCESSING" },
@@ -156,7 +159,7 @@ export async function PATCH(request: Request) {
         return shipment;
       }
 
-      if (!current || current.status !== "PROCESSING") throw new Error("INVALID_SHIPMENT_TRANSITION");
+      if (!current) throw new Error("INVALID_SHIPMENT_TRANSITION");
       const changed = await tx.sellerShipment.updateMany({
         where: { id: current.id, sellerId: seller.id, status: "PROCESSING" },
         data: { status: "SHIPPED", shippingProvider, trackingCode, shippedAt: new Date() },
