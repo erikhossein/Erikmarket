@@ -5,6 +5,24 @@ import { Prisma } from "@/generated/prisma/client";
 import { parseCheckoutItems } from "@/lib/checkout-validation.mjs";
 import { normalizeCheckoutToken } from "@/lib/checkout-idempotency.mjs";
 
+async function readLimitedRequestText(request: Request, maxBytes: number): Promise<string | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 export async function POST(request: Request) {
   let idempotencyContext: { userId: string; checkoutToken: string } | null = null;
   try {
@@ -13,8 +31,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید." }, { status: 401 });
     }
 
-    const rawBody = await request.text();
-    if (new TextEncoder().encode(rawBody).byteLength > 64 * 1024) {
+    const rawBody = await readLimitedRequestText(request, 64 * 1024);
+    if (rawBody === null) {
       return NextResponse.json({ error: "حجم اطلاعات سفارش بیش از حد مجاز است." }, { status: 413 });
     }
 
