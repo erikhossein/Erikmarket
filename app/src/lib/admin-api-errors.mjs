@@ -2,7 +2,7 @@ export function getAdminApiErrorStatus(error: unknown, fallbackStatus = 500): nu
   const message = error instanceof Error ? error.message : "";
   if (message === "UNAUTHORIZED") return 401;
   if (message === "FORBIDDEN") return 403;
-  if (message === "COUPON_NOT_FOUND" || message === "GATEWAY_NOT_FOUND") return 404;
+  if (["COUPON_NOT_FOUND", "GATEWAY_NOT_FOUND", "PRODUCT_NOT_FOUND", "ORDER_NOT_FOUND", "SELLER_NOT_FOUND", "PAYOUT_NOT_FOUND", "RETURN_REQUEST_NOT_FOUND"].includes(message)) return 404;
   if (message === "COUPON_ALREADY_USED") return 409;
   if (message === "INVALID_COUPON") return 400;
 
