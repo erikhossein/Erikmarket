@@ -86,6 +86,16 @@ enum DiscountType {
   FIXED
 }
 
+model AuthRateLimit {
+  key         String
+  windowStart DateTime @db.Timestamp(3)
+  count       Int      @default(0)
+  expiresAt   DateTime @db.Timestamp(3)
+
+  @@id([key, windowStart])
+  @@index([expiresAt])
+}
+
 model User {
   id           String     @id @default(cuid())
   name         String
