@@ -44,6 +44,7 @@ on:
       - security/seller-directory-bank-data-isolation
       - feature/admin-seo-management
       - feature/admin-sales-reports
+      - feature/admin-inventory-reports
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
@@ -89,6 +90,7 @@ on:
       - security/seller-directory-bank-data-isolation
       - feature/admin-seo-management
       - feature/admin-sales-reports
+      - feature/admin-inventory-reports
       - test/auth-rate-limit-ip-validation
       - test/auth-rate-limit-core
       - test/auth-rate-limit-postgres
