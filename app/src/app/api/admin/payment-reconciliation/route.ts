@@ -4,7 +4,7 @@ import { hasPermission, requirePermission } from "@/lib/permissions";
 
 export async function GET() {
   try {
-    await requirePermission("orders.view");
+    await requirePermission("finance.view");
 
     const cutoff = new Date(Date.now() - 10 * 60 * 1000);
     const payments = await prisma.payment.findMany({
