@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  isPayoutAmountWithinAvailable,
   normalizePayoutAmount,
   normalizeTransferReference,
 } from "../src/lib/payout-validation.mjs";
@@ -44,4 +45,20 @@ test("rejects invalid and out-of-range payout amounts", () => {
   ]) {
     assert.equal(normalizePayoutAmount(value), null, String(value));
   }
+});
+
+test("payout request cannot exceed the available balance", () => {
+  assert.equal(isPayoutAmountWithinAvailable("100.00", "100.00"), true);
+  assert.equal(isPayoutAmountWithinAvailable("99.99", "100.00"), true);
+  assert.equal(isPayoutAmountWithinAvailable("100.01", "100.00"), false);
+  assert.equal(isPayoutAmountWithinAvailable("0.01", "0.00"), false);
+  assert.equal(isPayoutAmountWithinAvailable("1.00", "-1.00"), false);
+});
+
+test("payout balance comparison uses exact decimal cents", () => {
+  assert.equal(isPayoutAmountWithinAvailable("0.10", "0.10"), true);
+  assert.equal(isPayoutAmountWithinAvailable("0.11", "0.10"), false);
+  assert.equal(isPayoutAmountWithinAvailable("9999999999.99", "9999999999.99"), true);
+  assert.equal(isPayoutAmountWithinAvailable("1.001", "2.00"), false);
+  assert.equal(isPayoutAmountWithinAvailable("1.00", "not-a-balance"), false);
 });
