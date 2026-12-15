@@ -18,7 +18,18 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     include: {
       items: true,
       payments: { orderBy: { createdAt: "desc" } },
-      returnRequests: { orderBy: { createdAt: "desc" }, include: { items: { select: { orderItemId: true, quantity: true } } } },
+      returnRequests: {
+        orderBy: { createdAt: "desc" },
+        include: {
+          items: {
+            select: {
+              orderItemId: true,
+              quantity: true,
+              orderItem: { select: { productName: true } },
+            },
+          },
+        },
+      },
       shippingAddress: true,
       sellerShipments: {
         include: { seller: { select: { storeName: true } } },
@@ -245,10 +256,30 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   RECEIVED: "کالا دریافت شده",
                   REFUNDED: "بازپرداخت شده",
                 };
+                const reasonLabels: Record<string, string> = {
+                  DAMAGED: "کالای آسیب‌دیده",
+                  WRONG_ITEM: "کالای اشتباه",
+                  NOT_AS_DESCRIBED: "مغایرت با توضیحات",
+                  SIZE_ISSUE: "مشکل سایز",
+                  OTHER: "سایر موارد",
+                };
                 return (
-                  <p key={item.id} className="mt-2">
-                    وضعیت: {labels[item.status] || item.status} · {new Date(item.createdAt).toLocaleDateString("fa-IR")}
-                  </p>
+                  <article key={item.id} className="mt-3 rounded-xl border border-neutral-200 bg-white p-3">
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <span className="font-semibold">{labels[item.status] || item.status}</span>
+                      <time className="text-xs text-neutral-500">{new Date(item.createdAt).toLocaleDateString("fa-IR")}</time>
+                    </div>
+                    <p className="mt-2 text-sm"><span className="text-neutral-500">دلیل: </span>{reasonLabels[item.reason] || item.reason}</p>
+                    {item.description && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-neutral-700">{item.description}</p>}
+                    <div className="mt-3 border-t pt-2">
+                      <p className="text-xs font-bold text-neutral-500">اقلام درخواست‌شده</p>
+                      {item.items.map((entry) => (
+                        <p key={entry.orderItemId} className="mt-2 text-sm">
+                          {entry.orderItem.productName} · تعداد: {entry.quantity.toLocaleString("fa-IR")}
+                        </p>
+                      ))}
+                    </div>
+                  </article>
                 );
               })}
             </div>
