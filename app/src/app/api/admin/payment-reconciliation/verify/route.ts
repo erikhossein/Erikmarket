@@ -67,8 +67,12 @@ export async function POST(request: Request) {
         if (!current) throw new Error("PAYMENT_NOT_FOUND_DURING_RECONCILIATION");
         const requestResultUnknown = ["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(current.gateway || "") && current.referenceId === null;
         const torobPaySettlementUnknown = current.gateway === "TOROBPAY_SETTLING" && Boolean(current.referenceId);
+        // For an ambiguous settlement, updatedAt is refreshed by the atomic
+        // TOROBPAY -> TOROBPAY_SETTLING claim. Waiting from createdAt could
+        // allow a manual failure to race a newly-started provider settle call.
+        const recoveryStartedAt = torobPaySettlementUnknown ? current.updatedAt : current.createdAt;
         if (current.status !== "PENDING" || (!requestResultUnknown && !torobPaySettlementUnknown) ||
-          Date.now() - current.createdAt.getTime() < 10 * 60 * 1000) {
+          Date.now() - recoveryStartedAt.getTime() < 10 * 60 * 1000) {
           throw new Error("MANUAL_FAILURE_NOT_ALLOWED");
         }
 
