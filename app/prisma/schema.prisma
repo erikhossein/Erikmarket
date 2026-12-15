@@ -145,6 +145,9 @@ model SellerProfile {
   description     String?
   status          SellerStatus @default(PENDING)
   commissionRate  Decimal      @default(0) @db.Decimal(5, 2)
+  bankAccountHolder String?
+  bankName          String?
+  shebaNumber       String?
   rejectionReason String?
   reviewedAt      DateTime?
   createdAt       DateTime     @default(now())
