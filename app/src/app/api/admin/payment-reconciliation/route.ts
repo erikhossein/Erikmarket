@@ -24,6 +24,7 @@ export async function GET() {
         gateway: true,
         referenceId: true,
         createdAt: true,
+        updatedAt: true,
         order: {
           select: {
             orderNumber: true,
@@ -42,7 +43,7 @@ export async function GET() {
       payments: payments.map((payment) => ({
         ...payment,
         amount: payment.amount.toString(),
-        ageMinutes: Math.max(0, Math.floor((Date.now() - payment.createdAt.getTime()) / 60000)),
+        ageMinutes: Math.max(0, Math.floor((Date.now() - (payment.gateway === "TOROBPAY_SETTLING" ? payment.updatedAt : payment.createdAt).getTime()) / 60000)),
         reconciliationType: ["ZIBAL_REQUESTING", "TOROBPAY_REQUESTING"].includes(payment.gateway || "")
           ? "REQUEST_RESULT_UNKNOWN"
           : payment.gateway === "TOROBPAY_SETTLING"
