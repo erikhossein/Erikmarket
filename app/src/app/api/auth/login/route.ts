@@ -10,8 +10,7 @@ export async function POST(request: Request) {
     const clientIp = getRateLimitClientIp(request);
     if (clientIp) {
       const ipLimit = await consumeAuthRateLimit(
-        request,
-        [{ scope: "login-ip", value: clientIp, limit: 30 }],
+              [{ scope: "login-ip", value: clientIp, limit: 30 }],
         15 * 60 * 1000,
       );
       if (!ipLimit.allowed) {
