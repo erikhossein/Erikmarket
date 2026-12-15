@@ -10,7 +10,9 @@ test("maps missing sessions and denied permissions to distinct HTTP statuses", (
 test("maps missing records and conflicting writes to client conflict statuses", () => {
   assert.equal(getAdminApiErrorStatus(new Error("COUPON_NOT_FOUND")), 404);
   assert.equal(getAdminApiErrorStatus(new Error("GATEWAY_NOT_FOUND")), 404);
+  assert.equal(getAdminApiErrorStatus({ code: "P2025" }), 404);
   assert.equal(getAdminApiErrorStatus({ code: "P2002" }), 409);
+  assert.equal(getAdminApiErrorStatus({ code: "P2003" }), 409);
   assert.equal(getAdminApiErrorStatus({ code: "P2034" }), 409);
 });
 
